@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markets · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202611250304">
+<link rel="stylesheet" href="shared/wb.css?v=202611301644">
 <style>
   .page{max-width:1400px}
   /* ---------- top row: regions + settings ---------- */
@@ -198,8 +198,8 @@
   }
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
-<script src="shared/wb.js?v=202611250304"></script>
-<script src="access.js?v=202611250304"></script>
+<script src="shared/wb.js?v=202611301644"></script>
+<script src="access.js?v=202611301644"></script>
 </head>
 <body>
 <main class="page">
@@ -244,7 +244,7 @@
   const acc = (WB.access || []).filter((a) => !a.email || String(a.email).toLowerCase() === me);
   const seesAll = acc.some((a) => a.market_id === '*');
   const isAdmin = acc.some((a) => a.market_id === '*' && a.role === 'admin');
-  const editsAny = isAdmin || acc.some((a) => a.role !== 'view');
+  const editsAny = isAdmin || acc.length > 0;   // anyone on the list can add a market (and edits only what they add or were given)
   const canEdit = (id) => acc.some((a) => a.role !== 'view' && (a.market_id === id || (a.market_id === '*' && a.role === 'admin')));
   const regionOf = (m) => (m.config && m.config.region) || OTHER;
   const name = (m) => (m.label || m.id).split(',')[0];

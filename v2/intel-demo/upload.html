@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upload market data · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202611250304">
+<link rel="stylesheet" href="shared/wb.css?v=202611301644">
 <style>
   .page{max-width:1100px}
   h1.t{font:600 26px/1.2 var(--font-display);color:var(--ink);margin:8px 0 4px}
@@ -65,9 +65,9 @@
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="shared/wb.js?v=202611250304"></script>
-<script src="market-setup.js?v=202611250304"></script>
-<script src="market-upload.js?v=202611250304"></script>
+<script src="shared/wb.js?v=202611301644"></script>
+<script src="market-setup.js?v=202611301644"></script>
+<script src="market-upload.js?v=202611301644"></script>
 </head>
 <body>
 <main class="page">
@@ -134,7 +134,7 @@
   const { data: markets, error: mErr } = await sb.schema('core').from('markets').select('id,label,config').order('label');
   if (mErr) { $('#checkMsg').textContent = mErr.message; return; }
   const q = new URLSearchParams(location.search);
-  // what this login may upload to: markets it can edit; only admins add markets (enforced in the database too)
+  // what this login may upload to: markets it can edit; anyone on the list can add a new market and becomes its editor (enforced in the database too)
   const { data: acc } = await sb.schema('core').from('market_access').select('market_id,role').eq('email', user.email.toLowerCase());
   const roles = acc || []; const isAdmin = roles.some((a) => a.market_id === '*' && a.role === 'admin');
   const canEdit = (id) => roles.some((a) => (a.market_id === '*' || a.market_id === id) && a.role !== 'view');
@@ -142,11 +142,10 @@
   // markets you were granted that haven't been uploaded yet (a new region): you create them with your first upload
   const pretty = (id) => id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   const pending = [...new Set(roles.filter((a) => a.market_id !== '*' && a.role !== 'view' && !markets.some((m) => m.id === a.market_id)).map((a) => a.market_id))];
-  if (!editable.length && !isAdmin && !pending.length) { $('.page').innerHTML = '<h1 class="t">Upload market data</h1><p class="lead">Your login can view data but not upload it. Ask Will for edit access to your market.</p>'; return; }
   $('#mkt').innerHTML = pending.map((id) => `<option value="__new:${esc(id)}">New market: ${esc(pretty(id))}</option>`).join('')
-    + editable.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('') + (isAdmin ? '<option value="__new">New market…</option>' : '');
+    + editable.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('') + '<option value="__new">New market…</option>';
   if (q.get('market') && markets.some((m) => m.id === q.get('market'))) $('#mkt').value = q.get('market');
-  if (q.get('new') && isAdmin) $('#mkt').value = '__new';
+  if (q.get('new')) $('#mkt').value = '__new';
   if (q.get('market')) $('#back').href = './?market=' + encodeURIComponent(q.get('market'));
   const isNew = () => $('#mkt').value.startsWith('__new');
   // region for a new market: pick an existing one, or name a new one
@@ -259,7 +258,6 @@
         if (!/^[a-z][a-z0-9_]{1,30}$/.test(id)) throw new Error('Short id: lowercase letters, numbers or _ (e.g. slc)');
         if (!label) throw new Error('Give the market a name');
         if (markets.some((m) => m.id === id)) throw new Error(`A market with id "${id}" already exists`);
-        if (!isAdmin && !pending.includes(id)) throw new Error('You can only create the market you were given access to');
         const region = $('#nmRegion').value === '__new' ? $('#nmRegionNew').value.trim() : $('#nmRegion').value;
         if (!region) throw new Error('Pick a region for the market, or add a new one');
         if (!parsed.costar_props) throw new Error('A new market needs the CoStar property export');
