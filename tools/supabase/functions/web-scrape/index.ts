@@ -53,10 +53,78 @@ function readUnitRows(html: string): Unit[] {
   }
   return Object.values(out);
 }
+// SightMap (Engrain) interactive maps, embedded on many Class A sites: the embed page names a JSON feed with every listed unit
+async function readSightMap(html: string): Promise<Unit[]> {
+  const ids = [...new Set([...html.matchAll(/sightmap\.com\/embed\/([a-z0-9]+)/gi)].map((m) => m[1]))].slice(0, 3);
+  const out: Record<string, Unit> = {};
+  for (const id of ids) {
+    const page = await get(`https://sightmap.com/embed/${id}`);
+    const feeds = [...new Set([...page.replace(/\\\//g, '/').matchAll(/https:\/\/sightmap\.com\/app\/api\/v1\/[a-z0-9]+\/sightmaps\/\d+/gi)].map((m) => m[0]))].slice(0, 4);
+    for (const f of feeds) {
+      const j = JSON.parse(await get(f)); const d = j && j.data; if (!d) continue;
+      const beds: Record<string, number> = {}, plans: Record<string, string> = {};
+      for (const fp of d.floor_plans || []) { beds[String(fp.id)] = fp.bedroom_count; plans[String(fp.id)] = fp.name && typeof fp.name === 'object' ? fp.name.name : fp.name; }
+      for (const u of d.units || []) {
+        const key = String(u.unit_number || u.label || u.id);
+        out[key] = { unit: key, plan: plans[String(u.floor_plan_id)], beds: beds[String(u.floor_plan_id)] ?? null, sf: +u.area || null, rent: +u.price > 0 ? +u.price : null, available: u.available_on || null };
+      }
+    }
+  }
+  return Object.values(out);
+}
+// Jonah Digital sites carry their unit list as JSON in the floor plans page
+function readJonah(html: string): Unit[] {
+  const s = html.replace(/\\+"/g, '"').replace(/\\\//g, '/');
+  const out: Record<string, Unit> = {};
+  const starts = [...s.matchAll(/\{"type":"unit","slug":/g)].map((m) => m.index!);
+  for (let i = 0; i < starts.length; i++) {
+    const seg = s.slice(starts[i], Math.min(starts[i + 1] ?? Infinity, starts[i] + 8000));
+    const f = (k: string) => (seg.match(new RegExp(`"${k}":"?([^",}]*)"?`)) || [])[1];
+    const unit = f('apartment_number'); if (!unit) continue;
+    const b = f('bedrooms'), rent = +(f('rent_min') || 0), ad = +(f('available_date') || 0);
+    out[unit] = { unit, plan: f('floorplan_title'), beds: b == null ? null : /studio/i.test(b) ? 0 : +b || null, sf: +(f('square_feet') || 0) || null, rent: rent > 0 ? rent : null, available: ad ? new Date(ad * 1000).toISOString().slice(0, 10) : null };
+  }
+  return Object.values(out);
+}
+// Fallback for other platforms: unit records embedded as JSON (unit number + size + rent under any of the common key names)
+function readGeneric(html: string): Unit[] {
+  const s = html.replace(/\\+"/g, '"');
+  const out: Record<string, Unit> = {};
+  const UN = /"(?:unit_number|unitNumber|UnitNumber|apartment_number|apartmentNumber|ApartmentName|apartmentName|unit_name|unitName|unitCode|UnitCode)"\s*:\s*"?([A-Za-z0-9\-#]{1,12})"?/g;
+  const num = (seg: string, keys: string) => { const m = seg.match(new RegExp(`"(?:${keys})"\\s*:\\s*"?\\$?([\\d,]+(?:\\.\\d+)?)`)); return m ? +m[1].replace(/,/g, '') : null; };
+  for (const m of s.matchAll(UN)) {
+    const seg = s.slice(Math.max(0, m.index! - 900), m.index! + 900);
+    const sf = num(seg, 'square_feet|squareFeet|SquareFeet|sqft|SQFT|SqFt|sq_ft|area|MaxSqFt|MinSqFt|size');
+    const rent = num(seg, 'rent_min|minRent|MinimumRent|MinRent|minimumRent|rent|Rent|price|Price|effectiveRent|EffectiveRent|marketRent|MarketRent|amount');
+    const beds = num(seg, 'bedrooms|Bedrooms|beds|Beds|bedroom_count|bedroomCount|BedRooms|numberOfBedrooms');
+    if (!rent || rent < 300 || rent > 30000) continue;
+    out[m[1]] = { unit: m[1], beds: beds != null && beds <= 6 ? beds : null, sf: sf && sf >= 200 && sf <= 6000 ? sf : null, rent, available: null };
+  }
+  const units = Object.values(out);
+  return units.length >= 2 ? units : [];
+}
 function platformOf(url: string, html: string): string | null {
   if (/greystar\.com/i.test(url)) return 'greystar';
+  if (/sightmap\.com\/embed\//i.test(html)) return 'sightmap';
+  if (/jonahdigital/i.test(html) && /"type\\?":\\?"unit\\?"/.test(html)) return 'jonah';
   if (/<tr class="unit"[^>]*data-price=/.test(html)) return 'unit-rows';
-  return null;
+  return 'generic';
+}
+async function readBy(platform: string, html: string): Promise<Unit[]> {
+  if (platform === 'greystar') return readGreystar(html);
+  if (platform === 'sightmap') { const u = await readSightMap(html).catch(() => []); return u.length ? u : readJonah(html).length ? readJonah(html) : readGeneric(html); }
+  if (platform === 'jonah') return readJonah(html);
+  if (platform === 'unit-rows') return readUnitRows(html);
+  return readGeneric(html);
+}
+// the tracked link is often the home page: look for the floor plans / availability page it links to
+function unitPages(url: string, html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/href="([^"#]*(?:floor-?plans?|availab|apartments\/?$|units)[^"#]*)"/gi)) {
+    try { const u = new URL(m[1], url); if (u.host === new URL(url).host && !/unit-[0-9a-f]{20,}|\/floorplans\/[^/]+\/?$/i.test(u.pathname)) out.push(u.toString()); } catch (_) { /* skip */ }
+  }
+  for (const p of ['/floorplans/', '/floor-plans/', '/availability/']) out.push(new URL(p, url).toString());
+  return [...new Set(out)].filter((u) => u !== url).slice(0, 4);
 }
 
 // ---- specials: the promotion as written, and weeks free when it states a number --------------------
@@ -100,15 +168,21 @@ async function runTrack(t: any) {
   let snap: any = { track_id: t.id, property_id: t.property_id, market_id: t.market_id, ok: false };
   let platform = t.platform;
   try {
-    const html = await get(t.url);
-    platform = platformOf(t.url, html);
-    if (!platform) throw new Error('This website isn’t supported yet');
-    const units = platform === 'greystar' ? readGreystar(html) : readUnitRows(html);
+    let html = await get(t.url);
+    // keep the reader that worked before (readings stay comparable day to day), else detect the platform
+    let units: Unit[] = [];
+    if (t.platform && t.platform !== 'generic') { units = await readBy(t.platform, html).catch(() => []); if (units.length) platform = t.platform; }
+    if (!units.length) { platform = platformOf(t.url, html)!; units = await readBy(platform, html); }
+    if (!units.length) {   // try the floor plans / availability page the site links to
+      for (const u of unitPages(t.url, html)) {
+        try { const h2 = await get(u); const p2 = platformOf(u, h2)!; const u2 = await readBy(p2, h2); if (u2.length) { units = u2; platform = p2; html = h2; break; } } catch (_) { /* next */ }
+      }
+    }
+    if (!units.length) throw new Error(platform === 'generic' ? 'Couldn’t find unit prices on this site. Try the page that lists available units.' : 'Read the page but found no units listed');
     let sp = readSpecial(html);
     if (!sp.text) {   // many sites put the promotion only on the home page
       try { const home = await get(new URL('/', t.url).toString()); const h = readSpecial(home); if (h.text) sp = h; } catch (_) { /* optional */ }
     }
-    if (!units.length) throw new Error('Read the page but found no units listed');
     snap = { ...snap, ok: true, units, specials: sp.text, weeks_free: sp.weeks, summary: summarize(units) };
     await M.from('web_tracks').update({ platform, last_run_at: now, last_ok_at: now, last_error: null }).eq('id', t.id);
   } catch (e) {
@@ -156,10 +230,16 @@ Deno.serve(async (req) => {
     return J({ results });
   }
   if (!(await isScheduler(req))) return J({ error: 'not allowed' }, 403);
+  if (Array.isArray(body.track_ids)) {   // maintenance: read specific tracks now (scheduler key only)
+    const { data: ts } = await M.from('web_tracks').select('*').in('id', body.track_ids.slice(0, 10));
+    for (const t of ts || []) { try { results.push(await runTrack(t)); } catch (e) { results.push({ id: t.id, error: String(e) }); } }
+    return J({ results });
+  }
   const { data: tracks } = await M.from('web_tracks').select('*').eq('enabled', true);
   const today = new Date().toISOString().slice(0, 10);
   for (const t of tracks || []) {
     const gapH = t.last_run_at ? (Date.now() - Date.parse(t.last_run_at)) / 36e5 : 1e9;
+    if (t.frequency === 'once') continue;   // read-once tracks only run on "Read now"
     if (gapH < (t.frequency === 'weekly' ? 6.5 * 24 : 12)) continue;   // daily: anything not read in the last 12 hours
     if (t.until && today > t.until) { await M.from('web_tracks').update({ enabled: false, last_error: 'Stopped: reached its end date' }).eq('id', t.id); continue; }
     const occ = t.stop_at_occ != null ? await occupancyOf(t.property_id) : null;

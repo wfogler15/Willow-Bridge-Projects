@@ -50,21 +50,21 @@
     const { p, track, snaps } = cur;
     if (!track) {
       host.innerHTML = canEdit() ? `<div class="detail-section-title">Website</div>
-        <div class="wbw-off"><p>Read this property’s website on a schedule: units listed, asking rent by unit type and the posted special, next to CoStar’s figures.</p>
-        <button type="button" class="wbw-btn" data-act="setup">Track website…</button></div>` : '';
+        <div class="wbw-off"><p>Read this property’s website: units listed, asking rent by unit type and the posted special, next to CoStar’s figures.</p>
+        <button type="button" class="wbw-btn" data-act="once">Read once</button> <button type="button" class="wbw-btn ghost" data-act="setup">Track on a schedule…</button></div>` : '';
       return;
     }
     const last = [...snaps].reverse().find((s) => s.ok);
     const lastAny = snaps[snaps.length - 1];
-    const status = !track.enabled ? `Paused${track.last_error && /^Stopped/.test(track.last_error) ? ' · ' + esc(track.last_error) : ''}`
+    const status = track.frequency === 'once' ? 'Read once (no schedule)' : !track.enabled ? `Paused${track.last_error && /^Stopped/.test(track.last_error) ? ' · ' + esc(track.last_error) : ''}`
       : `${track.frequency === 'weekly' ? 'Weekly' : 'Daily'}${track.until ? ' until ' + day(track.until + 'T12:00:00') : ' until ' + (track.stop_at_occ || 95) + '% occupied'}`;
     const menu = canEdit() ? `<span class="wbw-acts">
         <button type="button" data-act="run" title="Read the site now (at most every 10 minutes)">Read now</button>
-        <button type="button" data-act="toggle">${track.enabled ? 'Pause' : 'Resume'}</button>
+        ${track.frequency === 'once' ? '' : `<button type="button" data-act="toggle">${track.enabled ? 'Pause' : 'Resume'}</button>`}
         <button type="button" data-act="setup">Settings</button></span>` : '';
     let body = '';
     if (!last) {
-      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(lastAny.error) : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.'}</p>`;
+      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(lastAny.error) : (track.frequency === 'once' ? 'Reading the site…' : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.')}</p>`;
     } else {
       const s = last.summary || {}, units = +p.units || null;
       const days = (Date.now() - Date.parse(snaps.find((x) => x.ok).scraped_at)) / 864e5;
@@ -93,17 +93,17 @@
       <p class="wbw-url"><a href="${esc(track.url)}" target="_blank" rel="noopener">${esc(track.url.replace(/^https:\/\//, ''))}</a></p>`;
   }
 
-  function setup() {
+  function setup(once) {
     const host = $('#wbw'); if (!host || !cur) return;
-    const t = cur.track || {};
+    const t = cur.track || (once ? { frequency: 'once' } : {});
     host.innerHTML = `<div class="detail-section-title">Website</div>
       <div class="wbw-form">
         <label class="wbw-f wide"><span>Website page that lists available units</span><input class="edit-input" id="wbw-url" type="url" placeholder="https://…" value="${esc(t.url || '')}"></label>
-        <label class="wbw-f"><span>How often</span><select class="edit-input" id="wbw-freq"><option value="daily"${t.frequency !== 'weekly' ? ' selected' : ''}>Daily</option><option value="weekly"${t.frequency === 'weekly' ? ' selected' : ''}>Weekly</option></select></label>
-        <label class="wbw-f"><span>Stop on <em>(optional)</em></span><input class="edit-input" id="wbw-until" type="date" value="${esc(t.until || '')}"></label>
-        <label class="wbw-f"><span>Or once occupancy reaches</span><input class="edit-input" id="wbw-stop" type="number" min="50" max="100" step="1" value="${t.stop_at_occ != null ? t.stop_at_occ : 95}"></label>
-        <p class="wbw-hint">Works today with Greystar property pages and sites that list units on an availability page (like Shorehaven’s). Use the page that shows unit numbers and prices.</p>
-        <div class="wbw-formacts"><button type="button" class="wbw-btn" data-act="save">${cur.track ? 'Save' : 'Start tracking'}</button><button type="button" class="wbw-link" data-act="cancel">Cancel</button>
+        <label class="wbw-f"><span>How often</span><select class="edit-input" id="wbw-freq"><option value="once"${t.frequency === 'once' ? ' selected' : ''}>Just once (no schedule)</option><option value="daily"${!t.frequency || t.frequency === 'daily' ? ' selected' : ''}>Daily</option><option value="weekly"${t.frequency === 'weekly' ? ' selected' : ''}>Weekly</option></select></label>
+        <label class="wbw-f wbw-sched"${t.frequency === 'once' ? ' hidden' : ''}><span>Stop on <em>(optional)</em></span><input class="edit-input" id="wbw-until" type="date" value="${esc(t.until || '')}"></label>
+        <label class="wbw-f wbw-sched"${t.frequency === 'once' ? ' hidden' : ''}><span>Or once occupancy reaches</span><input class="edit-input" id="wbw-stop" type="number" min="50" max="100" step="1" value="${t.stop_at_occ != null ? t.stop_at_occ : 95}"></label>
+        <p class="wbw-hint">Paste the property’s website. It finds the floor plans page on its own. “Just once” reads it now and doesn’t repeat; use Read now to check again later.</p>
+        <div class="wbw-formacts"><button type="button" class="wbw-btn" data-act="save">${cur.track ? 'Save' : once ? 'Read it' : 'Start tracking'}</button><button type="button" class="wbw-link" data-act="cancel">Cancel</button>
         ${cur.track ? '<button type="button" class="wbw-link wbw-danger" data-act="delete">Stop tracking and delete its readings</button>' : ''}<span class="wbw-msg" id="wbw-msg"></span></div>
       </div>`;
   }
@@ -123,6 +123,8 @@
   async function act(a) {
     if (!cur) return;
     if (a === 'setup') return setup();
+    if (a === 'once') return setup(true);
+    if (a === 'freq') { document.querySelectorAll('#wbw .wbw-sched').forEach((el) => { el.hidden = $('#wbw-freq').value === 'once'; }); return; }
     if (a === 'cancel') return paint();
     if (a === 'run') { const h = $('#wbw .wbw-acts'); if (h) h.innerHTML = '<span class="wbw-src">Reading…</span>'; return runNow(); }
     if (a === 'toggle') {
@@ -165,6 +167,7 @@
     cur.p = p; paint();
   }
 
+  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'wbw-freq') act('freq'); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#wbw [data-act]'); if (!b) return;
     e.preventDefault(); act(b.dataset.act);

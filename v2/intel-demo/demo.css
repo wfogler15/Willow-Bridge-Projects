@@ -1934,3 +1934,5 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
   #view-yoc .yx-c-row span { white-space: nowrap; }
 }
 @media (max-width: 1100px) { #view-yoc .yx-verdict { grid-template-columns: 1fr; } }
+#modal-content .wbw-btn.ghost { background: #fff; color: #1D1247; border: 1px solid #d6d2e3; }
+#modal-content .wbw-btn.ghost:hover { background: #f6f4fb; }
