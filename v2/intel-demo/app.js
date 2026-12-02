@@ -11079,6 +11079,7 @@ async function initSaleCompMap(rec, type) {
   }
 
   if (statusEl) statusEl.remove();
+  if (window.wbMiniGL && await window.wbMiniGL(mapEl, { lng: +coords.lng, lat: +coords.lat, color: type === 'investment' ? '#432890' : '#6a4fc0', approx: !coords.precise }, 'sc')) return;
 
   // Init Leaflet map
   const map = L.map(mapEl, {
@@ -12516,6 +12517,8 @@ async function initPropertyModalMap(p) {
   }
 
   if (statusEl) statusEl.remove();
+  // Mapbox 3D view when available (one shared map per visit, mapgl.js); otherwise the free map below
+  if (window.wbMiniGL && await window.wbMiniGL(mapEl, { lng: +coords.lng, lat: +coords.lat, color: p.status === 'Under Construction' ? '#946b00' : '#432890' })) return;
 
   const map = L.map(mapEl, {
     center: [coords.lat, coords.lng],

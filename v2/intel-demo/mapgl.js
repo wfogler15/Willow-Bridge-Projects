@@ -93,9 +93,12 @@
         attributionControl: true, cooperativeGestures: false, maxPitch: 70,
       });
     } catch (e) { fail(e.message); return; }
+    let everLoaded = false; map.once('idle', () => { everLoaded = true; });
     map.on('error', (e) => {
       const st = e && e.error && (e.error.status || 0), msg = String((e && e.error && e.error.message) || '');
-      if ([401, 402, 403, 429].includes(st) || /unauthori|forbidden|access token|rate limit|exceeded/i.test(msg)) fail(msg || 'HTTP ' + st);
+      const refused = [401, 402, 403, 429].includes(st) || /unauthori|forbidden|access token|rate limit|exceeded/i.test(msg);
+      if (refused && !everLoaded) fail(msg || 'HTTP ' + st);
+      else if (refused) console.warn('[map] Mapbox refused part of the map:', msg || st);
     });
     map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-left');
     setTimeout(() => { if (!styleReady && !failed) fail('the map style did not load'); }, 10000);
@@ -113,13 +116,14 @@
     return g.getImageData(0, 0, s, s);
   }
   function addLayers() {
-    if (!map.getSource('wb-props')) {
+    if (!map.getSource('wb-props')) {   // first load, or after a style switch (switching drops our sources)
       map.addSource('wb-props', { type: 'geojson', data: propsGeoJSON(), cluster: true, clusterRadius: 46, clusterMaxZoom: 14, clusterProperties: { units: ['+', ['get', 'units']] } });
       map.addSource('wb-sales', { type: 'geojson', data: salesGeoJSON() });
       map.addSource('wb-draw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       if (!map.hasImage('wb-diamond')) map.addImage('wb-diamond', diamond(), { pixelRatio: 2 });
     }
-    const add = (l) => { if (!map.getLayer(l.id)) map.addLayer({ slot: 'top', ...l }); };
+    const std = S.base !== 'satellite';
+    const add = (l) => { if (!map.getLayer(l.id)) map.addLayer(std ? { slot: 'top', ...l } : l); };
     add({ id: 'wb-draw-fill', type: 'fill', source: 'wb-draw', paint: { 'fill-color': '#432890', 'fill-opacity': 0.08, 'fill-emissive-strength': 1 } });
     add({ id: 'wb-draw-line', type: 'line', source: 'wb-draw', paint: { 'line-color': '#432890', 'line-width': 2.5, 'line-emissive-strength': 1 } });
     add({ id: 'wb-clusters', type: 'circle', source: 'wb-props', filter: ['has', 'point_count'],
@@ -219,7 +223,7 @@
     const corners = [[0, 0], [big.width, 0], [big.width, big.height], [0, big.height]].map((c) => { const ll = map.unproject(c); return [ll.lng, ll.lat]; });
     const url = big.toDataURL('image/png'), src = map.getSource('wb-heat');
     if (src) src.updateImage({ url, coordinates: corners });
-    else { map.addSource('wb-heat', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'wb-heat', type: 'raster', source: 'wb-heat', slot: 'middle', paint: { 'raster-opacity': 0.78, 'raster-fade-duration': 0, 'raster-emissive-strength': 1 } }); }
+    else { map.addSource('wb-heat', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'wb-heat', type: 'raster', source: 'wb-heat', ...(S.base !== 'satellite' ? { slot: 'middle' } : {}), paint: { 'raster-opacity': 0.78, 'raster-fade-duration': 0, 'raster-emissive-strength': 1 } }); }
     map.setLayoutProperty('wb-heat', 'visibility', 'visible');
     legend(lo, hi);
   }
@@ -233,12 +237,21 @@
   }
 
   // ---------- base maps ----------
+  const SAT_STYLE = {
+    version: 8, glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
+    sources: {
+      img: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+      roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
+      names: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
+    },
+    layers: [{ id: 'img', type: 'raster', source: 'img' }, { id: 'roads', type: 'raster', source: 'roads', paint: { 'raster-opacity': 0.85 } }, { id: 'names', type: 'raster', source: 'names' }],
+  };
   function setBase(k) {
     if (k === S.base) return;
     const was = S.base; S.base = k; sync();
     if (k === 'satellite' || was === 'satellite') {
-      styleReady = false; wired = false;
-      map.setStyle(k === 'satellite' ? 'mapbox://styles/mapbox/standard-satellite' : 'mapbox://styles/mapbox/standard', { config: { basemap: k === 'satellite' ? { showPointOfInterestLabels: false } : { lightPreset: k === 'dusk' ? 'dusk' : 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: S.three } } });
+      styleReady = false;
+      map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: k === 'dusk' ? 'dusk' : 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: S.three } } });
       return;   // style.load re-adds the layers
     }
     try { map.setConfigProperty('basemap', 'lightPreset', k === 'dusk' ? 'dusk' : 'day'); } catch (e) {}
@@ -330,7 +343,7 @@
     };
     const go = (p) => {
       if (!p) return; list.hidden = true; inp.value = p.name || ''; inp.blur();
-      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: S.three && S.base !== 'satellite' ? 55 : 0, bearing: -12, duration: 2200, essential: true });
+      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: S.three && S.base !== 'satellite' ? 50 : map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true });
       map.once('moveend', () => { if (byId.has(String(p.id))) openCard(byId.get(String(p.id)), [+p.lng, +p.lat]); });
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', show);
@@ -365,8 +378,17 @@
     t.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
     t.querySelectorAll('[data-lay]').forEach((b) => { b.onclick = () => { const k = b.dataset.lay; S[k] = !S[k]; applyToggles(); if (k === 'heat' && S.heat) drawHeat(); sync(); }; });
     t.querySelector('.mmx-draw').onclick = (e) => { const b = e.currentTarget; if (b.classList.contains('on')) { clearDraw(); return; } startDraw(b); };
-    t.querySelector('.mmx-tilt').onclick = (e) => { const flat = map.getPitch() < 10; map.easeTo({ pitch: flat ? 58 : 0, bearing: flat ? -15 : 0, duration: 900 }); e.currentTarget.textContent = flat ? '2D' : '3D'; };
-    map.on('pitchend', () => { const b = t.querySelector('.mmx-tilt'); if (b) b.textContent = map.getPitch() < 10 ? '3D' : '2D'; });
+    t.querySelector('.mmx-tilt').onclick = (e) => { const flat = map.getPitch() < 10; map.easeTo({ pitch: flat ? 50 : 0, bearing: flat ? map.getBearing() : 0, duration: 900 }); e.currentTarget.textContent = flat ? '2D' : '3D'; view.hidden = !flat; };
+    // turn and tilt without a right mouse button
+    const view = document.createElement('div'); view.className = 'mmgl-view mmgl-ui'; view.hidden = true;
+    view.innerHTML = '<button type="button" data-v="l" title="Turn left">⟲</button><button type="button" data-v="u" title="Tilt more">▲</button><button type="button" data-v="d" title="Tilt less">▼</button><button type="button" data-v="r" title="Turn right">⟳</button><button type="button" data-v="n" title="Face north, flat">N</button>';
+    host.appendChild(view);
+    view.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; const v = b.dataset.v;
+      if (v === 'l' || v === 'r') map.easeTo({ bearing: map.getBearing() + (v === 'l' ? -30 : 30), duration: 500 });
+      else if (v === 'u' || v === 'd') map.easeTo({ pitch: Math.max(0, Math.min(70, map.getPitch() + (v === 'u' ? 12 : -12))), duration: 400 });
+      else map.easeTo({ bearing: 0, pitch: 0, duration: 700 }); });
+    ['mousedown', 'dblclick', 'wheel', 'touchstart'].forEach((ev) => view.addEventListener(ev, (e) => e.stopPropagation()));
+    map.on('pitchend', () => { const b = t.querySelector('.mmx-tilt'), flat = map.getPitch() < 10; if (b) b.textContent = flat ? '3D' : '2D'; const v = host.querySelector('.mmgl-view'); if (v) v.hidden = flat; });
     ['mousedown', 'dblclick', 'wheel', 'touchstart'].forEach((ev) => { t.addEventListener(ev, (e) => e.stopPropagation()); sw.addEventListener(ev, (e) => e.stopPropagation()); });
     document.addEventListener('mousedown', (e) => { if (!menu.hidden && !t.contains(e.target)) { menu.hidden = true; lb.classList.remove('on'); } });
     sync();
@@ -379,4 +401,52 @@
   }
   // loaded after the free map was already drawn on the Market Map: take over now
   try { if (typeof getActiveView === 'function' && getActiveView() === 'submarkets' && typeof renderSubmarkets === 'function') renderSubmarkets(); } catch (e) {}
+
+  // ---------- shared Mapbox maps for property and sale comp pages (Dec 2) ----------
+  // One map per kind of page, re-used every time a page opens: a Mapbox map load per visit, not one per property.
+  const minis = {};
+  function miniLayers(m) {
+    const mp = m.map; if (!mp.getSource('wb-pin')) mp.addSource('wb-pin', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const std = m.base !== 'satellite';
+    const L1 = { id: 'wb-pin-halo', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 22, 'circle-color': ['get', 'color'], 'circle-opacity': 0.18, 'circle-emissive-strength': 1, 'circle-pitch-alignment': 'map' } };
+    const L2 = { id: 'wb-pin', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 10, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 } };
+    [L1, L2].forEach((l) => { if (!mp.getLayer(l.id)) mp.addLayer(std ? { slot: 'top', ...l } : l); });
+    if (m.pin) mp.getSource('wb-pin').setData(m.pin);
+    m.ready = true;
+  }
+  function miniBaseSet(m, k) {
+    if (k === m.base) return; m.base = k; m.ready = false;
+    m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: true } } });
+    m.box.querySelectorAll('.mmgl-mini-base button').forEach((b) => b.classList.toggle('on', b.dataset.b === k));
+  }
+  // host: the page's map box; o: { lng, lat, color, approx }; key: 'prop' or 'sc'. Resolves true when Mapbox drew it.
+  window.wbMiniGL = async function (host, o, key) {
+    key = key || 'prop';
+    if (failed || !host || o == null || o.lat == null) return false;
+    const t = await getToken(); if (!t) return false; TOKEN = t;
+    await new Promise((res) => (window.mapboxgl ? res() : loadLib(res)));
+    if (!window.mapboxgl || failed) return false;
+    try {
+      let m = minis[key];
+      if (!m) {
+        const box = document.createElement('div'); box.className = 'mmgl-mini mmx';
+        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button></div><div class="mmgl-mini-hint" hidden>Approximate location</div>';
+        host.appendChild(box);
+        mapboxgl.accessToken = TOKEN;
+        m = minis[key] = { box, base: 'day', ready: false, pin: null };
+        m.map = new mapboxgl.Map({ container: box.querySelector('.mmgl-mini-map'), style: 'mapbox://styles/mapbox/standard', center: [o.lng, o.lat], zoom: 16, pitch: 50, bearing: -10,
+          config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: true } }, attributionControl: true });
+        m.map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-left');
+        m.map.on('style.load', () => miniLayers(m));
+        m.map.on('error', (e) => { const st = e && e.error && e.error.status; if ([401, 402, 403, 429].includes(st) && !m.ready) { try { m.map.remove(); } catch (er) {} box.remove(); delete minis[key]; } });
+        box.querySelectorAll('.mmgl-mini-base button').forEach((b) => { b.onclick = () => miniBaseSet(m, b.dataset.b); });
+        try { new ResizeObserver(() => m.map && m.map.resize()).observe(box); } catch (e) {}
+      } else host.appendChild(m.box);
+      m.pin = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { color: o.color || '#432890' } }] };
+      if (m.ready && m.map.getSource('wb-pin')) m.map.getSource('wb-pin').setData(m.pin);
+      m.box.querySelector('.mmgl-mini-hint').hidden = !o.approx;
+      requestAnimationFrame(() => { m.map.resize(); m.map.jumpTo({ center: [o.lng, o.lat], zoom: o.approx ? 12 : 16.3, pitch: o.approx ? 0 : 50, bearing: o.approx ? 0 : -10 }); });
+      return true;
+    } catch (e) { console.warn('[map] page map unavailable', e); return false; }
+  };
 })();
