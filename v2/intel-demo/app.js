@@ -11633,7 +11633,7 @@ function wbHistorySection(p) {
   }
   const counts = h.sales ? `sold ${h.sales === 1 ? 'once' : h.sales + ' times'} on record` : '';
   return `
-      <div class="detail-section-title">History</div>
+      <div class="detail-section-title wbn-title">History<span class="wbn-slot"></span></div>
       <div class="wb-life-sec">
         <p>${bits.join(' ') || 'No sales recorded for this property yet.'}${counts ? ` <span class="wb-life-n">${counts.charAt(0).toUpperCase() + counts.slice(1)}.</span>` : ''}</p>
         <div class="wb-notes" data-pid="${h.id}"></div>

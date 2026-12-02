@@ -430,3 +430,8 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 .mmgl .mm-search { top: 12px !important; left: 54px !important; }
 .mmgl .mm-search input { height: 38px; }
 .map-class-legend .map-class-legend-grid { gap: 6px; }
+
+/* History card: "+ Add event" in the top-right corner */
+#modal-content .wbn-title { display: flex; align-items: center; }
+#modal-content .wbn-slot { margin-left: auto; }
+#modal-content .wbn-slot .wbn-add { margin: 0; font-size: 13px; }

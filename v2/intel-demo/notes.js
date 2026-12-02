@@ -32,8 +32,10 @@
         <input class="edit-input" id="wbn-url" type="url" placeholder="Link (optional)" aria-label="Source link">
         <button type="button" class="wbn-save" data-wbn="save">Save</button><button type="button" class="wbn-cancel" data-wbn="cancel">Cancel</button><span class="wbn-msg"></span>
       </div>` : '';
-    host.innerHTML = (rows ? `<ul class="wbn-list">${rows}</ul>` : '') + form
-      + (!cur.adding && canEdit() ? '<button type="button" class="wbn-add" data-wbn="add">+ Add event</button>' : '');
+    host.innerHTML = (rows ? `<ul class="wbn-list">${rows}</ul>` : '') + form;
+    // "+ Add event" sits in the card's top-right corner, next to the History title
+    const slot = document.querySelector('#modal-content .wbn-slot');
+    if (slot) slot.innerHTML = !cur.adding && canEdit() ? '<button type="button" class="wbn-add" data-wbn="add">+ Add event</button>' : '';
     if (cur.adding) { syncForm(); const d = host.querySelector('#wbn-amt'); if (d) d.focus(); }
   }
 
