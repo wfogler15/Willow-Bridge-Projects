@@ -10251,6 +10251,66 @@ function closeSaleCompModal() {
 }
 window.closeSaleCompModal = closeSaleCompModal;
 
+// Sale comp detail in the property card's design (Dec 2026): brand header, key figures strip, white cards, link to the building
+function scPropertyFor(r) {
+  if (r.propertyRef && RAW_DATA.some(p => String(p.id) === String(r.propertyRef))) return String(r.propertyRef);
+  const nm = String(r.name || '').toLowerCase().trim(), ad = String(r.address || '').toLowerCase().trim();
+  const hit = RAW_DATA.find(p => (nm && String(p.name || '').toLowerCase().trim() === nm) || (ad && String(p.address || '').toLowerCase().trim() === ad));
+  return hit ? String(hit.id) : null;
+}
+function scViewHtml(r, type, headerButtons) {
+  const isInv = type === 'investment', esc = escapeHTML;
+  const $f = v => v == null || isNaN(v) ? '—' : '$' + Math.round(v).toLocaleString('en-US');
+  const big = v => v == null || isNaN(v) ? '—' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 1).replace(/\.0$/, '') + 'M' : $f(v);
+  const ppu = r.pricePerUnit || (r.salePrice && (isInv ? r.units : r.proposedUnits) ? r.salePrice / (isInv ? r.units : r.proposedUnits) : null);
+  const landSF = r.acreage ? r.acreage * 43560 : null;
+  const pLand = r.pricePerLandSF || (r.salePrice && landSF ? r.salePrice / landSF : null) || (!isInv ? r.pricePerSF : null);
+  const fig = (k, v, s) => `<div class="pcg-c"><div class="pcg-k">${k}</div><div class="pcg-v">${v}</div>${s ? `<div class="pcg-s">${s}</div>` : ''}</div>`;
+  const figs = isInv
+    ? fig('Sale price', big(r.salePrice), r.saleDate ? 'Closed ' + fmtSaleDate(r.saleDate) : '')
+      + fig('Per unit', ppu ? $f(ppu) : '—', r.units ? r.units.toLocaleString() + ' units' : '')
+      + fig('Per SF', r.pricePerSF ? '$' + Math.round(r.pricePerSF).toLocaleString() + '<i>/SF</i>' : '—', 'building')
+      + fig('Cap rate', r.capRate != null ? (+r.capRate).toFixed(2) + '<i>%</i>' : '—', r.capRate != null ? 'reported' : 'not reported')
+      + fig('Built', r.yearBuilt || '—', esc(r.productType || ''))
+    : fig('Sale price', big(r.salePrice), r.saleDate ? 'Closed ' + fmtSaleDate(r.saleDate) : '')
+      + fig('Per proposed unit', ppu ? $f(ppu) : '—', r.proposedUnits ? r.proposedUnits.toLocaleString() + ' units planned' : '')
+      + fig('Per land SF', pLand ? '$' + (+pLand).toFixed(2) + '<i>/SF</i>' : '—', '')
+      + fig('Acres', r.acreage ? (+r.acreage).toFixed(2) : '—', r.acreage && r.proposedUnits ? Math.round(r.proposedUnits / r.acreage) + ' units/acre' : '')
+      + fig('Construction', esc(r.constructionType || '—'), '');
+  const row = (k, v) => v == null || v === '' ? '' : `<div class="scx-row"><span>${k}</span><b>${v}</b></div>`;
+  const pid = scPropertyFor(r);
+  const goBtn = pid ? `<button class="modal-btn modal-btn-primary" onclick="closeSaleCompModal&&closeSaleCompModal();document.getElementById('sc-modal').classList.remove('show');(window.openPropertyPage||openDetail)('${esc(pid)}')">Open property page →</button>` : '';
+  return `
+    <div class="modal-header pcx-head">
+      <div style="flex:1;min-width:0;">
+        <div class="modal-title">${esc(r.name || '(Untitled)')}${r._isCustom ? ' <span class="edited-pill">added</span>' : ''}${r._edited ? ' <span class="edited-pill">edited</span>' : ''}</div>
+        <div class="modal-addr">${esc([r.address, r.city, r.submarket ? r.submarket + ' submarket' : null].filter(Boolean).join(' · '))}</div>
+        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="badge">${isInv ? 'Investment sale' : 'Land sale'}</span>
+          ${r.saleDate ? `<span class="badge badge-existing">Closed ${fmtSaleDate(r.saleDate)}</span>` : ''}
+        </div>
+      </div>
+      <div class="modal-actions">${goBtn}${headerButtons}</div>
+    </div>
+    <div class="modal-body pcx-body">
+      <div class="pc-sec" data-sec="top"><div class="pcg">${figs}</div></div>
+      <div class="pc-grid">
+        <div class="pc-col">
+          <div class="pc-sec"><div class="detail-section-title">Location</div><div id="sc-modal-map" style="height:360px;width:100%;position:relative;"><div id="sc-modal-map-status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#6B6880;">Locating…</div></div></div>
+        </div>
+        <div class="pc-col">
+          <div class="pc-sec"><div class="detail-section-title">Parties</div><div class="scx-rows">${row('Buyer', esc(r.buyer || '—'))}${row('Seller', esc(r.seller || '—'))}${row('Broker', r.broker ? esc(r.broker) : null)}</div></div>
+          <div class="pc-sec"><div class="detail-section-title">Details</div><div class="scx-rows">
+            ${isInv ? row('Units', r.units ? r.units.toLocaleString() : null) + row('Product type', esc(r.productType || '')) + row('Acres', r.acreage ? (+r.acreage).toFixed(2) : null) + row('Per land SF', pLand ? '$' + (+pLand).toFixed(2) : null) : row('Proposed units', r.proposedUnits ? r.proposedUnits.toLocaleString() : null)}
+            ${row('Submarket', esc(r.submarket || ''))}${row('Source', r.sourceUrl ? `<a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">${esc(r.source || 'Link')}</a>` : esc(r.source || ''))}
+          </div></div>
+          ${r.notes ? `<div class="pc-sec"><div class="detail-section-title">Notes</div><p class="scx-notes">${esc(r.notes)}</p></div>` : ''}
+          ${pid ? '' : '<div class="pc-sec"><div class="detail-section-title">Property</div><p class="scx-notes">Not linked to a property on the dashboard yet.</p></div>'}
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderSaleCompModal() {
   const type = scModalState.type;
   const isInv = type === 'investment';
@@ -10418,6 +10478,9 @@ function renderSaleCompModal() {
     ` : ''}
   `;
 
+  const scBox = document.getElementById('sc-modal-content');
+  if (!editing && !isNew) { scBox.classList.add('pcx', 'scx'); scBox.innerHTML = scViewHtml(r, type, headerButtons); return; }
+  scBox.classList.remove('pcx', 'scx');
   document.getElementById('sc-modal-content').innerHTML = `
     <div class="modal-header">
       <div style="flex:1;min-width:0;">

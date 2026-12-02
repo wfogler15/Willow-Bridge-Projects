@@ -35,6 +35,7 @@
       pricePerUnit: num(r.price_per_unit), pricePerSF: num(r.comp_type === 'land' ? (r.price_per_land_sf ?? r.price_per_sf) : r.price_per_sf),
       pricePerLandSF: num(r.price_per_land_sf), capRate: num(r.cap_rate), buyer: r.buyer, seller: r.seller, broker: r.broker, notes: r.notes,
       source: r.source, sourceUrl: r.source_url, verified: r.verified,
+      propertyRef: r.property_id ? legacyPropId(r.property_id) : null,   // the building's id on the dashboard (opens its property page)
       createdBy: r.created_by, updatedBy: r.updated_by, updatedAt: r.updated_at ? new Date(r.updated_at).getTime() : undefined,
     };
     return { id: d.id, comp_type: r.comp_type, market: r.market_id, data: d, editor_name: r.updated_by, updated_at: r.updated_at };
