@@ -26,10 +26,16 @@ function readGreystar(html: string): Unit[] {
   const beds: Record<string, number> = {};
   for (const m of s.matchAll(/"identifier":"(\d+)","name":"([^"]*)","numberOfBedrooms":(\d+)/g)) beds[m[1]] = +m[3];
   const out: Record<string, Unit> = {};
-  const re = /"area":(\d+(?:\.\d+)?),"availableOn":"([^"]*)","floorPlanId":"(\d+)","floorPlanLabel":"([^"]*)"((?:(?!"area":)[\s\S]){0,600}?)"unitNumber":"([^"]+)"/g;
+  const re = /"area":(\d+(?:\.\d+)?),"availableOn":"([^"]*)","floorPlanId":"(\d+)","floorPlanLabel":"([^"]*)"((?:(?!"area":)[\s\S]){0,6000}?)"unitNumber":"([^"]+)"/g;
   for (const m of s.matchAll(re)) {
     const mid = m[5];
-    const price = (mid.match(/"minPrice":(\d+(?:\.\d+)?)/) || [])[1];
+    // price: minPrice when given; else the per-term table ("<day>-<months>":rent), 12-month terms first, else the lowest
+    let price: any = (mid.match(/"minPrice":(\d+(?:\.\d+)?)/) || [])[1];
+    if (!price) {
+      const terms = [...mid.matchAll(/"\d{1,3}-(\d{1,2})":(\d{3,5})/g)].map((t) => ({ m: +t[1], v: +t[2] }));
+      const twelve = terms.filter((t) => t.m === 12).map((t) => t.v), all = terms.map((t) => t.v);
+      price = twelve.length ? Math.min(...twelve) : all.length ? Math.min(...all) : null;
+    }
     const uid = (mid.match(/"unitId":"(\d+)"/) || [])[1] || m[6];
     out[uid] = { unit: m[6], plan: m[4], beds: beds[m[3]] ?? null, sf: +m[1] || null, rent: price && +price > 0 ? +price : null, available: m[2] || null };
   }
@@ -55,7 +61,7 @@ function readUnitRows(html: string): Unit[] {
 }
 // SightMap (Engrain) interactive maps, embedded on many Class A sites: the embed page names a JSON feed with every listed unit
 async function readSightMap(html: string): Promise<Unit[]> {
-  const ids = [...new Set([...html.matchAll(/sightmap\.com\/embed\/([a-z0-9]+)/gi)].map((m) => m[1]))].slice(0, 3);
+  const ids = [...new Set([...html.matchAll(/sightmap\.com\/embed\/([a-z0-9]{6,})/gi), ...html.matchAll(/["']?sightmap_?id["']?\s*[:=]\s*["']([a-z0-9]{6,})["']/gi), ...html.matchAll(/data-sightmap(?:-embed)?-id=["']([a-z0-9]{6,})["']/gi)].map((m) => m[1]).filter((x) => x !== 'api'))].slice(0, 3);
   const out: Record<string, Unit> = {};
   for (const id of ids) {
     const page = await get(`https://sightmap.com/embed/${id}`);
@@ -101,11 +107,11 @@ function readGeneric(html: string): Unit[] {
     out[m[1]] = { unit: m[1], beds: beds != null && beds <= 6 ? beds : null, sf: sf && sf >= 200 && sf <= 6000 ? sf : null, rent, available: null };
   }
   const units = Object.values(out);
-  return units.length >= 2 ? units : [];
+  return units.length >= 3 ? units : [];
 }
 function platformOf(url: string, html: string): string | null {
   if (/greystar\.com/i.test(url)) return 'greystar';
-  if (/sightmap\.com\/embed\//i.test(html)) return 'sightmap';
+  if (/sightmap\.com\/embed\/(?!api\.js)[a-z0-9]{6,}|["']?sightmap_?id["']?\s*[:=]\s*["'][a-z0-9]{6,}|data-sightmap(?:-embed)?-id=/i.test(html)) return 'sightmap';
   if (/jonahdigital/i.test(html) && /"type\\?":\\?"unit\\?"/.test(html)) return 'jonah';
   if (/<tr class="unit"[^>]*data-price=/.test(html)) return 'unit-rows';
   return 'generic';
@@ -163,21 +169,35 @@ async function occupancyOf(propertyId: string): Promise<number | null> {
   return v == null || isNaN(v) ? null : 100 - v;
 }
 
+// fingerprints of the leasing platforms behind a page (for diagnosing misses)
+function hintsOf(html: string): string[] {
+  const H: [string, RegExp][] = [['rentcafe', /rentcafe|securecafe|yardi/i], ['entrata', /entrata|prospectportal/i], ['realpage', /realpage|onlineleasing|leasestar|g5-|g5marketing|getg5/i], ['sightmap', /sightmap\.com/i], ['jonah', /jonahdigital/i], ['knock', /knockrentals|knck\.io/i], ['appfolio', /appfolio/i], ['rentpress', /rentpress|30lines/i], ['funnel', /funnelleasing|nestio/i], ['engrain', /engrain/i], ['repli', /repli360|myrepli/i], ['rentmanager', /rentmanager/i], ['nextjs', /__NEXT_DATA__/], ['wordpress', /wp-content/i]];
+  return H.filter(([, re]) => re.test(html)).map(([k]) => k);
+}
+
+// read one website: the page itself, then the floor plans / availability page it links to
+async function readSite(url: string, hint: string | null) {
+  let html = await get(url), platform = hint;
+  let units: Unit[] = [];
+  if (hint && hint !== 'generic') { units = await readBy(hint, html).catch(() => []); }
+  if (!units.length) { platform = platformOf(url, html)!; units = await readBy(platform, html).catch(() => []); }
+  let page = url;
+  if (!units.length) {
+    for (const u of unitPages(url, html)) {
+      try { const h2 = await get(u); const p2 = platformOf(u, h2)!; const u2 = await readBy(p2, h2).catch(() => []); if (u2.length) { units = u2; platform = p2; html = h2; page = u; break; } } catch (_) { /* next */ }
+    }
+  }
+  return { html, platform: platform || 'generic', units, page };
+}
+
 async function runTrack(t: any) {
   const now = new Date().toISOString();
   let snap: any = { track_id: t.id, property_id: t.property_id, market_id: t.market_id, ok: false };
   let platform = t.platform;
   try {
-    let html = await get(t.url);
-    // keep the reader that worked before (readings stay comparable day to day), else detect the platform
-    let units: Unit[] = [];
-    if (t.platform && t.platform !== 'generic') { units = await readBy(t.platform, html).catch(() => []); if (units.length) platform = t.platform; }
-    if (!units.length) { platform = platformOf(t.url, html)!; units = await readBy(platform, html); }
-    if (!units.length) {   // try the floor plans / availability page the site links to
-      for (const u of unitPages(t.url, html)) {
-        try { const h2 = await get(u); const p2 = platformOf(u, h2)!; const u2 = await readBy(p2, h2); if (u2.length) { units = u2; platform = p2; html = h2; break; } } catch (_) { /* next */ }
-      }
-    }
+    const r = await readSite(t.url, t.platform);
+    platform = r.platform;
+    const units = r.units, html = r.html;
     if (!units.length) throw new Error(platform === 'generic' ? 'Couldn’t find unit prices on this site. Try the page that lists available units.' : 'Read the page but found no units listed');
     let sp = readSpecial(html);
     if (!sp.text) {   // many sites put the promotion only on the home page
@@ -192,6 +212,15 @@ async function runTrack(t: any) {
   const { error } = await M.from('web_snapshots').insert(snap);
   if (error) throw error;
   return { id: t.id, ok: snap.ok, units: snap.units ? snap.units.length : 0, error: snap.error || null };
+}
+
+// test mode (scheduler key): read websites without saving anything, for measuring the hit rate
+async function testUrl(url: string) {
+  try {
+    const r = await readSite(url, null);
+    const s = r.units.length ? summarize(r.units) : null;
+    return { url, ok: r.units.length > 0, platform: r.platform, page: r.page, units: r.units.length, rent: s && s.rent ? Math.round(s.rent) : null, psf: s && s.psf ? +s.psf.toFixed(2) : null, special: readSpecial(r.html).text, hints: hintsOf(r.html), len: r.html.length };
+  } catch (e) { return { url, ok: false, error: String((e as Error).message || e).slice(0, 200) }; }
 }
 
 // the property card calls this from the browser ("Read now"), so answer the browser's cross-site check
@@ -230,6 +259,11 @@ Deno.serve(async (req) => {
     return J({ results });
   }
   if (!(await isScheduler(req))) return J({ error: 'not allowed' }, 403);
+  if (Array.isArray(body.test_urls)) {   // measure: read these sites, save nothing
+    const urls: string[] = body.test_urls.slice(0, 12), out: any[] = new Array(urls.length);
+    let i = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (i < urls.length) { const k = i++; out[k] = await testUrl(urls[k]); } }));
+    return J({ results: out });
+  }
   if (Array.isArray(body.track_ids)) {   // maintenance: read specific tracks now (scheduler key only)
     const { data: ts } = await M.from('web_tracks').select('*').in('id', body.track_ids.slice(0, 10));
     for (const t of ts || []) { try { results.push(await runTrack(t)); } catch (e) { results.push({ id: t.id, error: String(e) }); } }
