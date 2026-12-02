@@ -3824,7 +3824,7 @@ function getAbsorptionData() {
     // day 7 would show "30 leases/month" which isn't a real lease-up pace).
     // We compute the unclamped value too so the UI can flag this case.
     const hasDay = p.dayBuilt != null && p.dayBuilt !== '';
-    const asOf = occAsOf(p);
+    let asOf = occAsOf(p); if (d && asOf < d) asOf = new Date();   // reading older than the lease start (stale snapshot): measure to today
     let monthsRaw, months;
     if (hasDay) {
       const days = Math.max(0, daysBetween(d, asOf));
@@ -4059,7 +4059,7 @@ function renderAbsorption() {
       .sort((a, b) => b.leasesPerMo - a.leasesPerMo)
       .slice(0, 10);
     if (velTitleEl) velTitleEl.innerHTML = 'Submarket · <em>Lease Velocity</em>';
-    if (velSubEl) velSubEl.textContent = 'Top 10 Submarkets by Avg Leases / Mo · Properties Delivered Last 12 Mo';
+    if (velSubEl) velSubEl.textContent = 'Top 10 Submarkets by Avg Leases / Mo · Properties in Lease-Up';
     if (velDescEl) velDescEl.textContent = 'Aggregated absorption pace by submarket. Where the market is leasing fastest — useful for siting decisions, rent benchmarking, and pace expectations on upcoming deliveries.';
   }
 
