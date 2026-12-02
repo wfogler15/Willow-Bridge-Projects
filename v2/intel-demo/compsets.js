@@ -86,7 +86,7 @@
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const total = Object.keys(compSets).length;
     const rows = sets.map((cs) => {
-      const ps = membersOf(cs, map), s = stats(ps), active = state.compSetMode === 'viewing' && state.activeCompSetId === cs.id;
+      const ps = membersOf(cs, map), s = stats(compsOf(ps)), active = state.compSetMode === 'viewing' && state.activeCompSetId === cs.id;
       return `<tr data-id="${E(cs.id)}" class="csx-row">
         <td><div class="csx-nm">${E(cs.name)}${active ? '<span class="csx-tag on">In use</span>' : ''}${!cs.uuid ? '<span class="csx-tag warn">This browser only</span>' : ''}</div>${cs.description ? `<div class="csx-addr">${E(cs.description)}</div>` : ''}</td>
         <td class="num">${s.n}</td><td class="num">${s.units.toLocaleString()}</td><td class="num">${s.yr}</td><td class="num">${money(s.ask)}</td><td class="num">${money(s.eff)}</td>
@@ -160,6 +160,8 @@
     const m = moBetween(d, asOfOf(p));
     return m <= 12 || (m <= 30 && o != null && o < STAB * 100) ? 'lease' : 'exist';
   }
+  const isComp = (p) => phaseOf(p) !== 'pipe';
+  const compsOf = (ps) => ps.filter(isComp);
   // velocity = units leased so far / months since leasing started (delivery unless a lease start is entered)
   function leaseOf(p) {
     const d = leaseStartOf(p), asOf = asOfOf(p), o = occOf(p), r = { d, asOf, o };
@@ -602,7 +604,8 @@
     try { wbSaveNote('Added ' + rec.name); } catch (e) {}
   }
   function sections(cs, ps) {
-    const ex = ps.filter((p) => phaseOf(p) === 'exist'), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(autoPipe(cs, ps));
+    // rent comps = everything delivered (stabilized and leasing up); lease-up properties also feed the Lease-up outlook (timing and absorption)
+    const ex = ps.filter(isComp), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(autoPipe(cs, ps));
     const rowWith = (p, cells, cols, cls) => `<tr data-pid="${E(p.id)}" class="${cls || ''}${UI.upd === String(p.id) ? ' csx-open' : ''}">${cells}</tr>${UI.upd === String(p.id) ? updForm(p, phaseOf(p), cols) : ''}`;
     const tail = (p) => `${updCell(p)}<td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`;
     let out = '';
@@ -617,7 +620,7 @@
       const line = sumLine([[money(s.ask), '/SF asking' + (s.askU ? ` ($${Math.round(s.askU).toLocaleString()}/mo)` : '')], [money(s.eff), '/SF effective'], [pct(s.occ), 'occupied'], [wks(s.wks), 'wks free'], [intC(s.units), 'units']]) + `<span class="csx-fresh">${checked(ex)}${ex.some((p) => handWks(p) == null) ? ' · gray weeks free are CoStar’s' : ''}</span>`;
       out += `<section class="panel csx-sec csx-sec-ex">${panelHead('csx-s-ex', 'ex', 'Rent comps', ex.length, line, null)}
         <div class="table-scroll"><table class="csx-table csx-dense csx-fixed">${colg([21, 13, 7, 5, 5, 5, 7, 7, 7, 6, 6, 7, '40px', '32px'])}${rcHead()}
-        <tbody>${rcSort(ex).map((p) => rowWith(p, `${nameCell(p, E(p.submarket || ''))}<td class="csx-dev csx-o">${E(p.owner || '—')}</td><td>${E(p.style || '')}</td><td class="num csx-o">${p.stories || '—'}</td><td class="num">${intC(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td class="num csx-k">${money(p.avgAskingSF)}</td><td class="num">${p.avgAskingUnit ? '$' + Math.round(p.avgAskingUnit).toLocaleString() : '—'}</td><td class="num">${money(p.avgEffectiveSF)}</td><td class="num${occOf(p) != null && occOf(p) < 90 ? ' csx-lo' : ''}">${pct(occOf(p))}</td>${wksCell(p)}${tail(p)}`, 14)).join('')}</tbody>${foot}</table></div></section>`;
+        <tbody>${rcSort(ex).map((p) => rowWith(p, `${nameCell(p, E(p.submarket || '') + (phaseOf(p) === 'lease' ? ' <span class="csx-chip lu" title="Still leasing up · also in the Lease-up outlook">Lease-up</span>' : ''))}<td class="csx-dev csx-o">${E(p.owner || '—')}</td><td>${E(p.style || '')}</td><td class="num csx-o">${p.stories || '—'}</td><td class="num">${intC(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td class="num csx-k">${money(p.avgAskingSF)}</td><td class="num">${p.avgAskingUnit ? '$' + Math.round(p.avgAskingUnit).toLocaleString() : '—'}</td><td class="num">${money(p.avgEffectiveSF)}</td><td class="num${occOf(p) != null && occOf(p) < 90 ? ' csx-lo' : ''}">${pct(occOf(p))}</td>${wksCell(p)}${tail(p)}`, 14)).join('')}</tbody>${foot}</table></div></section>`;
     }
     out += leaseOutlook(cs, lu, pi);
     const addBtn = `<button type="button" class="yx-btn csx-addproj">${UI.addProj ? 'Close' : '+ Add a project'}</button>`;
@@ -643,7 +646,7 @@
       const line = sumLine([[intC(u(uc)), 'units under construction' + (base ? ` (${((u(uc) / base) * 100).toFixed(1)}% of ${E(bl)})` : '')], [intC(in12), 'delivering in 12 mo'], [next ? monYr(deliveryOf(next)) : '—', 'next delivery' + (next ? ` · ${E(next.name)}` : '')], [intC(worst), 'worst case with proposed + stalled' + (base ? ` (${((worst / base) * 100).toFixed(1)}%)` : '')]]) + `<span class="csx-fresh">${checked(pi)}</span>`;
       const nEx = pipeExcl(cs).size;
       const how = `<span class="csx-fresh">${checked(pi)}${nEx ? ` · ${nEx} removed by hand <button type="button" class="csx-link csx-pxreset">Add back</button>` : ''}</span>`;
-      out += `<section class="panel csx-sec csx-sec-pi">${panelHead('csx-s-pi', 'pi', 'Pipeline', uc.length + pr.length, line.replace(/<span class="csx-fresh">[\s\S]*?<\/span>$/, '') + how, null, addBtn)}${area}${UI.addProj ? addProjForm(cs) : ''}
+      out += `<section class="panel csx-sec csx-sec-pi">${panelHead('csx-s-pi', 'pi', 'Pipeline', uc.length, line.replace(/<span class="csx-fresh">[\s\S]*?<\/span>$/, '') + how, null, addBtn)}${area}${UI.addProj ? addProjForm(cs) : ''}
         ${uc.length ? `<div class="table-scroll"><table class="csx-table csx-dense csx-fixed csx-even">${head}<tbody>${uc.sort((x, y) => (deliveryOf(x) || 0) - (deliveryOf(y) || 0)).map(prow).join('')}</tbody></table></div>` : '<div class="csx-none3">Nothing under construction in this set’s area.</div>'}
         ${pr.length ? `<details class="csx-stalled csx-prop"${UI.propOpen ? ' open' : ''}><summary>Proposed · ${pr.length} project${pr.length === 1 ? '' : 's'} · ${intC(u(pr))} units${base ? ` (${((u(pr) / base) * 100).toFixed(1)}% of inventory)` : ''} · not counted as supply <i>▾</i></summary><div class="table-scroll"><table class="csx-table csx-dense csx-fixed csx-even">${head}<tbody>${pr.sort((x, y) => (y.units || 0) - (x.units || 0)).map(prow).join('')}</tbody></table></div></details>` : ''}
         ${st.length ? `<details class="csx-stalled csx-stl"${UI.stalledOpen ? ' open' : ''}><summary>Stalled · ${st.length} project${st.length === 1 ? '' : 's'} · ${intC(u(st))} units · not counted as supply <i>▾</i></summary><div class="table-scroll"><table class="csx-table csx-dense csx-fixed csx-even">${head}<tbody>${st.map(prow).join('')}</tbody></table></div></details>` : ''}</section>`;
@@ -770,6 +773,8 @@
   })();
   window.wbCsOpenSet = () => !!(UI.open && compSets[UI.open]);
   // for the analysis map: phase colours, and the pipeline projects this tab pulls in from the set's submarkets
+  // a set's property count = its rent comps (existing, lease-up included); pipeline isn't counted
+  window.wbCsComps = (cs) => (cs ? compsOf(membersOf(cs)) : []);
   window.wbCsPhase = (p) => { const ph = phaseOf(p); return ph === 'pipe' ? (isStalled(p) ? 'stalled' : isProposed(p) ? 'proposed' : 'uc') : ph; };
   window.wbCsMapExtras = (cs) => { try { return cs ? autoPipe(cs, membersOf(cs)) : []; } catch (e) { return []; } };
   window.wbCsRefreshSales = () => { SC.pool = null; if (UI.open && getActiveView() === 'compsets') render(); };
@@ -935,7 +940,7 @@
     const old = document.getElementById('csx-hero'); if (old) old.remove();
     if (!slot) return;
     if (cs) {
-      const ps = membersOf(cs), ex = ps.filter((p) => phaseOf(p) === 'exist'), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe');
+      const ps = membersOf(cs), ex = ps.filter(isComp), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe');
       const st = stats(ex.length ? ex : ps), k = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
       // the product type most of the comps are, and what the YOC matrix needs for it
       let need = null, prod = null, askP = null;
@@ -950,7 +955,7 @@
       const inv = uu(inSm.filter((p) => p.status === 'Existing')), sup = uu(inSm.filter((p) => p.status !== 'Existing' && !isStalled(p) && !isProposed(p))), worstS = uu(inSm.filter((p) => p.status !== 'Existing'));
       const O = outlook(cs, lu, pi), R = rpFor(bl);
       const row = document.createElement('div'); row.className = 'kpi-row'; row.id = 'csx-hero';
-      row.innerHTML = k('Comp asking rent', st.ask == null ? '—' : '$' + st.ask.toFixed(2), '/SF', `${st.askU ? '$' + Math.round(st.askU).toLocaleString() + '/mo · ' : ''}${ex.length} stabilized comps`)
+      row.innerHTML = k('Comp asking rent', st.ask == null ? '—' : '$' + st.ask.toFixed(2), '/SF', `${st.askU ? '$' + Math.round(st.askU).toLocaleString() + '/mo · ' : ''}${ex.length} rent comp${ex.length === 1 ? '' : 's'}`)
         + k(prod ? `${prod} needs` : 'Rent needed', need == null ? '—' : '$' + need.toFixed(2), '/SF', gap == null ? `for ${(yocState.targetYoc * 100).toFixed(2)}% YOC` : `<b class="${gap >= 0 ? 'csx-up' : 'csx-dn'}">${Math.abs(gap).toFixed(0)}% ${gap >= 0 ? 'above' : 'below'}</b> · comps vs ${(yocState.targetYoc * 100).toFixed(2)}% YOC`)
         + k('Comp occupancy', st.occ == null ? '—' : st.occ.toFixed(1), st.occ == null ? '' : '%', `${wks(st.wks)} wks free`)
         + k('Under construction', inv ? ((sup / inv) * 100).toFixed(1) : '—', inv ? '%' : '', `of ${E(bl || 'submarket')} inventory · ${inv ? ((worstS / inv) * 100).toFixed(0) + '% worst case' : ''}`)
@@ -1236,7 +1241,7 @@
     pill.hidden = !on;
     if (on) {
       const cs = compSets[state.activeCompSetId];
-      pill.innerHTML = `<span class="csx-pill-k">Comp set</span><button type="button" class="csx-pill-n" title="Open in Comp Sets">${E(cs.name)} · ${(cs.propertyIds || []).length}</button><button type="button" class="csx-pill-x" title="Stop using this set" aria-label="Stop using this comp set">×</button>`;
+      pill.innerHTML = `<span class="csx-pill-k">Comp set</span><button type="button" class="csx-pill-n" title="Open in Comp Sets">${E(cs.name)} · ${compsOf(membersOf(cs)).length}</button><button type="button" class="csx-pill-x" title="Stop using this set" aria-label="Stop using this comp set">×</button>`;
       pill.querySelector('.csx-pill-n').onclick = () => openSet(cs.id);
       pill.querySelector('.csx-pill-x').onclick = () => { exitCompSet(); if (UI.open) { UI.open = null; } if (document.querySelector('.tab.active[data-view="compsets"]')) render(); };
     }
@@ -1287,10 +1292,10 @@
       const cs = on && compSets[state.activeCompSetId];
       const show = cs && (!isCard || (cs.propertyIds || []).some((x) => String(x) === h.dataset.prop));
       if (!show) { if (t) t.remove(); return; }
-      const txt = isCard ? `In comp set ${cs.name}` : `Comp set ${cs.name} · ${(cs.propertyIds || []).length} properties`;
+      const txt = isCard ? `In comp set ${cs.name}` : `Comp set ${cs.name} · ${compsOf(membersOf(cs)).length} properties`;
       if (t && t.dataset.txt === txt) return;
       if (!t) { t = document.createElement('div'); t.className = 'csx-mtag'; const title = h.querySelector('.modal-title'); const host = title ? title.parentElement : h.firstElementChild || h; host.appendChild(t); }
-      t.dataset.txt = txt; t.innerHTML = `<span>${isCard ? 'In comp set' : 'Comp set'}</span>${E(cs.name)}${isCard ? '' : ` · ${(cs.propertyIds || []).length}`}`;
+      t.dataset.txt = txt; t.innerHTML = `<span>${isCard ? 'In comp set' : 'Comp set'}</span>${E(cs.name)}${isCard ? '' : ` · ${compsOf(membersOf(cs)).length}`}`;
     });
   }
   let tq = 0; new MutationObserver(() => { cancelAnimationFrame(tq); tq = requestAnimationFrame(tagModals); }).observe(document.body, { childList: true, subtree: true });

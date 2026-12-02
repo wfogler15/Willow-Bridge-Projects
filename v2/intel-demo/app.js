@@ -9006,7 +9006,8 @@ function exportCompSetCsv() {
    concessions in weeks free. Save as PDF from the print dialog.
    ================================================================= */
 function exportCompSetPdf() {
-  const props = compSetProperties();
+  // the PDF is the rent comp sheet: delivered properties (stabilized and lease-up), not the pipeline
+  const props = compSetProperties().filter(p => { const ph = typeof window.wbCsPhase === 'function' ? window.wbCsPhase(p) : (p.status === 'Existing' ? 'exist' : 'uc'); return ph === 'exist' || ph === 'lease'; });
   const cs = compSets[state.activeCompSetId];
   if (!props.length || !cs) return;
   const E = escapeHTML;
@@ -18682,9 +18683,10 @@ function updateCompSetUI() {
   if (statusEl) {
     if (viewing) {
       const cs = compSets[state.activeCompSetId];
-      const units = compSetProperties(cs.id).reduce((s, p) => s + (p.units || 0), 0);
+      const comps = typeof window.wbCsComps === 'function' ? window.wbCsComps(cs) : compSetProperties(cs.id);
+      const units = comps.reduce((s, p) => s + (p.units || 0), 0);
       statusEl.style.display = '';
-      statusEl.innerHTML = `<strong>${cs.propertyIds.length}</strong> properties · <strong>${units.toLocaleString()}</strong> units<br>
+      statusEl.innerHTML = `<strong>${comps.length}</strong> properties · <strong>${units.toLocaleString()}</strong> units<br>
         <span class="cs-side-scope">Scoping every view</span>`;
     } else {
       statusEl.style.display = 'none';
@@ -18704,7 +18706,7 @@ function renderCompSetList() {
   const sets = Object.values(compSets).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const placeholder = sets.length === 0 ? '— No Saved Sets —' : '— Activate Comp Set —';
   picker.innerHTML = `<option value="">${placeholder}</option>` +
-    sets.map(s => `<option value="${escapeHTML(s.id)}" ${state.activeCompSetId === s.id ? 'selected' : ''}>${escapeHTML(s.name)} · ${s.propertyIds.length}</option>`).join('');
+    sets.map(s => `<option value="${escapeHTML(s.id)}" ${state.activeCompSetId === s.id ? 'selected' : ''}>${escapeHTML(s.name)} · ${typeof window.wbCsComps === 'function' ? window.wbCsComps(s).length : s.propertyIds.length}</option>`).join('');
   // If active, select that option
   if (state.activeCompSetId) picker.value = state.activeCompSetId;
 }
@@ -18760,7 +18762,7 @@ function updateCompSetBanner() {
     const cs = compSets[state.activeCompSetId];
     banner.style.display = '';
     nameEl.textContent = cs.name;
-    metaEl.textContent = `· ${cs.propertyIds.length} properties · All filters scoped to this set`;
+    metaEl.textContent = `· ${typeof window.wbCsComps === 'function' ? window.wbCsComps(cs).length : cs.propertyIds.length} properties · All filters scoped to this set`;
   } else {
     banner.style.display = 'none';
   }
