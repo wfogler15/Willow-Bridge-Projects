@@ -1865,3 +1865,7 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
 #modal-content .modal-header .edit-input-large { background: #fff !important; border: 1px solid #D9D6E3 !important; color: #16131F !important; font: 600 22px/1.2 var(--x-font) !important; padding: 6px 10px !important; }
 #modal-content .modal-header .edit-input-large:focus { border-color: #432890 !important; box-shadow: 0 0 0 3px rgba(67,40,144,.14) !important; }
 
+
+/* market drop-down: region headings */
+.wbi-mktdd-grp{padding:10px 10px 4px;font:700 10px/1 Aptos,'Segoe UI',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#9a95ad}
+.wbi-mktdd-home + .wbi-mktdd-grp{padding-top:6px}

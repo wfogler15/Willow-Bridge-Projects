@@ -17,7 +17,7 @@
     return addEv(type, fn, opts);
   };
 
-  let MARKETS = {}, MARKET_STATE = {};
+  let MARKETS = {}, MARKET_STATE = {}, MARKET_REGION = {};
   const STATE_NAMES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
   const stateName = (id) => { const s = (MARKET_STATE[id] || '').trim(); return STATE_NAMES[s.toUpperCase()] || s; };
   // Switch markets from Settings: remember the choice, reload with that market's data
@@ -37,7 +37,7 @@
     const { sb, user } = await WB.ready('intel', { marketMode: 'single', navAutoHide: false, present: true, brand: 'Willow Bridge Market Intel · Demo' });
     window.__WB_SALE_SCOPE = true;   // Sale Comps view uses the same scope as the Canopy Sale Comps page
     // active markets drive the Settings picker; adding a market = a row in core.markets with config.active = true + its data
-    const { data: mlist, error: mErr } = await sb.schema('core').from('markets').select('id,label,title,active:config->active,state:config->>state').order('id');
+    const { data: mlist, error: mErr } = await sb.schema('core').from('markets').select('id,label,title,active:config->active,state:config->>state,region:config->>region').order('id');
     if (mErr) throw mErr;
     const markets = (mlist || []).filter((m) => m.active === true);
     // a market they edit hasn't been uploaded yet (e.g. a new region's analyst): start at the upload page (once per visit)
@@ -48,6 +48,7 @@
     if (!markets.length || !new URLSearchParams(location.search).get('market')) { location.replace('home.html'); return; }
     const myEdit = acc.find((a) => a.market_id !== '*' && a.role !== 'view' && markets.some((m) => m.id === a.market_id));
     MARKETS = Object.fromEntries(markets.map((m) => [m.id, (m.label || m.id).split(',')[0]]));
+    MARKET_REGION = Object.fromEntries(markets.map((m) => [m.id, m.region || '']));
     MARKET_STATE = Object.fromEntries(markets.map((m) => [m.id, m.state || ((m.label || '').split(',')[1] || '').trim()]));
     const q = new URLSearchParams(location.search);
     const shared = WB.getMarket();
@@ -284,16 +285,24 @@
     const cur = window.__WBD && window.__WBD.market;
     const top2 = document.createElement('div'); top2.className = 'wbi-railtop';
     const mlab = (id) => `${MARKETS[id]} MSA`;
-    top2.innerHTML = `<a class="wbi-back" href="home.html"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>All markets</a><div class="wbi-mktdd">
+    // markets grouped by region (same order as the Markets home page: A–Z, markets with no region last)
+    const escH = (t) => String(t).replace(/[&<>"]/g, '');
+    const regs = [...new Set(Object.keys(MARKETS).map((id) => MARKET_REGION[id] || ''))].sort((a, b) => (!a) - (!b) || a.localeCompare(b));
+    const opt = (id) => `<button type="button" role="option" data-m="${id}" aria-selected="${id === cur}" class="${id === cur ? 'on' : ''}">
+            <span class="nm">${mlab(id)}</span><span class="st">${escH(stateName(id))}</span>
+            <svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+    const mktGroups = regs.map((r) => {
+      const ids = Object.keys(MARKETS).filter((id) => (MARKET_REGION[id] || '') === r).sort((a, b) => MARKETS[a].localeCompare(MARKETS[b]));
+      return (regs.length > 1 ? `<div class="wbi-mktdd-grp" role="presentation">${escH(r || 'Other markets')}</div>` : '') + ids.map(opt).join('');
+    }).join('');
+    top2.innerHTML = `<div class="wbi-mktdd">
         <button type="button" class="wbi-mktdd-btn" aria-haspopup="listbox" aria-expanded="false">
           <span class="k">Market</span><span class="v">${mlab(cur)}</span>
           <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="wbi-mktdd-menu" role="listbox" aria-label="Market" hidden>
           <a class="wbi-mktdd-home" href="home.html">All markets</a>
-          ${Object.keys(MARKETS).map((id) => `<button type="button" role="option" data-m="${id}" aria-selected="${id === cur}" class="${id === cur ? 'on' : ''}">
-            <span class="nm">${mlab(id)}</span><span class="st">${String(stateName(id)).replace(/[&<>"]/g, "")}</span>
-            <svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}
+          ${mktGroups}
         </div>
       </div>`;
     top2.appendChild(fbtn);
