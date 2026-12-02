@@ -279,7 +279,7 @@
     const navEl = document.querySelector('.wb-nav'), right = navEl && navEl.querySelector('.right');
     if (navEl && right) {
       navEl.classList.remove('autohide');
-      const brand = navEl.querySelector('.brand'); if (brand) { brand.href = 'home.html'; brand.title = 'All markets'; navEl.classList.add('wbi-homelink'); }
+      const brand = navEl.querySelector('.brand'); if (brand) { brand.href = 'home.html'; brand.title = 'Home'; navEl.classList.add('wbi-homelink'); }
       const bar = document.createElement('div'); bar.className = 'wbi-navacts'; bar.appendChild(acts); right.prepend(bar);
     }
     const cur = window.__WBD && window.__WBD.market;
@@ -301,7 +301,7 @@
           <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="wbi-mktdd-menu" role="listbox" aria-label="Market" hidden>
-          <a class="wbi-mktdd-home" href="home.html">All markets</a>
+          <a class="wbi-mktdd-home" href="home.html">Home</a>
           ${mktGroups}
         </div>
       </div>`;
