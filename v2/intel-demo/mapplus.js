@@ -55,41 +55,61 @@
     return layer;
   }
 
-  // ---------- rent heat: hexagons of asking $/SF (SF-weighted), sized to the zoom ----------
-  function hexSize(z) { return z <= 9 ? 2600 : z <= 10 ? 1700 : z <= 11 ? 1100 : z <= 12 ? 720 : z <= 13 ? 480 : 320; }
-  function drawHeat() {
-    if (!heat || !M.hasLayer(heat)) return;
-    heat.clearLayers();
-    const R = hexSize(M.getZoom()), W = Math.sqrt(3) * R, CRS = L.CRS.EPSG3857, bins = new Map();
-    for (const p of props()) {
-      if (!isExisting(p) || !p.avgAskingSF || !p.units || p.lat == null) continue;
-      const pt = CRS.project(L.latLng(p.lat, p.lng));
-      const q = ((Math.sqrt(3) / 3) * pt.x - (1 / 3) * pt.y) / R, r = ((2 / 3) * pt.y) / R;
-      let rx = Math.round(q), ry = Math.round(r), rz = Math.round(-q - r);
-      const dx = Math.abs(rx - q), dy = Math.abs(ry - r), dz = Math.abs(rz + q + r);
-      if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz;
-      const k = rx + ',' + ry, b = bins.get(k) || { q: rx, r: ry, rent: 0, sf: 0, n: 0, u: 0 };
-      const sf = p.units * (p.avgUnitSF || 900); b.rent += p.avgAskingSF * sf; b.sf += sf; b.n++; b.u += p.units; bins.set(k, b);
-    }
-    const vals = [...bins.values()].map((b) => b.rent / b.sf).sort((a, b) => a - b);
-    if (!vals.length) return;
-    const brk = [1, 2, 3, 4, 5].map((i) => vals[Math.min(vals.length - 1, Math.floor((vals.length * i) / 6))]);
-    const col = (v) => HEAT[brk.filter((x) => v >= x).length];
-    for (const b of bins.values()) {
-      const cx = W * (b.q + b.r / 2), cy = 1.5 * R * b.r, v = b.rent / b.sf;
-      const ring = [0, 1, 2, 3, 4, 5].map((i) => { const a = (Math.PI / 180) * (60 * i - 30); return CRS.unproject(L.point(cx + R * Math.cos(a), cy + R * Math.sin(a))); });
-      L.polygon(ring, { pane: 'mmHeat', stroke: true, color: '#ffffff', weight: 1, opacity: 0.7, fillColor: col(v), fillOpacity: 0.62, interactive: true })
-        .bindTooltip(`<b>${psf(v)}/SF</b> asking<br>${b.n} ${b.n === 1 ? 'property' : 'properties'} · ${n0(b.u)} units`, { className: 'mm-hover', sticky: true, opacity: 1 })
-        .addTo(heat);
-    }
-    legend(brk);
-  }
-  function legend(brk) {
+  // ---------- rent heat: a smooth rent surface (unit-weighted kernel average of asking $/SF), faded where there's no data ----------
+  const RAMP = [[0, [254, 240, 210]], [0.25, [250, 196, 120]], [0.5, [240, 135, 72]], [0.75, [208, 72, 62]], [1, [128, 26, 70]]];
+  const rampAt = (t) => { t = Math.max(0, Math.min(1, t)); for (let i = 1; i < RAMP.length; i++) if (t <= RAMP[i][0]) { const [a0, c0] = RAMP[i - 1], [a1, c1] = RAMP[i], f = (t - a0) / (a1 - a0); return c0.map((v, k) => Math.round(v + (c1[k] - v) * f)); } return RAMP[RAMP.length - 1][1]; };
+  let heatDom = null;
+  const HeatLayer = L.Layer.extend({
+    onAdd(map) { this._c = L.DomUtil.create('canvas', 'mmx-heat'); map.getPane('mmHeat').appendChild(this._c); map.on('moveend zoomend resize', this._draw, this); map.on('zoomstart', this._hide, this); this._draw(); },
+    onRemove(map) { map.off('moveend zoomend resize', this._draw, this); map.off('zoomstart', this._hide, this); this._c.remove(); legend(); },
+    _hide() { if (this._c) this._c.style.opacity = 0; },
+    _draw() {
+      const map = this._map; if (!map) return;
+      const size = map.getSize(), c = this._c, tl = map.containerPointToLayerPoint([0, 0]);
+      L.DomUtil.setPosition(c, tl); c.width = size.x; c.height = size.y; c.style.width = size.x + 'px'; c.style.height = size.y + 'px';
+      const pts = [];
+      for (const p of props()) {
+        if (!isExisting(p) || !p.avgAskingSF || !p.units || p.lat == null) continue;
+        const cp = map.latLngToContainerPoint([p.lat, p.lng]); pts.push({ x: cp.x, y: cp.y, v: +p.avgAskingSF, w: p.units * (p.avgUnitSF || 900) });
+      }
+      if (pts.length < 3) { legend(); return; }
+      const vals = pts.map((q) => q.v).sort((a, b) => a - b), lo = vals[Math.floor(vals.length * 0.05)], hi = vals[Math.floor(vals.length * 0.95)] || lo + 0.01;
+      // smoothing radius ~1.1 mi on the ground, kept between 14 and 70 screen pixels
+      const mpp = 40075016.7 * Math.cos((map.getCenter().lat * Math.PI) / 180) / (256 * Math.pow(2, map.getZoom()));
+      const sig = Math.max(9, Math.min(38, 1000 / mpp)), R = sig * 2.6, step = 3;
+      const gw = Math.ceil(size.x / step), gh = Math.ceil(size.y / step), cell = R, buckets = new Map();
+      for (const q of pts) { const k = Math.floor(q.x / cell) + ',' + Math.floor(q.y / cell); (buckets.get(k) || buckets.set(k, []).get(k)).push(q); }
+      const off = document.createElement('canvas'); off.width = gw; off.height = gh;
+      const ctx = off.getContext('2d'), img = ctx.createImageData(gw, gh), d = img.data, s2 = 2 * sig * sig;
+      let wmax = 0; const W = new Float32Array(gw * gh), V = new Float32Array(gw * gh);
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const x = gx * step + step / 2, y = gy * step + step / 2, bx = Math.floor(x / cell), by = Math.floor(y / cell);
+        let sw = 0, sv = 0;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const arr = buckets.get((bx + i) + ',' + (by + j)); if (!arr) continue;
+          for (const q of arr) { const dx = q.x - x, dy = q.y - y, dd = dx * dx + dy * dy; if (dd > R * R) continue; const w = q.w * Math.exp(-dd / s2); sw += w; sv += w * q.v; }
+        }
+        const k = gy * gw + gx; W[k] = sw; V[k] = sw ? sv / sw : 0; if (sw > wmax) wmax = sw;
+      }
+      const wref = wmax * 0.04;
+      for (let k = 0; k < W.length; k++) {
+        if (!W[k]) continue;
+        const a = Math.min(1, W[k] / wref), t = Math.round(((V[k] - lo) / (hi - lo)) * 9) / 9, col = rampAt(t);   // 10 bands, like contour lines
+        d[k * 4] = col[0]; d[k * 4 + 1] = col[1]; d[k * 4 + 2] = col[2]; d[k * 4 + 3] = a < 0.08 ? 0 : Math.round(205 * Math.pow(a, 0.45));
+      }
+      ctx.putImageData(img, 0, 0);
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = 'blur(1.5px)'; g.drawImage(off, 0, 0, gw * step, gh * step); g.filter = 'none';
+      c.style.opacity = 1;
+      legend(lo, hi);
+    },
+  });
+  function drawHeat() { if (heat && M.hasLayer(heat)) heat._draw(); }
+  function legend(lo, hi) {
     let el = M.getContainer().querySelector('.mmx-heatkey');
-    if (!heat || !M.hasLayer(heat)) { if (el) el.remove(); return; }
+    if (lo == null || !heat || !M.hasLayer(heat)) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'mmx-heatkey'; M.getContainer().appendChild(el); }
-    const labs = [psf(brk[0]).replace('.00', '') , psf(brk[4])];
-    el.innerHTML = `<div class="t">Asking rent · $/SF</div><div class="bar">${HEAT.map((c) => `<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>&lt; ${labs[0]}</span><span>${labs[1]}+</span></div>`;
+    const g = RAMP.map(([t, c]) => `rgb(${c.join(',')}) ${t * 100}%`).join(',');
+    el.innerHTML = `<div class="t">Asking rent · $/SF</div><div class="bar" style="background:linear-gradient(90deg,${g})"></div><div class="ends"><span>${psf(lo)}</span><span>${psf((lo + hi) / 2)}</span><span>${psf(hi)}+</span></div><div class="s">Blended from nearby properties, weighted by size</div>`;
   }
 
   // ---------- sale comps ----------
@@ -113,7 +133,7 @@
     labels.clearLayers();
     if (!M.hasLayer(labels) || M.getZoom() < 15) return;
     const b = M.getBounds().pad(0.05); let n = 0;
-    for (const m of mmMarkers.values()) {
+    if (state.props) for (const m of mmMarkers.values()) {
       if (n > 220) break;
       const ll = m.getLatLng(); if (!b.contains(ll)) continue;
       if (propertyMarkerLayer && propertyMarkerLayer.getVisibleParent && propertyMarkerLayer.getVisibleParent(m) !== m) continue;
@@ -217,34 +237,77 @@
     };
   }
 
-  // ---------- controls ----------
+  // ---------- controls: one Layers menu (closed by default) and the Draw button ----------
+  const state = { base: 'streets', props: true, heat: false, sales: false, labels: true };
+  let bases = {};
+  function setBase(k) {
+    Object.values(bases).forEach((l) => { if (M.hasLayer(l)) M.removeLayer(l); });
+    bases[k].addTo(M); state.base = k; syncMenu();
+  }
+  function setProps(on) {
+    state.props = on;
+    if (propertyMarkerLayer) { if (on && !M.hasLayer(propertyMarkerLayer)) M.addLayer(propertyMarkerLayer); if (!on && M.hasLayer(propertyMarkerLayer)) M.removeLayer(propertyMarkerLayer); }
+    const lg = document.querySelector('#view-submarkets .map-class-legend'); if (lg) lg.style.display = on ? '' : 'none';
+    refreshLabels();
+  }
+  function toggle(k) {
+    if (k === 'props') setProps(!state.props);
+    else if (k === 'heat') { state.heat = !state.heat; state.heat ? heat.addTo(M) : M.removeLayer(heat); }
+    else if (k === 'sales') { state.sales = !state.sales; if (state.sales) { sales.addTo(M); drawSales(); } else M.removeLayer(sales); refreshLabels(); }
+    else if (k === 'labels') { state.labels = !state.labels; state.labels ? labels.addTo(M) : M.removeLayer(labels); refreshLabels(); }
+    syncMenu();
+  }
+  function syncMenu() {
+    const el = M.getContainer().querySelector('.mmx-menu'); if (!el) return;
+    el.querySelectorAll('[data-base]').forEach((b) => b.classList.toggle('on', b.dataset.base === state.base));
+    el.querySelectorAll('[data-lay]').forEach((b) => b.classList.toggle('on', !!state[b.dataset.lay]));
+    const n = ['heat', 'sales'].filter((k) => state[k]).length + (state.props ? 0 : 0);
+    const badge = M.getContainer().querySelector('.mmx-layers-btn .n'); if (badge) { badge.textContent = n; badge.hidden = !n; }
+  }
   function tools() {
     const C = L.Control.extend({
       options: { position: 'topright' },
       onAdd() {
         const d = L.DomUtil.create('div', 'mmx-tools');
-        d.innerHTML = `<button type="button" class="mmx-draw" title="Draw around an area to total it"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5c-1-2.5.5-6 4-7.2s6.5.4 6.3 3.2-3.4 4.6-6.2 4.4c-1.6-.1-2.2.8-1.7 2.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Draw area</button>`;
-        L.DomEvent.disableClickPropagation(d);
+        const sw = (k, label, sub) => `<button type="button" class="mmx-sw" data-lay="${k}"><span class="mmx-txt"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`;
+        d.innerHTML = `<div class="mmx-bar">
+            <button type="button" class="mmx-draw" title="Draw around an area to total it"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5c-1-2.5.5-6 4-7.2s6.5.4 6.3 3.2-3.4 4.6-6.2 4.4c-1.6-.1-2.2.8-1.7 2.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Draw area</button>
+            <button type="button" class="mmx-layers-btn" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 3L8 8.5 2.5 5.5z M2.5 8.2L8 11.2l5.5-3 M2.5 10.9L8 13.9l5.5-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Layers<span class="n" hidden>0</span></button>
+          </div>
+          <div class="mmx-menu" hidden>
+            <div class="h">Map</div>
+            <div class="mmx-bases">
+              <button type="button" data-base="streets"><span class="sw-streets"></span>Streets</button>
+              <button type="button" data-base="light"><span class="sw-light"></span>Light</button>
+              <button type="button" data-base="satellite"><span class="sw-sat"></span>Satellite</button>
+            </div>
+            <div class="h">Show</div>
+            ${sw('props', 'Properties', 'Pins and clusters')}${sw('heat', 'Rent heat', 'Asking $/SF surface')}${sw('sales', 'Sale comps', 'Closed sales, $/unit')}${sw('labels', 'Labels', 'Name, rent and occupancy when zoomed in')}
+          </div>`;
+        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+        const menu = d.querySelector('.mmx-menu'), lb = d.querySelector('.mmx-layers-btn');
+        lb.onclick = () => { menu.hidden = !menu.hidden; lb.setAttribute('aria-expanded', String(!menu.hidden)); lb.classList.toggle('on', !menu.hidden); };
+        d.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
+        d.querySelectorAll('[data-lay]').forEach((b) => { b.onclick = () => toggle(b.dataset.lay); });
         d.querySelector('.mmx-draw').onclick = (e) => { const b = e.currentTarget; if (b.classList.contains('on')) { clearDraw(); return; } startDraw(b); };
+        document.addEventListener('mousedown', (e) => { if (!menu.hidden && !d.contains(e.target)) { menu.hidden = true; lb.classList.remove('on'); } });
         return d;
       },
     });
     new C().addTo(M);
+    syncMenu();
   }
 
   function build() {
     M = propertyMap; if (!M || built) return; built = true;
-    ['mmHeat', 'mmDraw', 'mmSales', 'mmLabels'].forEach((n, i) => { const p = M.createPane(n); p.style.zIndex = [390, 395, 615, 640][i]; if (n === 'mmLabels' || n === 'mmDraw') p.style.pointerEvents = 'none'; });
+    ['mmHeat', 'mmDraw', 'mmSales', 'mmLabels'].forEach((n, i) => { const p = M.createPane(n); p.style.zIndex = [390, 395, 615, 640][i]; if (n === 'mmLabels' || n === 'mmDraw' || n === 'mmHeat') p.style.pointerEvents = 'none'; });
     M.getContainer().classList.add('mmx');
-    // replace the base map switcher: Modern (default) · Streets · Satellite, plus overlays
     if (window.__mmLayerCtl) { try { M.removeControl(window.__mmLayerCtl); } catch (e) {} }
-    if (window.__mmBase && M.hasLayer(window.__mmBase)) M.removeLayer(window.__mmBase);
-    const modern = modernLayer().addTo(M);
-    heat = L.layerGroup(); sales = L.layerGroup(); labels = L.layerGroup().addTo(M);
-    L.control.layers({ 'Modern': modern, 'Streets': wbStreetLayer(), 'Satellite': wbSatLayer() }, { 'Rent heat ($/SF)': heat, 'Sale comps': sales, 'Labels when zoomed in': labels }, { position: 'topright', collapsed: false }).addTo(M);
+    bases = { streets: window.__mmBase || wbStreetLayer(), light: modernLayer(), satellite: wbSatLayer() };
+    if (!M.hasLayer(bases.streets)) bases.streets.addTo(M);
+    heat = new HeatLayer(); sales = L.layerGroup(); labels = L.layerGroup().addTo(M);
     tools();
-    M.on('overlayadd overlayremove', (e) => { if (e.layer === heat) { drawHeat(); if (!M.hasLayer(heat)) legend(); } if (e.layer === sales && M.hasLayer(sales)) drawSales(); refreshLabels(); });
-    M.on('zoomend', () => { drawHeat(); refreshLabels(); });
+    M.on('zoomend', refreshLabels);
     M.on('moveend', refreshLabels);
   }
   // called by renderPropertyMap (app.js) after every redraw of the pins
@@ -252,6 +315,7 @@
     try {
       build();
       if (propertyMarkerLayer && propertyMarkerLayer.on && !propertyMarkerLayer._mmx) { propertyMarkerLayer._mmx = true; propertyMarkerLayer.on('animationend', refreshLabels); }
+      if (!state.props) setProps(false);
       drawHeat(); if (sales && M.hasLayer(sales)) drawSales(); refreshLabels();
     } catch (e) { console.warn('[map+]', e); }
   };
