@@ -110,14 +110,32 @@
       grid.appendChild(L); grid.appendChild(R); body.appendChild(grid);
     });
 
-    // previous / next through the list it came from: a compact pager in the header, next to Actions and Back
-    const i = list.indexOf(pid);
+    // jump to any property in the market: a search box in the header (replaced the previous/next pager, Dec 2)
     const acts2 = content.querySelector('.modal-actions');
-    if (acts2 && list.length > 1 && i >= 0) {
-      const pg = document.createElement('div'); pg.className = 'pc-pager';
-      pg.innerHTML = `<button type="button" class="pc-nav" data-go="-1" title="Previous property" ${i > 0 ? '' : 'disabled'}>‹</button><span class="pc-pos">${(i + 1).toLocaleString('en-US')} of ${list.length.toLocaleString('en-US')}</span><button type="button" class="pc-nav" data-go="1" title="Next property" ${i < list.length - 1 ? '' : 'disabled'}>›</button>`;
-      pg.querySelectorAll('.pc-nav').forEach((b) => { b.onclick = () => { const j = i + +b.dataset.go; if (list[j]) go(list[j], true); }; });
-      acts2.insertBefore(pg, acts2.firstChild);
+    if (acts2 && !acts2.querySelector('.pc-find')) {
+      const f = document.createElement('div'); f.className = 'pc-find';
+      f.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input type="search" placeholder="Find a property…" aria-label="Find a property" autocomplete="off"><div class="pc-find-list" hidden></div>';
+      acts2.insertBefore(f, acts2.firstChild);
+      const inp = f.querySelector('input'), box = f.querySelector('.pc-find-list'); let hits = [], sel = 0;
+      const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const show = () => {
+        const q = inp.value.trim().toLowerCase(); if (q.length < 2) { box.hidden = true; return; }
+        const sc = (x) => { const n = String(x.name || '').toLowerCase(), a = String(x.address || '').toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : a.includes(q) ? 2 : 9; };
+        hits = RAW_DATA.map((x) => [sc(x), x]).filter((z) => z[0] < 9 && String(z[1].id) !== String(pid)).sort((a, b) => a[0] - b[0] || (b[1].units || 0) - (a[1].units || 0)).slice(0, 8).map((z) => z[1]);
+        sel = 0;
+        box.innerHTML = hits.length ? hits.map((x, k) => `<button type="button" data-k="${k}" class="${k === 0 ? 'on' : ''}"><b>${esc(x.name || 'Unnamed')}</b><span>${esc([x.address, x.submarket, x.status !== 'Existing' ? x.status : null].filter(Boolean).join(' · '))}</span></button>`).join('') : '<div class="pc-find-none">No matches</div>';
+        box.hidden = false;
+      };
+      const pick = (x) => { if (!x) return; box.hidden = true; inp.value = ''; if (!list.includes(String(x.id))) list = [String(x.id)]; go(String(x.id), true); };
+      inp.addEventListener('input', show);
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { box.hidden = true; inp.blur(); e.stopPropagation(); return; }
+        if (box.hidden || !hits.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; box.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === sel)); }
+        else if (e.key === 'Enter') { e.preventDefault(); pick(hits[sel]); }
+      });
+      box.addEventListener('mousedown', (e) => { const b = e.target.closest('button[data-k]'); if (b) { e.preventDefault(); pick(hits[+b.dataset.k]); } });
+      inp.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
     }
   };
 

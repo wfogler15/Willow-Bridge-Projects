@@ -263,3 +263,18 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 #modal-content .wbn-form .wbn-f small { font-weight: 500; color: #432890; min-height: 14px; }
 #modal-content .wbn-amt { color: #1D1247; } #modal-content .wbn-per { color: #6f6a82; font-size: 12.5px; }
 #modal-content .wbn-note { display: block; color: #6f6a82; font-size: 12.5px; margin-top: 1px; }
+
+/* property header: find a property (replaces the pager) */
+#modal-content.pcx .pc-find { position: relative; display: inline-flex; align-items: center; height: 34px; width: 240px; border: 1px solid rgba(255,255,255,.24); border-radius: 8px; background: rgba(255,255,255,.08); }
+#modal-content.pcx .pc-find:focus-within { background: #fff; border-color: #fff; }
+#modal-content.pcx .pc-find svg { width: 15px; height: 15px; margin-left: 10px; flex: none; color: rgba(255,255,255,.75); }
+#modal-content.pcx .pc-find:focus-within svg { color: #6f6a82; }
+#modal-content.pcx .pc-find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0 10px 0 8px; font: 500 13px var(--x-font); color: #fff; outline: none; }
+#modal-content.pcx .pc-find input::placeholder { color: rgba(255,255,255,.7); }
+#modal-content.pcx .pc-find:focus-within input { color: #16131F; } #modal-content.pcx .pc-find:focus-within input::placeholder { color: #9a95ad; }
+#modal-content.pcx .pc-find-list { position: absolute; top: 40px; right: 0; width: 340px; z-index: 50; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(22,19,31,.22); overflow: hidden; text-align: left; }
+#modal-content.pcx .pc-find-list button { display: block; width: 100%; border: 0; background: #fff; text-align: left; padding: 9px 14px; cursor: pointer; font: 13px var(--x-font); }
+#modal-content.pcx .pc-find-list button b { display: block; color: #1D1247; font-weight: 600; }
+#modal-content.pcx .pc-find-list button span { display: block; color: #7a7590; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal-content.pcx .pc-find-list button.on, #modal-content.pcx .pc-find-list button:hover { background: #f4f2fa; }
+#modal-content.pcx .pc-find-none { padding: 10px 14px; font-size: 13px; color: #7a7590; }
