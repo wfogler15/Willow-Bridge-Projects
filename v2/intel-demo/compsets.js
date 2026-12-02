@@ -12,7 +12,7 @@
   const occOf = (p) => (p.vacancy == null ? null : 100 - p.vacancy);
   const wksOf = (p) => { try { const c = concessionStats(p); if (c && c.weeksFree != null) return c.weeksFree; } catch (e) {} return p.concessions == null ? null : (p.concessions / 100) * 52; };
   const membersOf = (cs, map) => (cs.propertyIds || []).map((id) => (map || byId()).get(String(id))).filter(Boolean);
-  const UI = { upd: null, open: null, q: '', creating: false, from: 'empty', add: '', near: null, radius: 1, nearExisting: true, nearYear: '', save: {}, confirmDel: false };
+  const UI = { upd: null, open: null, q: '', creating: false, from: 'empty', add: '', near: null, radius: 1, nearExisting: true, nearYear: '', save: {}, confirmDel: false, luPipe: false };
   const mi = (a, b) => { const R = 3958.8, t = (x) => (x * Math.PI) / 180; const dl = t(b.lat - a.lat), dn = t(b.lng - a.lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   const money = (v) => (v == null ? '—' : '$' + v.toFixed(2));
   const pct = (v) => (v == null ? '—' : v.toFixed(1) + '%');
@@ -504,10 +504,14 @@
       ${cards ? `<div class="csx-hcs">${cards}</div>` : ''}`;
   }
   // lease-up: properties leasing now plus under-construction buildings, projected at their own pace and at an assumed pace
-  function outlook(cs, lu, pi) {
+  function outlook(cs, lu, pi, withPipe) {
     const V = velOf(cs), now = new Date();
     const cur = lu.map((p) => { const l = leaseOf(p); const atV = l.target && !l.done ? addMo(l.asOf, (l.target - l.leased) / V) : null; return { p, l, atV, start: l.d, end: l.done ? null : (l.stab || atV), kind: 'now' }; });
-    const fut = [];   // under-construction buildings stay in Pipeline; the outlook is properties leasing now
+    // supply view: under-construction projects lease up from delivery at the assumed pace (proposed and stalled stay out)
+    const fut = !withPipe ? [] : (pi || []).filter((p) => !isProposed(p) && !isStalled(p)).map((p) => {
+      const dv = deliveryOf(p), start = dv && dv > now ? dv : now, atV = addMo(start, ((p.units || 0) * 0.95) / V);
+      return { p, l: {}, start, dv, begun: begunOf(p), atV, end: atV, kind: 'next' };
+    }).sort((a, b) => a.start - b.start);
     if (!cur.length && !fut.length) return null;
     const all2 = cur.concat(fut);
     const vNow = cur.reduce((a, x) => a + (x.l.v || 0), 0), uNow = cur.reduce((a, x) => a + (x.p.units || 0), 0), uNext = fut.reduce((a, x) => a + (x.p.units || 0), 0);
@@ -517,8 +521,11 @@
     return { V, now, cur, fut, all2, vNow, uNow, uNext, leased, lastOwn, lastV };
   }
   function leaseOutlook(cs, lu, pi) {
-    const O = outlook(cs, lu, pi);
-    if (!O) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, '<span class="csx-none2">None. Nothing in this set is leasing up.</span>', null)}</section>`;
+    const withPipe = !!UI.luPipe, O = outlook(cs, lu, pi, withPipe);
+    const ucN = (pi || []).filter((p) => !isProposed(p) && !isStalled(p)).length;
+    const modeSw = `<div class="csx-lumode" role="group" aria-label="Show"><button type="button" data-lu="0" class="${withPipe ? '' : 'on'}">Leasing now</button><button type="button" data-lu="1" class="${withPipe ? 'on' : ''}">+ Under construction${ucN ? ` (${ucN})` : ''}</button></div>`;
+    if (!O && withPipe) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, '<span class="csx-none2">Nothing leasing up or under construction.</span>', null, modeSw)}</section>`;
+    if (!O) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, '<span class="csx-none2">None. Nothing in this set is leasing up.</span>', null, ucN ? modeSw : '')}</section>`;
     const { V, now, cur, fut, all2, vNow, uNow, uNext, leased, lastOwn, lastV } = O;
     const cardsUnused = hero('Leasing now', intC(uNow) + '<u> units</u>', cur.length ? `${cur.length} ${cur.length === 1 ? 'property' : 'properties'} · ${uNow ? ((leased / uNow) * 100).toFixed(0) + '% occupied' : ''}` : 'None in this set')
       + hero('Coming', intC(uNext) + '<u> units</u>', fut.length ? `${fut.length} under construction` : 'Nothing under construction')
@@ -528,13 +535,17 @@
     // timeline
     // timeline: each property's lease-up to date (solid), then when it hits 95% at the assumed pace (purple) and at its own pace (gray)
     const ends = (x) => [x.l && !x.l.done ? x.l.stab : null, x.atV].filter(Boolean);
-    const t0 = new Date(Math.min(...all2.map((x) => +(x.start || now)), +now)), t1 = new Date(Math.max(...all2.flatMap((x) => ends(x).map(Number)), +addMo(now, 6)));
+    const t0 = new Date(Math.max(Math.min(...all2.map((x) => +((x.kind === 'next' ? x.begun : null) || x.start || now)), +now), +addMo(now, -36))), t1 = new Date(Math.max(...all2.flatMap((x) => ends(x).map(Number)), +addMo(now, 6)));
     const span = (t1 - t0) * 1.18 || 1, X = (d) => (((+d - t0) / span) * 100).toFixed(2) + '%';
     const years = []; for (let y = t0.getFullYear() + 1; y <= t1.getFullYear(); y++) { const d = new Date(y, 0, 1); if (d > t0 && d < t1) years.push(d); }
     const seg = (cls, s0, e0) => `<i class="csx-tl-seg ${cls}" style="left:${X(s0)};width:calc(${X(e0)} - ${X(s0)})"></i>`;
     const bar = (x) => {
       const s0 = x.start || now, l = x.l || {}, occ = l.o != null ? Math.round(l.o) + '% leased' : '';
       const head = `<div class="csx-tl-n" title="${E(x.p.name)}">${E(x.p.name)}<small>${intC(x.p.units)} units${occ ? ' · ' + occ : ''}</small></div>`;
+      if (x.kind === 'next') {
+        const b0 = x.begun && x.begun < x.start ? new Date(Math.max(+x.begun, +t0)) : null;
+        return `<div class="csx-tl-row nx"><div class="csx-tl-n" title="${E(x.p.name)}">${E(x.p.name)}<small>${intC(x.p.units)} units · under construction</small></div><div class="csx-tl-track">${b0 ? seg('build', b0, x.start) : ''}${seg('v nx', x.start, x.atV)}<span class="csx-tl-pt v" style="left:${X(x.atV)}"></span><span class="csx-tl-lab end" style="left:${X(x.atV)}"><b>${monYr(x.atV)}</b> · ${x.dv && x.dv < now ? 'delivery date passed' : 'delivers ' + monYr(x.start)}</span></div></div>`;
+      }
       if (l.done) return `<div class="csx-tl-row">${head}<div class="csx-tl-track">${seg('done', s0, now)}<span class="csx-tl-lab mid" style="left:${X(now)}">Stabilized</span></div></div>`;
       const own = l.stab, atV = x.atV, longer = own && atV ? (own > atV ? 'own' : 'v') : own ? 'own' : 'v';
       const ownL = own ? `<span class="csx-tl-pt own" style="left:${X(own)}"></span><span class="csx-tl-lab own" style="left:${X(own)}">${monYr(own)} current pace${l.v ? ' · ' + l.v.toFixed(1) + '/mo' : ''}</span>` : '';
@@ -544,13 +555,14 @@
       return `<div class="csx-tl-row">${head}<div class="csx-tl-track">${seg('done', s0, now)}${segs}${ownL}${vL}</div></div>`;
     };
     const tl = `<div class="csx-tl"><div class="csx-tl-axis"><div class="csx-tl-n"></div><div class="csx-tl-track">${years.filter((d) => Math.abs(d - now) > span * 0.035).map((d) => `<span style="left:${X(d)}">${d.getFullYear()}</span>`).join('')}<b class="csx-tl-today" style="left:${X(now)}">Today</b></div></div>
-      ${all2.sort((a, b) => (a.start || now) - (b.start || now)).map(bar).join('')}
-      <div class="csx-tl-key"><span><i class="done"></i>Leased so far</span><span><i class="v"></i>To 95% at ${V} leases/mo (assumed)</span><span><i class="own"></i>At its current pace, for reference</span></div></div>`;
+      ${cur.sort((a, b) => (a.start || now) - (b.start || now)).map(bar).join('')}${fut.length ? `<div class="csx-tl-grp">Under construction · leasing from delivery at ${V}/mo</div>` + fut.map(bar).join('') : ''}
+      <div class="csx-tl-key"><span><i class="done"></i>Leased so far</span><span><i class="v"></i>To 95% at ${V} leases/mo (assumed)</span><span><i class="own"></i>At its current pace, for reference</span>${fut.length ? '<span><i class="build"></i>Under construction</span>' : ''}</div></div>`;
     const rows = cur.map(({ p, l, atV }) => `<tr data-pid="${E(p.id)}"${UI.upd === String(p.id) ? ' class="csx-open"' : ''}>${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(l.d)}</td><td class="num">${pct(l.o)}${l.o != null ? `<span class="csx-bar1"><i style="width:${Math.min(100, l.o)}%"></i></span>` : ''}</td><td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td><td><b>${l.done ? '<span class="csx-ok">Stabilized</span>' : atV ? monYr(atV) : '—'}</b></td><td class="csx-k2">${l.done ? '' : l.stab ? monYr(l.stab) : '—'}</td><td class="num">${money(p.avgAskingSF)}</td>${wksCell(p)}${updCell(p)}<td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}</tr>${UI.upd === String(p.id) ? updForm(p, 'lease', 12) : ''}`).join('')
-      + (fut.length ? `<tr class="csx-grp"><td colspan="12">Under construction · projected from completion at ${V}/mo</td></tr>` + fut.map(({ p, start, end }) => `<tr data-pid="${E(p.id)}" class="csx-fut">${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(start)} <small>est.</small></td><td class="num">—</td><td class="num">—</td><td>—</td><td>${monYr(end)}</td><td class="num">—</td><td class="num">—</td>${updCell(p)}<td></td><td></td></tr>`).join('') : '');
+      + (fut.length ? `<tr class="csx-grp"><td colspan="12">Under construction · leasing from estimated delivery at ${V}/mo</td></tr>` + fut.map(({ p, start, atV }) => `<tr data-pid="${E(p.id)}" class="csx-fut">${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(start)} <small>est.</small></td><td class="num">—</td><td class="num">—</td><td><b>${monYr(atV)}</b></td><td>—</td><td class="num">—</td><td class="num">—</td>${updCell(p)}<td></td><td></td></tr>`).join('') : '');
     const velSel = `<label class="csx-velsel">Assumed pace <select class="csx-in csx-vel">${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${v === V ? ' selected' : ''}>${v} leases/mo</option>`).join('')}</select></label>`;
-    const line = sumLine([[intC(uNow), 'units leasing now' + (uNow ? ` · ${((leased / uNow) * 100).toFixed(0)}% occupied` : '')], [vNow ? vNow.toFixed(0) : '—', 'leases/mo now'], [lastV ? monYr(lastV) : '—', `all at 95% at ${V}/mo`], [lastOwn ? monYr(lastOwn) : '—', 'at current pace']]);
-    return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, line, null, velSel)}
+    const allV = withPipe && fut.length ? [cur.map((x) => (x.l.done ? null : x.atV)), fut.map((x) => x.atV)].flat().filter(Boolean).sort((a, b) => b - a)[0] : null;
+    const line = withPipe && fut.length ? sumLine([[intC(uNow), 'units leasing now'], [intC(uNext), `units under construction (${fut.length})`], [allV ? monYr(allV) : '—', `all supply at 95% at ${V}/mo`]]) : sumLine([[intC(uNow), 'units leasing now' + (uNow ? ` · ${((leased / uNow) * 100).toFixed(0)}% occupied` : '')], [vNow ? vNow.toFixed(0) : '—', 'leases/mo now'], [lastV ? monYr(lastV) : '—', `all at 95% at ${V}/mo`], [lastOwn ? monYr(lastOwn) : '—', 'at current pace']]);
+    return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, line, null, `<div class="csx-luctl">${ucN ? modeSw : ''}${velSel}</div>`)}
       ${tl}
       <div class="table-scroll"><table class="csx-table csx-dense csx-fixed csx-even">${colg([20, 8, 8, 8, 8, 8, 8, 8, 8, 8, '40px', '32px'])}<thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th>Leasing since</th><th class="num">Occ.</th><th class="num">Leases/mo</th><th>95% at ${V}/mo</th><th>Current pace</th><th class="num">Asking $/SF</th><th class="num">Wks free</th><th>Updated</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
@@ -1148,6 +1160,7 @@
     $$('.csx-sec-ex th.csx-sortable').forEach((th) => (th.onclick = () => { const k = th.dataset.sk, st = UI.rcSort || { k: 'built', d: -1 };
       UI.rcSort = st.k === k ? { k, d: -st.d } : { k, d: ['name', 'owner', 'style'].includes(k) ? 1 : -1 }; render(); }));
     wireSales(cs, membersOf(cs));
+    document.querySelectorAll('.csx-lumode [data-lu]').forEach((bt) => { bt.onclick = () => { UI.luPipe = bt.dataset.lu === '1'; render(); }; });
     const vs = $('.csx-vel'); if (vs) vs.onchange = () => { cs.settings = { ...(cs.settings || {}), vel: +vs.value }; touch(cs); render(); };
     const sd = $('.csx-stl'); if (sd) sd.ontoggle = () => { UI.stalledOpen = sd.open; };
     const prd = $('.csx-prop'); if (prd) prd.ontoggle = () => { UI.propOpen = prd.open; };

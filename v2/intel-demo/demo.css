@@ -1908,3 +1908,20 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
 .csx-sec-lu .csx-tl-key { font-size: 13px; }
 .csx-sec-lu td.csx-k2 { color: #8a8599; }
 .csx-sec-lu .csx-tl-lab.own { font-size: 12.5px; }
+
+/* lease-up outlook: supply view (leasing now + under construction) */
+.csx-luctl { display: flex; align-items: center; gap: 14px; }
+.csx-lumode { display: inline-flex; border: 1px solid #dcd8e6; border-radius: 8px; overflow: hidden; }
+.csx-lumode button { font: 500 13px var(--x-font); padding: 6px 12px; background: #fff; color: #4a4560; border: 0; cursor: pointer; }
+.csx-lumode button + button { border-left: 1px solid #dcd8e6; }
+.csx-lumode button.on { background: #432890; color: #fff; }
+.csx-tl-grp { position: relative; z-index: 1; font: 700 11.5px var(--x-font); letter-spacing: .08em; text-transform: uppercase; color: #8a8599; padding: 14px 0 2px; border-top: 1px solid #ece9f3; margin-top: 4px; background: #fff; }
+.csx-sec-lu .csx-tl-seg.build { background: repeating-linear-gradient(135deg, #e3dfeb 0 5px, #f3f1f7 5px 10px); border-radius: 6px 0 0 6px; }
+.csx-sec-lu .csx-tl-seg.v.nx { border-radius: 0 6px 6px 0; background: #7a62c4; }
+.csx-tl-key i.build { background: repeating-linear-gradient(135deg, #d6d1e0 0 4px, #f3f1f7 4px 8px); }
+.csx-sec-lu .csx-tl-row.nx { height: 40px; }
+.csx-sec-lu .csx-tl-row.nx .csx-tl-n { font-size: 13.5px; }
+.csx-sec-lu .csx-tl-row.nx .csx-tl-seg { top: 14px; }
+.csx-sec-lu .csx-tl-row.nx .csx-tl-pt { top: 14px; }
+.csx-sec-lu .csx-tl-lab.end { top: 10px; transform: none; margin-left: 10px; color: #4a4560; }
+.csx-sec-lu .csx-tl-lab.end b { color: #432890; }
