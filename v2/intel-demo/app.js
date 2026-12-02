@@ -9819,7 +9819,7 @@ function renderPropertyMap(data) {
   }
 
   // Leaflet needs a size recalc when the map container becomes visible
-  setTimeout(() => propertyMap.invalidateSize(), 50);
+  setTimeout(() => { if (propertyMap) propertyMap.invalidateSize(); }, 50);
 }
 
 function closeMapPopupAndOpenDetail(pid) {
