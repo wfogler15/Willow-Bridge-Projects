@@ -12,7 +12,7 @@
   const usdK = (v) => (v == null || isNaN(v) ? '—' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : '$' + Math.round(v / 1000) + 'K');
   const FONT = ['DIN Pro Medium', 'Arial Unicode MS Regular'], FONT_B = ['DIN Pro Bold', 'Arial Unicode MS Bold'];
   let map = null, failed = false, loading = false, styleReady = false, data = [], byId = new Map(), hoverPop = null, clickPop = null;
-  const S = { base: 'day', props: true, heat: false, sales: false, labels: true, three: true };
+  const S = { base: 'day', props: true, heat: false, sales: false, labels: true, three: false };   // flat by default (Dec 2); the 3D button turns buildings on
   window.__mmGL = () => map;
 
   // ---------- helpers on the dashboard's data ----------
@@ -349,7 +349,7 @@
     };
     const go = (p) => {
       if (!p) return; list.hidden = true; inp.value = p.name || ''; inp.blur();
-      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: S.three && S.base !== 'satellite' ? 50 : map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true });
+      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true });
       map.once('moveend', () => { if (byId.has(String(p.id))) openCard(byId.get(String(p.id)), [+p.lng, +p.lat]); });
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', show);
@@ -384,7 +384,7 @@
     t.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
     t.querySelectorAll('[data-lay]').forEach((b) => { b.onclick = () => { const k = b.dataset.lay; S[k] = !S[k]; applyToggles(); if (k === 'heat' && S.heat) drawHeat(); sync(); }; });
     t.querySelector('.mmx-draw').onclick = (e) => { const b = e.currentTarget; if (b.classList.contains('on')) { clearDraw(); return; } startDraw(b); };
-    t.querySelector('.mmx-tilt').onclick = (e) => { const flat = map.getPitch() < 10; map.easeTo({ pitch: flat ? 50 : 0, bearing: flat ? map.getBearing() : 0, duration: 900 }); e.currentTarget.textContent = flat ? '2D' : '3D'; view.hidden = !flat; };
+    t.querySelector('.mmx-tilt').onclick = (e) => { const flat = map.getPitch() < 10; S.three = flat; applyToggles(); sync(); map.easeTo({ pitch: flat ? 50 : 0, bearing: flat ? map.getBearing() : 0, duration: 900 }); e.currentTarget.textContent = flat ? '2D' : '3D'; view.hidden = !flat; };
     // turn and tilt without a right mouse button
     const view = document.createElement('div'); view.className = 'mmgl-view mmgl-ui'; view.hidden = true;
     view.innerHTML = '<button type="button" data-v="l" title="Turn left">⟲</button><button type="button" data-v="u" title="Tilt more">▲</button><button type="button" data-v="d" title="Tilt less">▼</button><button type="button" data-v="r" title="Turn right">⟳</button><button type="button" data-v="n" title="Face north, flat">N</button>';
@@ -422,8 +422,13 @@
   }
   function miniBaseSet(m, k) {
     if (k === m.base) return; m.base = k; m.ready = false;
-    m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: true } } });
-    m.box.querySelectorAll('.mmgl-mini-base button').forEach((b) => b.classList.toggle('on', b.dataset.b === k));
+    m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: m.three } } });
+    m.box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((b) => b.classList.toggle('on', b.dataset.b === k));
+  }
+  function miniThree(m, on) {
+    m.three = on; m.box.querySelector('[data-b3]').classList.toggle('on', on);
+    if (m.base !== 'satellite') { try { m.map.setConfigProperty('basemap', 'show3dObjects', on); } catch (e) {} }
+    m.map.easeTo({ pitch: on ? 55 : 0, bearing: on ? -15 : 0, duration: 900 });
   }
   // host: the page's map box; o: { lng, lat, color, approx }; key: 'prop' or 'sc'. Resolves true when Mapbox drew it.
   window.wbMiniGL = async function (host, o, key) {
@@ -436,16 +441,17 @@
       let m = minis[key];
       if (!m) {
         const box = document.createElement('div'); box.className = 'mmgl-mini mmx';
-        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button></div><div class="mmgl-mini-hint" hidden>Approximate location</div>';
+        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button><button type="button" data-b3>3D</button></div><div class="mmgl-mini-hint" hidden>Approximate location</div>';
         host.appendChild(box);
         mapboxgl.accessToken = TOKEN;
-        m = minis[key] = { box, base: 'day', ready: false, pin: null };
-        m.map = new mapboxgl.Map({ container: box.querySelector('.mmgl-mini-map'), style: 'mapbox://styles/mapbox/standard', center: [o.lng, o.lat], zoom: 16, pitch: 50, bearing: -10,
-          config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: true } }, attributionControl: true });
+        m = minis[key] = { box, base: 'day', ready: false, pin: null, three: false };
+        m.map = new mapboxgl.Map({ container: box.querySelector('.mmgl-mini-map'), style: 'mapbox://styles/mapbox/standard', center: [o.lng, o.lat], zoom: 16, pitch: 0, bearing: 0,
+          config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: false } }, attributionControl: true });
         m.map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-left');
         m.map.on('style.load', () => miniLayers(m));
         m.map.on('error', (e) => { const st = e && e.error && e.error.status; if ([401, 402, 403, 429].includes(st) && !m.ready) { try { m.map.remove(); } catch (er) {} box.remove(); delete minis[key]; } });
-        box.querySelectorAll('.mmgl-mini-base button').forEach((b) => { b.onclick = () => miniBaseSet(m, b.dataset.b); });
+        box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((b) => { b.onclick = () => miniBaseSet(m, b.dataset.b); });
+        box.querySelector('[data-b3]').onclick = () => miniThree(m, !m.three);
         try { new ResizeObserver(() => m.map && m.map.resize()).observe(box); } catch (e) {}
       } else host.appendChild(m.box);
       // keep the map inside its card: the box fills the host, so the host has to be the positioned, clipped parent
@@ -454,7 +460,7 @@
       m.pin = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { color: o.color || '#432890' } }] };
       if (m.ready && m.map.getSource('wb-pin')) m.map.getSource('wb-pin').setData(m.pin);
       m.box.querySelector('.mmgl-mini-hint').hidden = !o.approx;
-      requestAnimationFrame(() => { m.map.resize(); m.map.jumpTo({ center: [o.lng, o.lat], zoom: o.approx ? 12 : 16.3, pitch: o.approx ? 0 : 50, bearing: o.approx ? 0 : -10 }); });
+      requestAnimationFrame(() => { m.map.resize(); m.map.jumpTo({ center: [o.lng, o.lat], zoom: o.approx ? 12 : 16.3, pitch: m.three && !o.approx ? 55 : 0, bearing: m.three && !o.approx ? -15 : 0 }); });
       return true;
     } catch (e) { console.warn('[map] page map unavailable', e); return false; }
   };
