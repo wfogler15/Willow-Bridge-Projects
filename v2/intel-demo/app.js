@@ -10256,6 +10256,18 @@ function scPropertyFor(r) {
   const hit = RAW_DATA.find(p => (nm && String(p.name || '').toLowerCase().trim() === nm) || (ad && String(p.address || '').toLowerCase().trim() === ad));
   return hit ? String(hit.id) : null;
 }
+// "Listing: CBRE / Buyer's: JLL" -> [['Listing broker','CBRE'], ["Buyer's broker",'JLL']]; a bare name is the listing broker
+function wbBrokerRows(b) {
+  if (!b) return [];
+  const clean = (v) => String(v).replace(/,?\s+(LLC|L\.L\.C\.|Inc\.?|LP|L\.P\.|Corp\.?|Co\.)$/i, '').trim();
+  const out = [];
+  for (const part of String(b).split(/\s*\/\s*(?=(?:Listing|Buyer'?s?|Seller'?s?)\s*:)/i)) {
+    const m = part.match(/^\s*(Listing|Buyer'?s?|Seller'?s?)\s*:\s*(.+)$/i);
+    if (m) out.push([/^buyer/i.test(m[1]) ? "Buyer's broker" : 'Listing broker', clean(m[2])]);
+    else if (part.trim()) out.push(['Listing broker', clean(part)]);
+  }
+  return out;
+}
 function scViewHtml(r, type, headerButtons) {
   const isInv = type === 'investment', esc = escapeHTML;
   const $f = v => v == null || isNaN(v) ? '—' : '$' + Math.round(v).toLocaleString('en-US');
@@ -10297,7 +10309,7 @@ function scViewHtml(r, type, headerButtons) {
           <div class="pc-sec"><div class="detail-section-title">Location</div><div id="sc-modal-map" style="height:360px;width:100%;position:relative;"><div id="sc-modal-map-status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#6B6880;">Locating…</div></div></div>
         </div>
         <div class="pc-col">
-          <div class="pc-sec"><div class="detail-section-title">Parties</div><div class="scx-rows">${row('Buyer', esc(r.buyer || '—'))}${row('Seller', esc(r.seller || '—'))}${row('Broker', r.broker ? esc(r.broker) : null)}</div></div>
+          <div class="pc-sec"><div class="detail-section-title">Parties</div><div class="scx-rows">${row('Buyer', esc(r.buyer || '—'))}${row('Seller', esc(r.seller || '—'))}${wbBrokerRows(r.broker).map(([k, v]) => row(k, esc(v))).join('')}</div></div>
           <div class="pc-sec"><div class="detail-section-title">Details</div><div class="scx-rows">
             ${isInv ? row('Units', r.units ? r.units.toLocaleString() : null) + row('Product type', esc(r.productType || '')) + row('Acres', r.acreage ? (+r.acreage).toFixed(2) : null) + row('Per land SF', pLand ? '$' + (+pLand).toFixed(2) : null) : row('Proposed units', r.proposedUnits ? r.proposedUnits.toLocaleString() : null)}
             ${row('Submarket', esc(r.submarket || ''))}${row('Source', r.sourceUrl ? `<a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">${esc(r.source || 'Link')}</a>` : esc(r.source || ''))}
