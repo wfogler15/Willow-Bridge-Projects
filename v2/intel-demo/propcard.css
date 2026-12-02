@@ -170,3 +170,8 @@
 /* sale comp rows on the property page open the comp */
 tr.pc-sc-link { cursor: pointer; }
 tr.pc-sc-link:hover td { background: #f6f4fb; }
+
+/* website card, not tracked yet: the two choices side by side; secondary one outlined */
+#modal-content .wbw-offacts { display: flex; gap: 8px; flex-wrap: wrap; }
+#modal-content.pcx .pcx-body .wbw-btn.ghost, #modal-content .wbw-btn.ghost { background: #fff; color: var(--c-brand, #1D1247); border: 1px solid #d6d2e3; }
+#modal-content.pcx .pcx-body .wbw-btn.ghost:hover, #modal-content .wbw-btn.ghost:hover { background: #f6f4fb; }

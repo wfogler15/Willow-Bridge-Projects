@@ -51,7 +51,7 @@
     if (!track) {
       host.innerHTML = canEdit() ? `<div class="detail-section-title">Website</div>
         <div class="wbw-off"><p>Read this property’s website: units listed, asking rent by unit type and the posted special, next to CoStar’s figures.</p>
-        <button type="button" class="wbw-btn" data-act="once">Read once</button> <button type="button" class="wbw-btn ghost" data-act="setup">Track on a schedule…</button></div>` : '';
+        <div class="wbw-offacts"><button type="button" class="wbw-btn" data-act="once">Read once</button><button type="button" class="wbw-btn ghost" data-act="setup">Track on a schedule…</button></div></div>` : '';
       return;
     }
     const last = [...snaps].reverse().find((s) => s.ok);
