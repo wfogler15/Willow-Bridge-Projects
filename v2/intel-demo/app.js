@@ -9760,14 +9760,8 @@ function renderPropertyMap(data) {
     // descending from brand-purple (A) to stone grey (F) so the visual hierarchy
     // matches the asset-class hierarchy. Proposed deals use a muted purple-grey
     // to read as "tentative" — visually distinct from both UC and existing.
-    let color;
-    if (isPlannedProposed(p)) color = '#8b7da3';
-    else if (p.status === 'Under Construction') color = '#946b00';
-    else if (p.class === 'A') color = '#432890';
-    else if (p.class === 'B') color = '#6a4fc0';
-    else if (p.class === 'C') color = '#a89db8';
-    else if (p.class === 'F') color = '#7a7468';
-    else color = '#6a4fc0';   // fallback (unclassified)
+    // by status only (Dec 2): CoStar's A/B/C classes aren't shown on the map
+    const color = isPlannedProposed(p) ? '#9a8fb0' : p.status === 'Under Construction' ? '#d39b16' : '#432890';
 
     const radius = p.units ? Math.min(11, Math.max(5, Math.sqrt(p.units) / 2)) : 6;
 

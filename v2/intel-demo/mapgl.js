@@ -19,7 +19,7 @@
   const occ = (p) => (p.vacancy == null ? null : 100 - p.vacancy);
   const isEx = (p) => p.status === 'Existing';
   const isProp = (p) => typeof isPlannedProposed === 'function' && isPlannedProposed(p);
-  const colorOf = (p) => (isProp(p) ? '#8b7da3' : p.status === 'Under Construction' ? '#946b00' : p.class === 'A' ? '#432890' : p.class === 'B' ? '#6a4fc0' : p.class === 'C' ? '#a89db8' : p.class === 'F' ? '#7a7468' : '#6a4fc0');
+  const colorOf = (p) => (isProp(p) ? '#9a8fb0' : p.status === 'Under Construction' ? '#d39b16' : '#432890');   // by status only, no CoStar classes
   const wksFree = (p) => { try { const c = concessionStats(p); return c && c.weeksFree != null ? c.weeksFree : null; } catch (e) { return null; } };
   const effSF = (p) => { try { const c = concessionStats(p); if (c.source === 'entered') return c.eff != null && p.avgUnitSF ? c.eff / p.avgUnitSF : null; } catch (e) {} return p.avgEffectiveSF; };
   const allSales = () => { try { return getAllComps('investment').filter((c) => c.lat != null && c.lng != null && !isNaN(c.lat)); } catch (e) { return []; } };
@@ -123,7 +123,12 @@
       if (!map.hasImage('wb-diamond')) map.addImage('wb-diamond', diamond(), { pixelRatio: 2 });
     }
     const std = S.base !== 'satellite';
-    const add = (l) => { if (!map.getLayer(l.id)) map.addLayer(std ? { slot: 'top', ...l } : l); };
+    const add = (l) => { if (!map.getLayer(l.id)) map.addLayer(std ? { slot: 'top', ...l } : (({ slot, ...r }) => r)(l)); };
+    if (std && !map.getSource('wb-streets')) map.addSource('wb-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
+    if (std) add({ id: 'wb-3d', type: 'fill-extrusion', source: 'wb-streets', 'source-layer': 'building', minzoom: 12.5, maxzoom: 15.6, slot: 'middle',
+      filter: ['all', ['!=', ['get', 'underground'], 'true'], ['>', ['coalesce', ['get', 'height'], 0], 0]],
+      paint: { 'fill-extrusion-color': S.base === 'dusk' ? '#59607e' : '#e3e1ea', 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, ['get', 'height']], 'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, 0.9, 15.2, 0.9, 15.6, 0], 'fill-extrusion-vertical-gradient': true } });
     add({ id: 'wb-draw-fill', type: 'fill', source: 'wb-draw', paint: { 'fill-color': '#432890', 'fill-opacity': 0.08, 'fill-emissive-strength': 1 } });
     add({ id: 'wb-draw-line', type: 'line', source: 'wb-draw', paint: { 'line-color': '#432890', 'line-width': 2.5, 'line-emissive-strength': 1 } });
     add({ id: 'wb-clusters', type: 'circle', source: 'wb-props', filter: ['has', 'point_count'],
@@ -155,7 +160,7 @@
     if (!map || !styleReady) return;
     ['wb-clusters', 'wb-cluster-n', 'wb-points'].forEach((id) => vis(id, S.props));
     vis('wb-labels', S.props && S.labels);
-    vis('wb-sales', S.sales);
+    vis('wb-sales', S.sales); vis('wb-3d', S.three);
     if (map.getLayer('wb-sales')) map.setLayoutProperty('wb-sales', 'text-field', S.labels ? ['step', ['zoom'], '', 14, ['get', 'lab']] : '');
     if (S.base !== 'satellite') { try { map.setConfigProperty('basemap', 'show3dObjects', S.three); } catch (e) {} }
     if (!S.heat) { if (map.getLayer('wb-heat')) map.removeLayer('wb-heat'); if (map.getSource('wb-heat')) map.removeSource('wb-heat'); legend(); }
@@ -255,6 +260,7 @@
       return;   // style.load re-adds the layers
     }
     try { map.setConfigProperty('basemap', 'lightPreset', k === 'dusk' ? 'dusk' : 'day'); } catch (e) {}
+    if (map.getLayer('wb-3d')) map.setPaintProperty('wb-3d', 'fill-extrusion-color', k === 'dusk' ? '#59607e' : '#e3e1ea');
   }
 
   // ---------- Draw area: totals for whatever is inside the outline ----------
@@ -442,6 +448,9 @@
         box.querySelectorAll('.mmgl-mini-base button').forEach((b) => { b.onclick = () => miniBaseSet(m, b.dataset.b); });
         try { new ResizeObserver(() => m.map && m.map.resize()).observe(box); } catch (e) {}
       } else host.appendChild(m.box);
+      // keep the map inside its card: the box fills the host, so the host has to be the positioned, clipped parent
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.style.overflow = 'hidden';
       m.pin = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { color: o.color || '#432890' } }] };
       if (m.ready && m.map.getSource('wb-pin')) m.map.getSource('wb-pin').setData(m.pin);
       m.box.querySelector('.mmgl-mini-hint').hidden = !o.approx;
