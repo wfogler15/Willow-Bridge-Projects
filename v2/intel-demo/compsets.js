@@ -396,12 +396,22 @@
     });
   }
   if (!window.__csxSparkRz) { window.__csxSparkRz = true; let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(drawSparks, 120); }); }
+  // supply pressure uses the set's own pipeline (the Pipeline section's list, every submarket in it) against the existing
+  // inventory of those submarkets, and against the set's rent comps
+  function supplyOf(cs, ps) {
+    const u = (a) => a.reduce((x, p) => x + (p.units || 0), 0);
+    const pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(autoPipe(cs, ps));
+    const subs = [...new Set(pipeSubsOf(cs, ps).concat(pi.map((p) => p.submarket)).filter(Boolean))];
+    const exP = all().filter((p) => p.status === 'Existing' && subs.includes(p.submarket));
+    const uc = pi.filter((p) => !isProposed(p) && !isStalled(p)), pr = pi.filter((p) => isProposed(p)), st = pi.filter((p) => isStalled(p));
+    return { subs, exU: u(exP), ucU: u(uc), prU: u(pr), stU: u(st), ucN: uc.length, compU: u(ps.filter(isComp)), luU: u(ps.filter((p) => phaseOf(p) === 'lease')) };
+  }
   function baselineBlock(cs, ps) {
     const bl = baselineOf(cs, ps); if (!bl.name) return '';
-    const inSm = all().filter((p) => p.submarket === bl.name), u = (a) => a.reduce((x, p) => x + (p.units || 0), 0);
-    const exP = inSm.filter((p) => p.status === 'Existing'), exU = u(exP);
-    const ucU = u(inSm.filter((p) => p.status !== 'Existing' && !isProposed(p) && !isStalled(p))), prU = u(inSm.filter((p) => p.status !== 'Existing' && isProposed(p))), stU = u(inSm.filter((p) => p.status !== 'Existing' && isStalled(p)));
-    const luU = u(exP.filter((p) => phaseOf(p) === 'lease'));
+    const inSm = all().filter((p) => p.submarket === bl.name);
+    const exP = inSm.filter((p) => p.status === 'Existing');
+    const S = supplyOf(cs, ps), { exU, ucU, prU, stU, luU, compU, subs } = S;
+    const subTxt = subs.length === 1 ? E(subs[0]) + '’s' : `${subs.length} submarkets’`, subTitle = E(subs.join(', '));
     const pc = (n) => (exU ? (n / exU) * 100 : 0), worst = pc(ucU + prU + stU);
     const scale = Math.max(10, Math.ceil((worst * 1.15) / 5) * 5);   // bar axis in % of inventory
     const seg = (n, cls, label) => (n ? `<i class="${cls}" style="width:${((pc(n) / scale) * 100).toFixed(2)}%" title="${E(label)}: ${intC(n)} units, ${pc(n).toFixed(1)}% of inventory"></i>` : '');
@@ -409,10 +419,11 @@
     const cardSupply = `<div class="csx-sc2">
       <div class="csx-sc2-h"><span>Supply pressure</span><i class="csx-srctag cs">CoStar</i></div>
       <div class="csx-sc2-v">${pc(ucU).toFixed(1)}<u>%</u></div>
-      <div class="csx-sc2-s">of ${E(bl.name)}’s ${intC(exU)} units are under construction</div>
+      <div class="csx-sc2-s" title="${subTitle}">of ${subTxt} ${intC(exU)} units are under construction</div>
       <div class="csx-sbar"><div class="trk">${seg(ucU, 'uc', 'Under construction')}${seg(prU, 'pr', 'Proposed')}${seg(stU, 'st', 'Stalled')}</div><div class="ticks"><span>0%</span><span>${scale / 2}%</span><span>${scale}%</span></div></div>
       <div class="csx-sc2-k"><span><i class="uc"></i>${intC(ucU)} UC</span><span><i class="pr"></i>${intC(prU)} proposed</span>${stU ? `<span><i class="st"></i>${intC(stU)} stalled</span>` : ''}</div>
-      <div class="csx-sc2-f">Worst case <b>${worst.toFixed(1)}%</b> of inventory${luU ? ` · ${intC(luU)} units leasing up now` : ''}</div>
+      <div class="csx-sc2-f">Worst case <b>${worst.toFixed(1)}%</b> of inventory${compU ? ` · UC is <b>${((ucU / compU) * 100).toFixed(0)}%</b> of the set’s ${intC(compU)} comp units` : ''}</div>
+      <div class="csx-sc2-sub" title="${subTitle}">Set pipeline · ${subs.length === 1 ? E(subs[0]) : `all ${subs.length} submarkets: ${subTitle}`}</div>
     </div>`;
     const R = rpFor(bl.name);
     let cards = cardSupply, table = '';
@@ -974,13 +985,13 @@
       } catch (e) {}
       const gap = need && askP ? (askP / need - 1) * 100 : null;
       const bl = baselineOf(cs, ps).name, inSm = bl ? all().filter((p) => p.submarket === bl) : [], uu = (a) => a.reduce((x, p) => x + (p.units || 0), 0);
-      const inv = uu(inSm.filter((p) => p.status === 'Existing')), sup = uu(inSm.filter((p) => p.status !== 'Existing' && !isStalled(p) && !isProposed(p))), worstS = uu(inSm.filter((p) => p.status !== 'Existing'));
+      const S2 = supplyOf(cs, ps), inv = S2.exU, sup = S2.ucU, worstS = S2.ucU + S2.prU + S2.stU;
       const O = outlook(cs, lu, pi), R = rpFor(bl);
       const row = document.createElement('div'); row.className = 'kpi-row'; row.id = 'csx-hero';
       row.innerHTML = k('Comp asking rent', st.ask == null ? '—' : '$' + st.ask.toFixed(2), '/SF', `${st.askU ? '$' + Math.round(st.askU).toLocaleString() + '/mo · ' : ''}${ex.length} rent comp${ex.length === 1 ? '' : 's'}`)
         + k(prod ? `${prod} needs` : 'Rent needed', need == null ? '—' : '$' + need.toFixed(2), '/SF', gap == null ? `for ${(yocState.targetYoc * 100).toFixed(2)}% YOC` : `<b class="${gap >= 0 ? 'csx-up' : 'csx-dn'}">${Math.abs(gap).toFixed(0)}% ${gap >= 0 ? 'above' : 'below'}</b> · comps vs ${(yocState.targetYoc * 100).toFixed(2)}% YOC`)
         + k('Comp occupancy', st.occ == null ? '—' : st.occ.toFixed(1), st.occ == null ? '' : '%', `${wks(st.wks)} wks free`)
-        + k('Under construction', inv ? ((sup / inv) * 100).toFixed(1) : '—', inv ? '%' : '', `of ${E(bl || 'submarket')} inventory · ${inv ? ((worstS / inv) * 100).toFixed(0) + '% worst case' : ''}`)
+        + k('Under construction', inv ? ((sup / inv) * 100).toFixed(1) : '—', inv ? '%' : '', `of ${S2.subs.length === 1 ? E(S2.subs[0]) : S2.subs.length + ' submarkets’'} inventory · ${inv ? ((worstS / inv) * 100).toFixed(0) + '% worst case' : ''}`)
         + k('Lease-up clears', O && O.lastV ? monYr(O.lastV) : '—', '', O ? `at ${O.V}/mo · ${O.lastOwn ? monYr(O.lastOwn) : '—'} at current pace` : 'Nothing leasing or under construction')
         + k('Rent growth forecast', R && R.avg != null ? gPct(R.avg) : '—', R && R.avg != null ? '/yr' : '', R ? `${R.Y + 1}–${R.Y + 3} · ${R.Y} was ${gPct(R.c.yR)}` : 'No RealPage coverage');
       slot.appendChild(row);

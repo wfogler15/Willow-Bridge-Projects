@@ -1925,3 +1925,4 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
 .csx-sec-lu .csx-tl-row.nx .csx-tl-pt { top: 14px; }
 .csx-sec-lu .csx-tl-lab.end { top: 10px; transform: none; margin-left: 10px; color: #4a4560; }
 .csx-sec-lu .csx-tl-lab.end b { color: #432890; }
+.csx-sc2-sub { margin-top: 4px; font-size: 12px; color: #8a8599; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
