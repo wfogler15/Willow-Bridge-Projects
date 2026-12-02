@@ -12278,19 +12278,19 @@ function buildSaleCompsSection(p) {
   INVESTMENT_COMPS.forEach((c, i) => {
     if (matchComp(c)) {
       const edit = compEdits.investment[i];
-      invMatches.push(edit ? { ...c, ...edit } : c);
+      invMatches.push({ ...(edit ? { ...c, ...edit } : c), _ref: { builtinIdx: i } });
     }
   });
-  (customComps.investment || []).forEach(c => { if (matchComp(c)) invMatches.push(c); });
+  (customComps.investment || []).forEach(c => { if (matchComp(c)) invMatches.push({ ...c, _ref: { customId: c.id } }); });
 
   const landMatches = [];
   LAND_COMPS.forEach((c, i) => {
     if (matchComp(c)) {
       const edit = compEdits.land[i];
-      landMatches.push(edit ? { ...c, ...edit } : c);
+      landMatches.push({ ...(edit ? { ...c, ...edit } : c), _ref: { builtinIdx: i } });
     }
   });
-  (customComps.land || []).forEach(c => { if (matchComp(c)) landMatches.push(c); });
+  (customComps.land || []).forEach(c => { if (matchComp(c)) landMatches.push({ ...c, _ref: { customId: c.id } }); });
 
   if (invMatches.length === 0 && landMatches.length === 0) return '';
 
@@ -12310,7 +12310,7 @@ function buildSaleCompsSection(p) {
         </thead>
         <tbody>
           ${invMatches.map(c => `
-            <tr>
+            <tr class="pc-sc-link" data-sc-type="investment" data-sc-ref='${escapeHTML(JSON.stringify(c._ref))}' title="Open sale comp">
               <td style="padding:7px 10px;border-bottom:1px solid var(--line-hair);">${fmtSaleDate(c.saleDate)}</td>
               <td style="text-align:right;padding:7px 10px;border-bottom:1px solid var(--line-hair);font-family:'Inter Tight',sans-serif;">${fmtSalePrice(c.salePrice)}</td>
               <td style="text-align:right;padding:7px 10px;border-bottom:1px solid var(--line-hair);font-family:'Inter Tight',sans-serif;">${c.pricePerUnit == null ? '—' : '$' + Math.round(c.pricePerUnit).toLocaleString()}</td>
@@ -12340,7 +12340,7 @@ function buildSaleCompsSection(p) {
         </thead>
         <tbody>
           ${landMatches.map(c => `
-            <tr>
+            <tr class="pc-sc-link" data-sc-type="land" data-sc-ref='${escapeHTML(JSON.stringify(c._ref))}' title="Open sale comp">
               <td style="padding:7px 10px;border-bottom:1px solid var(--line-hair);">${fmtSaleDate(c.saleDate)}</td>
               <td style="text-align:right;padding:7px 10px;border-bottom:1px solid var(--line-hair);font-family:'Inter Tight',sans-serif;">${fmtSalePrice(c.salePrice)}</td>
               <td style="text-align:right;padding:7px 10px;border-bottom:1px solid var(--line-hair);font-family:'Inter Tight',sans-serif;">${fmtAcres(c.acreage)}</td>
@@ -21012,3 +21012,10 @@ function txRenderBoard() {
   }
   window.wbViewExport = { SPEC, pdf: exportPdf, xlsx: exportXlsx, has: v => !!SPEC[v] };
 })();
+
+// property page → Sale Comp Detail rows open that sale comp
+document.addEventListener('click', (e) => {
+  const tr = e.target.closest && e.target.closest('tr.pc-sc-link');
+  if (!tr) return;
+  try { openSaleCompDetail(tr.dataset.scType, JSON.parse(tr.dataset.scRef)); } catch (err) { console.error(err); }
+});

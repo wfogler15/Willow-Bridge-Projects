@@ -166,3 +166,7 @@
 #modal-content.pcx .pc-grid > .pc-right > [data-sec=map] { flex: 1 0 auto !important; display: flex; flex-direction: column; }
 #modal-content.pcx .pc-grid > .pc-right > [data-sec=map] .leaflet-container,
 #modal-content.pcx .pc-grid > .pc-right > [data-sec=map] #prop-modal-map { flex: 1 1 auto; height: auto !important; min-height: 320px; }
+
+/* sale comp rows on the property page open the comp */
+tr.pc-sc-link { cursor: pointer; }
+tr.pc-sc-link:hover td { background: #f6f4fb; }

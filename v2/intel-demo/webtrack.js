@@ -84,7 +84,7 @@
           ${paceCell}
         </div>
         ${last.specials ? `<p class="wbw-special">“${esc(last.specials)}”</p>` : ''}
-        <table class="unit-mix-table wbw-tbl"><thead><tr><th style="text-align:left">Type</th><th class="num">Listed</th><th class="num">Avg SF</th><th class="num">Asking / SF</th><th class="num">Asking / Mo</th><th class="num">From</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="unit-mix-table wbw-tbl"><thead><tr><th style="text-align:left">Type</th><th class="num">Listed</th><th class="num">Avg SF</th><th class="num">Asking / SF</th><th class="num">Asking / Mo</th><th class="num" title="Cheapest unit of this type listed on the site today">Lowest / Mo</th></tr></thead><tbody>${rows}</tbody></table>
         ${spark(snaps) ? `<div class="wbw-trend">${spark(snaps)}<span>Units listed, ${day(snaps.find((x) => x.ok).scraped_at)} to today${pc ? ` · ${pc.off} came off, ${pc.added} added` : ''}</span></div>` : ''}
         <p class="wbw-note">Asking rents are what the site quotes today for available units only, not the whole building. ${pc && pc.days >= MIN_DAYS ? 'Pace counts units that came off the list; some come off for reasons other than a lease, so read it next to CoStar’s occupancy.' : ''}</p>`;
     }
