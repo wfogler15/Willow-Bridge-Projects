@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upload market data · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612021902">
+<link rel="stylesheet" href="shared/wb.css?v=202612021936">
 <style>
   .page{max-width:1100px}
   h1.t{font:600 26px/1.2 var(--font-display);color:var(--ink);margin:8px 0 4px}
@@ -52,6 +52,7 @@
   body.welcome #stepMarket .nm-x{display:none}
   #nmRegionHint{display:none}
   body.welcome #nmRegionHint{display:block;font-size:14px;color:var(--ink-2);margin:0 0 8px}
+  .navrow{display:flex;align-items:center;gap:12px;margin:0 0 6px}.navrow .sp{flex:1}
   body.welcome #back{display:none}
   body.welcome .step{border-top:0;padding-top:8px}
   body.welcome .step>h2 b{display:none}
@@ -65,13 +66,13 @@
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="shared/wb.js?v=202612021902"></script>
-<script src="market-setup.js?v=202612021902"></script>
-<script src="market-upload.js?v=202612021902"></script>
+<script src="shared/wb.js?v=202612021936"></script>
+<script src="market-setup.js?v=202612021936"></script>
+<script src="market-upload.js?v=202612021936"></script>
 </head>
 <body>
 <main class="page">
-  <p><a class="link" id="back" href="./">← Back to Market Intel</a></p>
+  <p class="navrow"><a class="link" href="home.html">← All markets</a><span class="sp"></span><a class="link" id="back" href="./">Open market →</a></p>
   <section id="welcome" hidden>
     <div class="wb-hero">
       <div class="wb-eyebrow">Willow Bridge Market Intel</div>
@@ -146,7 +147,7 @@
     + editable.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('') + '<option value="__new">New market…</option>';
   if (q.get('market') && markets.some((m) => m.id === q.get('market'))) $('#mkt').value = q.get('market');
   if (q.get('new')) $('#mkt').value = '__new';
-  if (q.get('market')) $('#back').href = './?market=' + encodeURIComponent(q.get('market'));
+  if (q.get('market')) $('#back').href = './?market=' + encodeURIComponent(q.get('market')); else $('#back').hidden = true;
   const isNew = () => $('#mkt').value.startsWith('__new');
   // region for a new market: pick an existing one, or name a new one
   const regions = [...new Set(markets.map((m) => m.config && m.config.region).filter(Boolean))].sort();
@@ -347,7 +348,7 @@
       $('#loadMsg').innerHTML = '';
       const done = document.createElement('div'); done.className = 'loaded';
       done.innerHTML = P.newMarket
-        ? `<div><b>${esc(P.newMarket.label.split(',')[0])} is loaded.</b><span>Next, set its product types and submarkets the Willow Bridge way. It takes about 10 minutes.</span></div><a class="btn primary" href="setup.html?market=${encodeURIComponent(P.marketId)}">Set up product types and submarkets →</a>`
+        ? `<div><b>${esc(P.newMarket.label.split(',')[0])} is loaded.</b><span>Next, set its product types and submarkets the Willow Bridge way. It takes about 10 minutes.</span></div><a class="btn" href="./?market=${encodeURIComponent(P.marketId)}">Skip for now · open market</a><a class="btn primary" href="setup.html?market=${encodeURIComponent(P.marketId)}">Set up product types and submarkets →</a>`
         : `<div><b>Loaded.</b><span>${out.inserted} new and ${out.updated} updated properties.</span></div><a class="btn primary" href="./?market=${encodeURIComponent(P.marketId)}">Open in Market Intel →</a>`;
       log.after(done); done.scrollIntoView({ behavior: 'smooth', block: 'center' });
       P = null;

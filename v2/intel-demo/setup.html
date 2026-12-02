@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up submarkets and product types · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612021902">
+<link rel="stylesheet" href="shared/wb.css?v=202612021936">
 <style>
   .page{max-width:1240px}
   .steps{display:flex;gap:0;margin:2px 0 26px;padding:0;list-style:none;border:1px solid var(--rule-2);border-radius:10px;overflow:hidden;max-width:860px}
@@ -48,6 +48,10 @@
   .h3{font-size:15px;font-weight:600;margin:0 0 10px}
   .std{font-size:13px;color:var(--ink-2);line-height:1.6;margin:0 0 16px;max-width:900px}
   .std b{color:var(--ink)}
+  .navrow{display:flex;align-items:center;gap:12px;margin:0 0 6px}.navrow .sp{flex:1}
+  .steps li{cursor:pointer}.steps li:hover{background:#f6f4fb}
+  .howto{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.7;color:var(--ink)}
+  .tip{font-size:13px;color:var(--muted);margin:0 0 12px;line-height:1.5}
   .figs{margin:14px 0 12px}
   .filters{display:flex;gap:18px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}
   .filters button{border:0;background:none;padding:4px 0;font:600 13px var(--font);color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
@@ -75,20 +79,20 @@
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="shared/wb.js?v=202612021902"></script>
-<script src="market-setup.js?v=202612021902"></script>
+<script src="shared/wb.js?v=202612021936"></script>
+<script src="market-setup.js?v=202612021936"></script>
 </head>
 <body>
 <main class="page">
-  <p><a class="link" id="back" href="./">← Back to Market Intel</a></p>
+  <p class="navrow"><a class="link" href="home.html">← All markets</a><span class="sp"></span><a class="link" id="back" href="./">Open market →</a></p>
   <h1 class="t" id="title">Set up submarkets and product types</h1>
-  <p class="lead">Willow Bridge classifies properties its own way. The dashboard shows these by default, and anyone can flip to CoStar's version. Nothing changes until you press Save, and you can rerun this anytime.</p>
+  <p class="lead">Two quick steps: product types, then submarkets. Nothing changes until you press Save, and you can come back anytime.</p>
   <div class="row" id="mktRow" style="margin:-8px 0 18px"><label class="muted" style="font-size:13px">Market <select id="mkt" class="input" style="margin-left:6px"></select></label></div>
   <ol class="steps" id="steps">
-    <li data-s="up"><span class="dot">1</span><span><b>Upload data</b><small>CoStar and RealPage</small></span></li>
-    <li data-s="pt"><span class="dot">2</span><span><b>Product types</b><small>Rules, then review</small></span></li>
-    <li data-s="sm"><span class="dot">3</span><span><b>Submarkets</b><small>Map CoStar's to yours</small></span></li>
-    <li data-s="go"><span class="dot">4</span><span><b>Open your market</b><small>In Market Intel</small></span></li>
+    <li data-s="up" tabindex="0"><span class="dot">1</span><span><b>Upload data</b><small>CoStar and RealPage</small></span></li>
+    <li data-s="pt" tabindex="0"><span class="dot">2</span><span><b>Product types</b><small>Rules, then review</small></span></li>
+    <li data-s="sm" tabindex="0"><span class="dot">3</span><span><b>Submarkets</b><small>Name yours, match CoStar's</small></span></li>
+    <li data-s="go" tabindex="0"><span class="dot">4</span><span><b>Open your market</b><small>In Market Intel</small></span></li>
   </ol>
   <nav class="tabs"><button data-t="pt" class="on">Product type</button><button data-t="sm">Submarkets</button></nav>
 
@@ -125,22 +129,28 @@
   <section id="tab-sm" hidden>
     <div class="two">
       <div class="panel" style="margin:0">
-        <p class="std" style="margin-top:0"><b>Your submarket list.</b> One name per line, only submarkets inside the area you pulled from CoStar. Next you'll map each CoStar submarket to one of yours; where a CoStar submarket covers two of yours, mark it as split and assign those properties one by one.</p>
+        <ol class="howto">
+          <li><b>Type your submarkets</b>, one per line (or drop a file).</li>
+          <li><b>Press Map submarkets.</b> Each CoStar submarket gets matched to one of yours. Fix any marked “Need your call”.</li>
+          <li><b>Press Save.</b></li>
+        </ol>
+        <p class="tip">Happy with CoStar's submarkets? Press <b>Keep CoStar's instead</b> and you're done.</p>
         <textarea class="input" id="smList" placeholder="Phoenix-Arcadia&#10;Phoenix-Biltmore&#10;Scottsdale-Old Town&#10;Tempe"></textarea>
-        <div id="drop2" tabindex="0" role="button">Or drop an Excel/CSV: a list of names, or a property list with <b>PropertyID</b> and <b>Submarket</b> columns (used as-is)</div>
+        <div id="drop2" tabindex="0" role="button" title="A list of submarket names, or a property list with PropertyID and Submarket columns (used as-is)">Or drop an Excel/CSV list here</div>
         <input id="pick2" type="file" accept=".xlsx,.xls,.csv" hidden>
         <div class="bar"><button class="btn primary" id="bSM">Map submarkets</button><button class="btn" id="kSM">Keep CoStar's instead</button><span class="msg" id="mSM0"></span></div>
       </div>
       <div class="panel" style="margin:0"><p class="std" style="margin-top:0"><b>CoStar's submarkets in your data</b> <span class="muted" id="curNote"></span></p><div class="cur" id="cur"></div></div>
     </div>
     <div id="cwOut" hidden style="margin-top:22px">
-      <h3 class="h3">1. Map CoStar's submarkets to yours</h3>
+      <h3 class="h3">Match CoStar's submarkets to yours</h3>
+      <p class="tip">Pick one of yours for each row. If a CoStar submarket covers two of yours, choose <b>Split</b> and you'll place those properties below.</p>
       <div id="cwFigs"></div>
       <div class="filters" id="cwFilt"></div>
       <div class="tblwrap"><table class="tbl" id="cwTbl"></table></div>
     </div>
     <div id="smOut" hidden style="margin-top:22px">
-      <h3 class="h3">2. Assign properties in split submarkets</h3>
+      <h3 class="h3">Place properties from split submarkets</h3>
       <p class="muted" id="smNote" style="font-size:13px;margin:-4px 0 10px"></p>
       <div class="filters" id="smFilt"></div>
       <div class="tblwrap"><table class="tbl" id="smTbl"></table></div>
@@ -185,11 +195,14 @@
     const name = M.label.split(',')[0];
     $('#finT').textContent = `${name} is set up`; $('#finGo').href = './?market=' + encodeURIComponent(M.id); $('#finGo').textContent = `Open ${name} in Market Intel →`;
     $('#finish').hidden = !(st.up && st.pt && st.sm && justSaved);
-    // first-time setup: they haven't been in Market Intel yet, so no "back" until the market is set up
-    $('#back').parentElement.hidden = !(st.pt && st.sm); $('#back').textContent = '← Market Intel';
+    $('#back').textContent = `Open ${name} →`;
     if (!$('#finish').hidden) $('#finish').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function showTab(t) { $$('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.t === t)); $('#tab-pt').hidden = t !== 'pt'; $('#tab-sm').hidden = t !== 'sm'; }
+  // the step bar doubles as navigation
+  $$('#steps li').forEach((li) => { li.onclick = () => { const k = li.dataset.s, id = encodeURIComponent(M ? M.id : '');
+    if (k === 'up') location.href = 'upload.html?market=' + id; else if (k === 'go') location.href = './?market=' + id;
+    else { showTab(k); window.scrollTo({ top: $('.tabs').offsetTop - 80, behavior: 'smooth' }); } }; li.onkeydown = (e) => { if (e.key === 'Enter') li.click(); }; });
   $('#goSM').onclick = () => { showTab('sm'); window.scrollTo({ top: $('.tabs').offsetTop - 80, behavior: 'smooth' }); };
   async function loadMarket() {
     M = markets.find((m) => m.id === $('#mkt').value);
@@ -366,7 +379,7 @@
     const ids = splitIds(); const rows = SM.filter((x) => ids.has(x.p.id)).sort((a, b) => (a.p.costar_submarket || '').localeCompare(b.p.costar_submarket || '') || (a.p.name || '').localeCompare(b.p.name || ''));
     $('#smOut').hidden = !rows.length; if (!rows.length) return;
     const opts = [...names].sort(), blank = rows.filter((x) => !x.pick).length;
-    $('#smNote').textContent = `${rows.length} properties in ${CW.filter((r) => r.pick === SPLIT).length} split CoStar submarkets. Suggestions come from names, cities and nearest neighbours${blank ? `; ${blank} have none yet` : ''}. Check rows and use "Set checked rows" for groups.`;
+    $('#smNote').textContent = `${rows.length} properties to place. We've suggested one for each${blank ? ` (except ${blank})` : ''}; change any that are wrong. To change several at once, tick them and use "Set checked rows".`;
     $('#smTbl').innerHTML = `<thead><tr><th><input type="checkbox" id="all" aria-label="Check all shown"></th><th>Property</th><th>Address</th><th>City</th><th>CoStar submarket</th><th>Now</th><th>Willow Bridge</th><th>Why</th></tr></thead><tbody>${rows.map((x) => `<tr>
       <td><input type="checkbox" data-c="${x.p.id}"${x.checked ? ' checked' : ''}></td><td class="nm">${esc(x.p.name)}</td><td>${esc(x.p.address)}</td><td>${esc(x.p.city)}</td><td>${esc(x.p.costar_submarket)}</td><td>${esc(x.p.wbSub)}</td>
       <td><select data-id="${x.p.id}"><option value=""${!x.pick ? ' selected' : ''}>Choose…</option>${opts.map((o) => `<option${o === x.pick ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td>
