@@ -1888,3 +1888,21 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
 .csx-tl-key i.done { background: #1f8a7a; } .csx-tl-key i.v { background: #432890; width: 18px; height: 8px; border: 0; border-radius: 4px; transform: none; }
 .csx-tl-key i.own { background: repeating-linear-gradient(90deg, #b9b5c6 0 6px, transparent 6px 10px); height: 2px; vertical-align: 3px; border-radius: 0; }
 .csx-sec-lu .csx-tl-n small { display: block; margin: 2px 0 0; }
+
+/* lease-up timeline: readability pass (Dec 2) */
+.csx-sec-lu .csx-tl-row { height: 70px; position: relative; z-index: 1; }
+.csx-sec-lu .csx-tl-n { font-size: 14px; }
+.csx-sec-lu .csx-tl-n small { font-size: 12.5px; }
+.csx-sec-lu .csx-tl-axis .csx-tl-track span { font-size: 12.5px; }
+.csx-sec-lu .csx-tl-today { font-size: 12.5px; }
+.csx-sec-lu .csx-tl-seg { top: 29px; height: 12px; border-radius: 6px; }
+.csx-sec-lu .csx-tl-seg.done { border-radius: 6px 0 0 6px; }
+.csx-sec-lu .csx-tl-seg.v { opacity: 1; border-radius: 0 6px 6px 0; }
+.csx-sec-lu .csx-tl-seg.own { top: 34px; height: 2px; background: repeating-linear-gradient(90deg, #cdc9d8 0 4px, transparent 4px 8px); }
+.csx-sec-lu .csx-tl-seg.ownfast { top: 34px; height: 2px; background: #cdc9d8; z-index: 0; }
+.csx-sec-lu .csx-tl-pt { top: 29px; width: 12px; height: 12px; }
+.csx-sec-lu .csx-tl-lab { font-size: 13.5px; background: #fff; padding: 1px 6px; border-radius: 4px; z-index: 4; line-height: 18px; }
+.csx-sec-lu .csx-tl-lab.v { top: 5px; }
+.csx-sec-lu .csx-tl-lab.own { top: 46px; }
+.csx-sec-lu .csx-tl-lab.mid { top: 26px; }
+.csx-sec-lu .csx-tl-key { font-size: 13px; }

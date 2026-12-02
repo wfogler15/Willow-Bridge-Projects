@@ -539,7 +539,8 @@
       const own = l.stab, atV = x.atV, longer = own && atV ? (own > atV ? 'own' : 'v') : own ? 'own' : 'v';
       const ownL = own ? `<span class="csx-tl-pt own" style="left:${X(own)}"></span><span class="csx-tl-lab own" style="left:${X(own)}"><b>${monYr(own)}</b> own pace${l.v ? ' · ' + l.v.toFixed(1) + '/mo' : ''}</span>` : '';
       const vL = atV ? `<span class="csx-tl-pt v" style="left:${X(atV)}"></span><span class="csx-tl-lab v" style="left:${X(atV)}"><b>${monYr(atV)}</b> at ${V}/mo</span>` : '';
-      const segs = longer === 'own' ? (own ? seg('own', now, own) : '') + (atV ? seg('v', now, atV) : '') : (atV ? seg('v', now, atV) : '') + (own ? seg('own', now, own) : '');
+      // the dashed own-pace line only runs past the end of the purple bar (or the reverse when its own pace is faster), so the two never overlap
+      const segs = longer === 'own' ? (atV ? seg('v', now, atV) : '') + (own ? seg('own', atV || now, own) : '') : (atV ? seg('v', own || now, atV) : '') + (own ? seg('ownfast', now, own) : '');
       return `<div class="csx-tl-row">${head}<div class="csx-tl-track">${seg('done', s0, now)}${segs}${ownL}${vL}</div></div>`;
     };
     const tl = `<div class="csx-tl"><div class="csx-tl-axis"><div class="csx-tl-n"></div><div class="csx-tl-track">${years.filter((d) => Math.abs(d - now) > span * 0.035).map((d) => `<span style="left:${X(d)}">${d.getFullYear()}</span>`).join('')}<b class="csx-tl-today" style="left:${X(now)}">Today</b></div></div>
