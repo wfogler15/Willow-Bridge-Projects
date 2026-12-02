@@ -9628,6 +9628,46 @@ function mapHoverHtml(p) {
     + (bits ? `<div class="mmh-b">${bits}</div>` : '') + (rent ? `<div class="mmh-b">${rent}</div>` : '');
 }
 
+// Market map search (Dec 2026): type a name or address, pick one, the map zooms to it and opens its card
+const mmMarkers = new Map();
+function mmSearchInit() {
+  const box = document.querySelector('#view-submarkets .map-container'); if (!box || box.querySelector('.mm-search')) return;
+  const wrap = document.createElement('div'); wrap.className = 'mm-search';
+  wrap.innerHTML = '<input type="search" placeholder="Search properties…" aria-label="Search properties on the map" autocomplete="off"><div class="mm-search-list" role="listbox" hidden></div>';
+  box.appendChild(wrap);
+  const inp = wrap.querySelector('input'), list = wrap.querySelector('.mm-search-list');
+  let hits = [], sel = 0;
+  const norm = (t) => String(t || '').toLowerCase();
+  const show = () => {
+    const q = norm(inp.value).trim(); if (q.length < 2) { list.hidden = true; return; }
+    const pool = RAW_DATA.map(applyUserEdits).filter(p => p.lat != null && p.lng != null && !isNaN(p.lat));
+    const score = (p) => { const n = norm(p.name), a = norm(p.address); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : a.includes(q) ? 2 : 9; };
+    hits = pool.map(p => [score(p), p]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0] || (y[1].units || 0) - (x[1].units || 0)).slice(0, 8).map(x => x[1]);
+    sel = 0;
+    list.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" role="option" data-i="${i}" class="${i === 0 ? 'on' : ''}"><b>${escapeHTML(p.name || 'Unnamed')}</b><span>${escapeHTML([p.address, p.submarket].filter(Boolean).join(' · '))}${mmMarkers.has(String(p.id)) ? '' : ' · hidden by filters'}</span></button>`).join('') : '<div class="mm-search-none">No matches</div>';
+    list.hidden = false;
+  };
+  const go = (p) => {
+    if (!p || !propertyMap) return;
+    list.hidden = true; inp.value = p.name || ''; inp.blur();
+    const m = mmMarkers.get(String(p.id));
+    if (m && propertyMarkerLayer && propertyMarkerLayer.zoomToShowLayer) propertyMarkerLayer.zoomToShowLayer(m, () => { propertyMap.setView(m.getLatLng(), Math.max(propertyMap.getZoom(), 16)); m.openPopup(); });
+    else if (m) { propertyMap.setView(m.getLatLng(), 16); m.openPopup(); }
+    else { propertyMap.setView([p.lat, p.lng], 16); L.popup().setLatLng([p.lat, p.lng]).setContent(`<b>${escapeHTML(p.name || '')}</b><br><span style="font-size:12px;color:#7a7468">Hidden by the map filters</span>`).openOn(propertyMap); }
+  };
+  inp.addEventListener('input', show);
+  inp.addEventListener('focus', show);
+  inp.addEventListener('keydown', (e) => {
+    if (list.hidden || !hits.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; list.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sel)); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(hits[sel]); }
+    else if (e.key === 'Escape') { list.hidden = true; }
+  });
+  list.addEventListener('mousedown', (e) => { const b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); go(hits[+b.dataset.i]); } });
+  inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+  ['mousedown', 'dblclick', 'wheel', 'touchstart'].forEach(ev => wrap.addEventListener(ev, (e) => e.stopPropagation()));
+}
+
 function renderPropertyMap(data) {
   const mapEl = document.getElementById('property-map');
   if (!mapEl) return;
@@ -9659,6 +9699,7 @@ function renderPropertyMap(data) {
     ).addTo(propertyMap);
   }
 
+  mmMarkers.clear();
   // Clear previous markers
   if (propertyMarkerLayer) {
     propertyMap.removeLayer(propertyMarkerLayer);
@@ -9745,7 +9786,9 @@ function renderPropertyMap(data) {
       if (t.options.direction !== want) { t.options.direction = want; t.options.offset = up ? [0, -6] : [0, 6]; t.update(); }
     });
     propertyMarkerLayer.addLayer(marker);
+    mmMarkers.set(String(p.id), marker);
   }
+  mmSearchInit();
 
   if (propertyMarkerLayer.on && typeof L.markerClusterGroup === 'function') {
     propertyMarkerLayer.on('clustermouseover', e => {

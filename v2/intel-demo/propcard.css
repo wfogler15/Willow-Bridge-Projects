@@ -190,3 +190,14 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 #modal-content .wbn-save { background: #1D1247; color: #fff; border: 0; border-radius: 7px; height: 32px; font-weight: 600; cursor: pointer; }
 #modal-content .wbn-cancel { background: #fff; color: #4a4560; border: 1px solid #dcd8e6; border-radius: 7px; height: 32px; cursor: pointer; }
 #modal-content .wbn-msg { grid-column: 1 / -1; font-size: 12px; color: #9c4a3a; }
+
+/* market map search */
+.mm-search { position: absolute; top: 12px; left: 56px; z-index: 800; width: 320px; max-width: calc(100% - 140px); }
+.mm-search input { width: 100%; box-sizing: border-box; height: 38px; padding: 0 12px; border: 1px solid #d6d2e3; border-radius: 9px; background: #fff; font: 500 14px Aptos, 'Segoe UI', sans-serif; color: #1D1247; box-shadow: 0 2px 8px rgba(29,18,71,.12); }
+.mm-search input:focus { outline: none; border-color: #432890; box-shadow: 0 0 0 3px rgba(67,40,144,.16); }
+.mm-search-list { margin-top: 4px; background: #fff; border: 1px solid #e3e0ea; border-radius: 9px; box-shadow: 0 8px 24px rgba(29,18,71,.16); overflow: hidden; }
+.mm-search-list button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 8px 12px; cursor: pointer; font: 13px Aptos, 'Segoe UI', sans-serif; }
+.mm-search-list button b { display: block; color: #1D1247; font-weight: 600; }
+.mm-search-list button span { display: block; color: #7a7590; font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-search-list button.on, .mm-search-list button:hover { background: #f4f2fa; }
+.mm-search-none { padding: 10px 12px; font-size: 13px; color: #7a7590; }
