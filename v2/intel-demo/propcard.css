@@ -60,12 +60,12 @@
   border: 0 !important; border-bottom: 1px solid var(--c-line2) !important; background: var(--c-card); }
 #modal-content.pcx .pcx-body .detail-section-title::before { content: ''; flex: none; width: 3px; height: 14px; border-radius: 2px; background: var(--c-accent); }
 /* card content: one inset for everything */
-#modal-content.pcx .pcx-body .pc-sec > :not(.detail-section-title):not(.wbw):not(.unit-mix-table):not(.leaflet-container):not(.pcg):not(.detail-grid):not(.lu-note),
+#modal-content.pcx .pcx-body .pc-sec > :not(.detail-section-title):not(.wbw):not(.unit-mix-table):not(.leaflet-container):not(#prop-modal-map):not(#sc-modal-map):not(.pcg):not(.detail-grid):not(.lu-note),
 #modal-content.pcx .pcx-body .wbw > :not(.detail-section-title) { margin-left: var(--pad) !important; margin-right: var(--pad) !important; }
 #modal-content.pcx .pcx-body .pc-sec > .detail-section-title + *,
 #modal-content.pcx .pcx-body .wbw > .detail-section-title + * { margin-top: 16px !important; }
 #modal-content.pcx .pcx-body .pc-sec > .detail-section-title + .pcg, #modal-content.pcx .pcx-body .pc-sec > .detail-section-title + .detail-grid { margin-top: 0 !important; }
-#modal-content.pcx .pcx-body .pc-sec > :last-child:not(.unit-mix-table):not(.leaflet-container):not(.lu-note),
+#modal-content.pcx .pcx-body .pc-sec > :last-child:not(.unit-mix-table):not(.leaflet-container):not(#prop-modal-map):not(#sc-modal-map):not(.lu-note),
 #modal-content.pcx .pcx-body .wbw > :last-child { margin-bottom: var(--pad) !important; }
 
 /* tables run edge to edge inside the card */
@@ -333,12 +333,12 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
   border: 0 !important; border-bottom: 1px solid var(--c-line2) !important; background: var(--c-card); }
 #sc-modal-content.pcx .pcx-body .detail-section-title::before { content: ''; flex: none; width: 3px; height: 14px; border-radius: 2px; background: var(--c-accent); }
 /* card content: one inset for everything */
-#sc-modal-content.pcx .pcx-body .pc-sec > :not(.detail-section-title):not(.wbw):not(.unit-mix-table):not(.leaflet-container):not(.pcg):not(.detail-grid):not(.lu-note),
+#sc-modal-content.pcx .pcx-body .pc-sec > :not(.detail-section-title):not(.wbw):not(.unit-mix-table):not(.leaflet-container):not(#prop-modal-map):not(#sc-modal-map):not(.pcg):not(.detail-grid):not(.lu-note),
 #sc-modal-content.pcx .pcx-body .wbw > :not(.detail-section-title) { margin-left: var(--pad) !important; margin-right: var(--pad) !important; }
 #sc-modal-content.pcx .pcx-body .pc-sec > .detail-section-title + *,
 #sc-modal-content.pcx .pcx-body .wbw > .detail-section-title + * { margin-top: 16px !important; }
 #sc-modal-content.pcx .pcx-body .pc-sec > .detail-section-title + .pcg, #sc-modal-content.pcx .pcx-body .pc-sec > .detail-section-title + .detail-grid { margin-top: 0 !important; }
-#sc-modal-content.pcx .pcx-body .pc-sec > :last-child:not(.unit-mix-table):not(.leaflet-container):not(.lu-note),
+#sc-modal-content.pcx .pcx-body .pc-sec > :last-child:not(.unit-mix-table):not(.leaflet-container):not(#prop-modal-map):not(#sc-modal-map):not(.lu-note),
 #sc-modal-content.pcx .pcx-body .wbw > :last-child { margin-bottom: var(--pad) !important; }
 
 
@@ -435,3 +435,6 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 #modal-content .wbn-title { display: flex; align-items: center; }
 #modal-content .wbn-slot { margin-left: auto; }
 #modal-content .wbn-slot .wbn-add { margin: 0; font-size: 13px; }
+
+/* page maps sit flush in their card (Mapbox host has no Leaflet class, so it needs the same exemption) */
+#prop-modal-map, #sc-modal-map { width: auto !important; border-radius: 0 0 var(--r, 14px) var(--r, 14px); }

@@ -12902,9 +12902,7 @@ window.signOut = signOut;
 window.signInWithMicrosoft = signInWithMicrosoft;
 window.changeEditorNameFallback = changeEditorNameFallback;
 
-document.getElementById('modal').addEventListener('click', e => {
-  if (e.target.id === 'modal') closeModal();
-});
+// Dec 2: clicking the empty space beside the property page no longer closes it (Back / Esc do)
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModal();
