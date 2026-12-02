@@ -12153,7 +12153,7 @@ function renderModal() {
   if (window.wbPropLayout) window.wbPropLayout(p);   // quick summary in the modal / two columns on the full page (propage.js)
   if (editing) { wbMixWire(p); if (window.wbCostarPasteWire) window.wbCostarPasteWire(p); }
   else if (window.wbWebFill) window.wbWebFill(p);   // website tracking (webtrack.js)
-  if (!editing && window.wbNotesFill) { const nh = document.querySelector('#modal-content .wb-notes'); if (nh) window.wbNotesFill(nh.dataset.pid); }   // hand-added history events (notes.js)
+  if (!editing && window.wbNotesFill) { const nh = document.querySelector('#modal-content .wb-notes'); if (nh) window.wbNotesFill(nh.dataset.pid, p); }   // hand-added history events (notes.js)
   // Initialize the embedded property location map (only in view mode)
   if (!editing) {
     setTimeout(() => initPropertyModalMap(p), 100);

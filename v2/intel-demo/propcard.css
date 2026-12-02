@@ -257,3 +257,9 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 .mmx .mm-search input { border-radius: 10px; border: 0; box-shadow: 0 4px 18px rgba(29,18,71,.14); }
 #view-submarkets .map-container:has(.mmx-has-panel) .map-class-legend { display: none; }
 .mmx-sale span { border-width: 2px; border-radius: 4px; }
+
+#modal-content .wbn-form .wbn-f { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: #6f6a82; font-weight: 600; }
+#modal-content .wbn-form .wbn-f[hidden] { display: none; }
+#modal-content .wbn-form .wbn-f small { font-weight: 500; color: #432890; min-height: 14px; }
+#modal-content .wbn-amt { color: #1D1247; } #modal-content .wbn-per { color: #6f6a82; font-size: 12.5px; }
+#modal-content .wbn-note { display: block; color: #6f6a82; font-size: 12.5px; margin-top: 1px; }

@@ -45,7 +45,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612022017');
+    add(ROOT + 'shared/wb-chrome.css?v=202612022019');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -295,15 +295,22 @@
     el.hidden = false; window.addEventListener('keydown', histKey, true);
     setTimeout(() => $('.wbh-x', el).focus(), 0);
     const [pr, ev, sales, notes] = await Promise.all([
-      sb.schema('core').from('properties').select('id,name,address,city,state,units,year_built,owner,market_id,kind,attrs').eq('id', pid).maybeSingle(),
+      sb.schema('core').from('properties').select('id,name,address,city,state,units,year_built,owner,market_id,kind,attrs,avg_unit_sf').eq('id', pid).maybeSingle(),
       // Demo: only the building and its sales; Canopy deals (Opportunities) and Radar cases stay out
       sb.schema('core').from('property_events').select('*').eq('property_id', pid).in('ref_table', ['property', 'sale_comp']).order('on_date', { ascending: false }),
       sb.schema('comps').from('sale_comps').select('id,sale_date,sale_price,price_per_unit,cap_rate,cap_rate_t12,buyer').eq('property_id', pid).order('sale_date', { ascending: false }),
-      sb.schema('core').from('property_notes').select('on_date,kind,detail,source_url').eq('property_id', pid),
+      sb.schema('core').from('property_notes').select('on_date,kind,detail,source_url,amount,party').eq('property_id', pid),
     ]);
     if (pr.error || !pr.data) { $('#wb-hist-t', el).textContent = 'Property history'; body.innerHTML = `<p class="wbh-empty">${esc((pr.error && pr.error.message) || 'Property not found.')}</p>`; return; }
     const NL = { refinance: 'Refinance', sale: 'Sale', recap: 'Recapitalization', ownership: 'Ownership change', management: 'Management change', construction: 'Construction', other: 'Event' };
-    const hand = ((notes && notes.data) || []).map((n) => ({ on_date: n.on_date, kind: 'note', title: NL[n.kind] || 'Event', detail: n.detail, url: n.source_url }));
+    const PL = { refinance: 'Lender', sale: 'Buyer', recap: 'Equity partner', ownership: 'New owner', management: 'New manager', construction: 'Lender', other: '' };
+    const big = (v) => (v >= 1e6 ? '$' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : '$' + Math.round(v).toLocaleString('en-US'));
+    const sfTot = pr.data && pr.data.units && pr.data.avg_unit_sf ? pr.data.units * pr.data.avg_unit_sf : null;
+    const hand = ((notes && notes.data) || []).map((n) => {
+      const a = n.amount ? +n.amount : null, u = pr.data && pr.data.units;
+      const bits = [a ? big(a) : null, a && u ? big(a / u) + '/unit' : null, a && sfTot ? '$' + Math.round(a / sfTot) + '/SF' : null, n.party ? (PL[n.kind] ? PL[n.kind] + ': ' : '') + n.party : null, n.detail || null];
+      return { on_date: n.on_date, kind: 'note', title: NL[n.kind] || 'Event', detail: bits.filter(Boolean).join(' · '), url: n.source_url };
+    });
     const p = pr.data, events = (ev.data || []).concat(hand).sort((a, b) => String(b.on_date || '').localeCompare(String(a.on_date || ''))), S = (sales.data || []).filter((s) => s.sale_date);
     $('#wb-hist-t', el).textContent = p.name || p.address || 'Untitled property';
     $('.wbh-sub', el).textContent = [p.address && p.address !== p.name ? p.address : null, p.city, ((MARKETS.find((m) => m.id === p.market_id) || {}).short || null)].filter((v, i, a) => v && a.indexOf(v) === i).filter(Boolean).join(', ');

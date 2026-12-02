@@ -22,3 +22,7 @@ create policy pn_delete on core.property_notes for delete to authenticated
   using (core.can_edit(market_id));
 grant select, insert, update, delete on core.property_notes to authenticated;
 revoke all on core.property_notes from anon;
+
+-- Dec 2: structured amount and counterparty (lender / buyer / partner); numbers typed into the note moved to amount
+alter table core.property_notes add column if not exists amount numeric check (amount is null or amount > 0), add column if not exists party text;
+update core.property_notes set amount = replace(replace(detail, '$', ''), ',', '')::numeric, detail = null where detail ~ '^\$?[0-9][0-9,]*(\.[0-9]+)?$';
