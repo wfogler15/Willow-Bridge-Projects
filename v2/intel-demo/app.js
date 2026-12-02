@@ -11517,7 +11517,8 @@ function wbLifecycleTag(p) {
   return '';
 }
 function wbHistorySection(p) {
-  const h = wbLife(p); if (!h) return '';
+  const W = window.__WBD || {}, uid = (W.propByCostar && W.propByCostar[p.id]) || p.id;
+  const h = wbLife(p) || (/^[0-9a-f]{8}-/i.test(String(uid)) ? { id: uid, sales: 0 } : null); if (!h) return '';
   const s = h.lastSale, bits = [];
   if (s) {
     const cap = s.cap_rate_t12 != null ? `${(+s.cap_rate_t12).toFixed(2)}% cap on marketed T-12` : (s.cap_rate != null ? `${(+s.cap_rate).toFixed(2)}% reported cap` : '');
@@ -11528,6 +11529,7 @@ function wbHistorySection(p) {
       <div class="detail-section-title">History</div>
       <div class="wb-life-sec">
         <p>${bits.join(' ') || 'No sales recorded for this property yet.'}${counts ? ` <span class="wb-life-n">${counts.charAt(0).toUpperCase() + counts.slice(1)}.</span>` : ''}</p>
+        <div class="wb-notes" data-pid="${h.id}"></div>
         <a href="#" class="wb-life-link" onclick="WB.propertyHistory('${h.id}');return false;">Full history →</a>
       </div>`;
 }
@@ -12106,6 +12108,7 @@ function renderModal() {
   if (window.wbPropLayout) window.wbPropLayout(p);   // quick summary in the modal / two columns on the full page (propage.js)
   if (editing) { wbMixWire(p); if (window.wbCostarPasteWire) window.wbCostarPasteWire(p); }
   else if (window.wbWebFill) window.wbWebFill(p);   // website tracking (webtrack.js)
+  if (!editing && window.wbNotesFill) { const nh = document.querySelector('#modal-content .wb-notes'); if (nh) window.wbNotesFill(nh.dataset.pid); }   // hand-added history events (notes.js)
   // Initialize the embedded property location map (only in view mode)
   if (!editing) {
     setTimeout(() => initPropertyModalMap(p), 100);

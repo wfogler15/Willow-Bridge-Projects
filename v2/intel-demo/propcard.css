@@ -175,3 +175,18 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 #modal-content .wbw-offacts { display: flex; gap: 8px; flex-wrap: wrap; }
 #modal-content.pcx .pcx-body .wbw-btn.ghost, #modal-content .wbw-btn.ghost { background: #fff; color: var(--c-brand, #1D1247); border: 1px solid #d6d2e3; }
 #modal-content.pcx .pcx-body .wbw-btn.ghost:hover, #modal-content .wbw-btn.ghost:hover { background: #f6f4fb; }
+
+/* hand-added history events on the History card */
+#modal-content .wb-notes { margin: 8px 0 10px; }
+#modal-content .wbn-list { list-style: none; margin: 0 0 8px; padding: 0; }
+#modal-content .wbn-list li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-top: 1px solid #efedf4; font-size: 13px; color: #3d3852; }
+#modal-content .wbn-d { flex: none; width: 64px; color: #8a8599; font-size: 12px; }
+#modal-content .wbn-t { flex: 1; } #modal-content .wbn-t a { color: #432890; margin-left: 4px; }
+#modal-content .wbn-x { border: 0; background: none; color: #a9a4b8; cursor: pointer; font-size: 15px; line-height: 1; }
+#modal-content .wbn-add { border: 0; background: none; padding: 0; color: #432890; font: 600 13px var(--x-font, inherit); cursor: pointer; margin-right: 14px; }
+#modal-content .wbn-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 10px; }
+#modal-content .wbn-form #wbn-detail, #modal-content .wbn-form #wbn-url { grid-column: 1 / -1; }
+#modal-content .wbn-form .edit-input { height: 32px; font-size: 13px; padding: 0 8px; border: 1px solid #dcd8e6; border-radius: 7px; width: 100%; box-sizing: border-box; }
+#modal-content .wbn-save { background: #1D1247; color: #fff; border: 0; border-radius: 7px; height: 32px; font-weight: 600; cursor: pointer; }
+#modal-content .wbn-cancel { background: #fff; color: #4a4560; border: 1px solid #dcd8e6; border-radius: 7px; height: 32px; cursor: pointer; }
+#modal-content .wbn-msg { grid-column: 1 / -1; font-size: 12px; color: #9c4a3a; }
