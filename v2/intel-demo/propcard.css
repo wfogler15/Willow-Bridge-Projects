@@ -201,3 +201,59 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 .mm-search-list button span { display: block; color: #7a7590; font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-search-list button.on, .mm-search-list button:hover { background: #f4f2fa; }
 .mm-search-none { padding: 10px 12px; font-size: 13px; color: #7a7590; }
+
+/* ===== Market Map: modern look (Dec 2026) ===== */
+.mmx { font-family: Aptos, 'Segoe UI', sans-serif; }
+.mmx .leaflet-control-layers { border: 0 !important; border-radius: 12px !important; box-shadow: 0 4px 18px rgba(29,18,71,.14) !important; padding: 10px 12px !important; background: rgba(255,255,255,.96) !important; backdrop-filter: blur(6px); }
+.mmx .leaflet-control-layers label { font: 500 13px Aptos, 'Segoe UI', sans-serif; color: #2a2540; margin: 2px 0; }
+.mmx .leaflet-control-layers-separator { border-top: 1px solid #ece9f3 !important; margin: 8px -12px !important; }
+.mmx .leaflet-control-layers input { accent-color: #432890; }
+.mmx .leaflet-control-zoom { border: 0 !important; box-shadow: 0 4px 18px rgba(29,18,71,.14) !important; border-radius: 10px !important; overflow: hidden; }
+.mmx .leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; color: #1D1247 !important; border-color: #efedf4 !important; }
+.mmx .leaflet-interactive.leaflet-marker-icon, .mmx path.leaflet-interactive { transition: opacity .15s; }
+.mmx-tools { margin-top: 8px !important; }
+.mmx-draw { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff; color: #1D1247; font: 600 13px Aptos, 'Segoe UI', sans-serif; box-shadow: 0 4px 18px rgba(29,18,71,.14); cursor: pointer; }
+.mmx-draw svg { width: 16px; height: 16px; }
+.mmx-draw:hover { background: #f6f4fb; }
+.mmx-draw.on { background: #432890; color: #fff; }
+.mmx-drawing, .mmx-drawing .leaflet-interactive { cursor: crosshair !important; }
+.mmx-tip { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 900; background: #1D1247; color: #fff; font: 600 13px Aptos, sans-serif; padding: 8px 14px; border-radius: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none; }
+/* drawn-area panel */
+.mmx-panel { position: absolute; left: 12px; top: 62px; z-index: 850; width: 340px; background: rgba(255,255,255,.97); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 10px 34px rgba(29,18,71,.2); overflow: hidden; }
+.mmx-panel header { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 16px 10px; border-bottom: 1px solid #efedf4; }
+.mmx-panel header .k { font: 700 10.5px Aptos, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #8a8599; }
+.mmx-panel header b { font: 700 15px Aptos, sans-serif; color: #1D1247; }
+.mmx-panel .x { border: 0; background: none; font-size: 20px; color: #9a95ad; cursor: pointer; line-height: 1; }
+.mmx-panel .g { display: grid; grid-template-columns: 1fr 1fr; }
+.mmx-panel .f { padding: 10px 16px; border-bottom: 1px solid #f2f0f6; }
+.mmx-panel .f:nth-child(odd) { border-right: 1px solid #f2f0f6; }
+.mmx-panel .f b { display: block; font: 700 19px Aptos, sans-serif; color: #1D1247; letter-spacing: -.01em; }
+.mmx-panel .f b u { text-decoration: none; font-size: 12px; font-weight: 600; color: #8a8599; margin-left: 2px; }
+.mmx-panel .f span { display: block; font: 600 11.5px Aptos, sans-serif; color: #4a4560; margin-top: 1px; }
+.mmx-panel .f small { display: block; font-size: 11.5px; color: #8a8599; }
+.mmx-panel .note { margin: 8px 16px 0; font-size: 11.5px; color: #9a95ad; }
+.mmx-panel .acts { display: flex; gap: 8px; padding: 10px 16px 14px; }
+.mmx-panel .mk { flex: 1; height: 34px; border: 0; border-radius: 9px; background: #432890; color: #fff; font: 600 13px Aptos, sans-serif; cursor: pointer; }
+.mmx-panel .redo { height: 34px; padding: 0 12px; border: 1px solid #dcd8e6; border-radius: 9px; background: #fff; color: #4a4560; font: 600 13px Aptos, sans-serif; cursor: pointer; }
+/* heat legend */
+.mmx-heatkey { position: absolute; right: 12px; bottom: 58px; z-index: 800; background: rgba(255,255,255,.96); border-radius: 12px; box-shadow: 0 4px 18px rgba(29,18,71,.14); padding: 10px 12px; width: 200px; pointer-events: none; }
+.mmx-heatkey .t { font: 700 11px Aptos, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #6f6a82; margin-bottom: 6px; }
+.mmx-heatkey .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+.mmx-heatkey .bar i { flex: 1; }
+.mmx-heatkey .ends { display: flex; justify-content: space-between; font: 600 11.5px Aptos, sans-serif; color: #4a4560; margin-top: 4px; }
+/* sale comp markers */
+.mmx-sale span { display: block; box-sizing: border-box; background: #0f8b7d; border: 2.5px solid #fff; border-radius: 6px; transform: rotate(45deg); box-shadow: 0 2px 6px rgba(15,60,55,.35); }
+.mmx-sale:hover span { background: #0b6f64; }
+/* pin labels */
+.mmx-lab { white-space: nowrap; pointer-events: none; }
+.mmx-lab b, .mmx-lab span { display: block; width: max-content; }
+.mmx-lab b { font: 700 12px Aptos, sans-serif; color: #1D1247; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.mmx-lab span { margin-top: 1px; font: 600 11.5px Aptos, sans-serif; color: #432890; background: rgba(255,255,255,.92); padding: 0 5px; border-radius: 4px; box-shadow: 0 1px 3px rgba(29,18,71,.12); }
+.mmx-lab.sale span { color: #0b6f64; }
+/* softer, modern clusters */
+.mmx .marker-cluster { background: rgba(67,40,144,.16) !important; }
+.mmx .marker-cluster div { box-shadow: 0 2px 8px rgba(29,18,71,.25), 0 0 0 2px #fff !important; }
+/* search box sits under the zoom buttons' level, left of them */
+.mmx .mm-search input { border-radius: 10px; border: 0; box-shadow: 0 4px 18px rgba(29,18,71,.14); }
+#view-submarkets .map-container:has(.mmx-has-panel) .map-class-legend { display: none; }
+.mmx-sale span { border-width: 2px; border-radius: 4px; }

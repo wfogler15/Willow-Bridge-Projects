@@ -794,6 +794,17 @@
     openSaleCompDetail(type, { customId: c.id });
   }
   window.wbCsCanEdit = () => canEdit();
+  // Market Map draw tool: a new set from the properties inside the outline, opened on the Comp Sets tab
+  window.wbCsCreateFrom = (name, ids) => {
+    if (!canEdit()) return { error: 'You need edit access to this market to make a comp set.' };
+    if (Object.values(compSets).some((s) => s.name.toLowerCase() === name.toLowerCase())) return { error: 'A set with that name already exists.' };
+    const id = 'cs-' + Date.now();
+    compSets[id] = { id, name, description: 'Drawn on the Market Map', propertyIds: [...new Set(ids)], createdBy: wbMe() || '', createdAt: Date.now(), updatedAt: Date.now() };
+    touch(compSets[id]);
+    const tab = document.querySelector('.tab[data-view="compsets"]'); if (tab) tab.click();
+    openSet(id);
+    return { id };
+  };
   // a link from the All markets page (?cs=<comp set id>) opens that set once the sets have loaded
   (function deepLink() {
     const want = new URLSearchParams(location.search).get('cs'); if (!want) return;

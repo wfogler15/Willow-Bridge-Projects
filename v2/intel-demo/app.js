@@ -9692,7 +9692,8 @@ function renderPropertyMap(data) {
     // Three base layers: Streets (default), Light, Satellite
     const streetLayer = wbStreetLayer();
     streetLayer.addTo(propertyMap);
-    L.control.layers(
+    window.__mmBase = streetLayer;   // mapplus.js swaps in the Modern base map and its own layer switcher
+    window.__mmLayerCtl = L.control.layers(
       { 'Streets': streetLayer, 'Light': wbLightLayer(), 'Satellite': wbSatLayer() },
       null,
       { position: 'topright', collapsed: false }
@@ -9789,6 +9790,7 @@ function renderPropertyMap(data) {
     mmMarkers.set(String(p.id), marker);
   }
   mmSearchInit();
+  if (window.wbMapPlus) window.wbMapPlus();   // heat, sale comps, labels, draw tool (mapplus.js)
 
   if (propertyMarkerLayer.on && typeof L.markerClusterGroup === 'function') {
     propertyMarkerLayer.on('clustermouseover', e => {
