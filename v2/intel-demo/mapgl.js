@@ -1,0 +1,382 @@
+// Market Map on Mapbox GL (Dec 2026): Mapbox Standard (3D buildings, day / dusk / satellite), properties as GPU-drawn
+// pins and clusters, rent heat surface, sale comps, labels, Draw area with totals, and search with fly-to.
+// Free trial token (no card on the account, so nothing can be billed), stored in core.public_settings. If Mapbox refuses (limit reached, token removed,
+// old browser), the Market Map falls back to the free Leaflet map automatically.
+(() => {
+  let TOKEN = null;   // read from core.public_settings after sign-in (kept out of the public repo)
+  const LIB = 'vendor/mapbox-gl-3.36.0';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const E = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const n0 = (v) => (v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('en-US'));
+  const psf = (v) => (v == null || isNaN(v) ? '—' : '$' + (+v).toFixed(2));
+  const usdK = (v) => (v == null || isNaN(v) ? '—' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : '$' + Math.round(v / 1000) + 'K');
+  const FONT = ['DIN Pro Medium', 'Arial Unicode MS Regular'], FONT_B = ['DIN Pro Bold', 'Arial Unicode MS Bold'];
+  let map = null, failed = false, loading = false, styleReady = false, data = [], byId = new Map(), hoverPop = null, clickPop = null;
+  const S = { base: 'day', props: true, heat: false, sales: false, labels: true, three: true };
+  window.__mmGL = () => map;
+
+  // ---------- helpers on the dashboard's data ----------
+  const occ = (p) => (p.vacancy == null ? null : 100 - p.vacancy);
+  const isEx = (p) => p.status === 'Existing';
+  const isProp = (p) => typeof isPlannedProposed === 'function' && isPlannedProposed(p);
+  const colorOf = (p) => (isProp(p) ? '#8b7da3' : p.status === 'Under Construction' ? '#946b00' : p.class === 'A' ? '#432890' : p.class === 'B' ? '#6a4fc0' : p.class === 'C' ? '#a89db8' : p.class === 'F' ? '#7a7468' : '#6a4fc0');
+  const wksFree = (p) => { try { const c = concessionStats(p); return c && c.weeksFree != null ? c.weeksFree : null; } catch (e) { return null; } };
+  const effSF = (p) => { try { const c = concessionStats(p); if (c.source === 'entered') return c.eff != null && p.avgUnitSF ? c.eff / p.avgUnitSF : null; } catch (e) {} return p.avgEffectiveSF; };
+  const allSales = () => { try { return getAllComps('investment').filter((c) => c.lat != null && c.lng != null && !isNaN(c.lat)); } catch (e) { return []; } };
+  const ym = (d) => { const [y, m] = String(d || '').slice(0, 7).split('-'); return y && m ? MON[+m - 1] + ' ' + y : ''; };
+  const ppu = (c) => c.pricePerUnit || (c.salePrice && c.units ? c.salePrice / c.units : null);
+  const geo = () => data.filter((p) => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng));
+
+  function propsGeoJSON() {
+    return { type: 'FeatureCollection', features: geo().map((p) => {
+      const o = occ(p), sub = isEx(p) ? [p.avgAskingSF ? psf(p.avgAskingSF) : null, o != null ? Math.round(o) + '%' : null].filter(Boolean).join(' · ') : (isProp(p) ? 'Proposed' : 'UC') + (p.yearBuilt ? ' · ' + p.yearBuilt : '');
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [+p.lng, +p.lat] }, properties: { id: String(p.id), color: colorOf(p), units: p.units || 0, name: String(p.name || '').slice(0, 26), sub } };
+    }) };
+  }
+  function salesGeoJSON() {
+    return { type: 'FeatureCollection', features: allSales().map((c, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [+c.lng, +c.lat] },
+      properties: { i, size: c.salePrice ? Math.min(1, Math.max(0.55, Math.sqrt(c.salePrice / 1e6) / 8)) : 0.6, lab: `Sold ${ym(c.saleDate)} · ${ppu(c) ? usdK(ppu(c)) + '/unit' : usdK(c.salePrice)}` } })) };
+  }
+
+  let tokenP = null;
+  function getToken() {
+    if (TOKEN) return Promise.resolve(TOKEN);
+    if (!tokenP) tokenP = (async () => { try { const { data } = await WB.sb.schema('core').from('public_settings').select('value').eq('key', 'mapbox_token').maybeSingle(); return data && data.value; } catch (e) { return null; } })();
+    return tokenP;
+  }
+  // ---------- load the library on first use ----------
+  function loadLib(cb) {
+    if (window.mapboxgl) return cb();
+    if (loading) return; loading = true;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = LIB + '.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = LIB + '.js';
+    js.onload = () => { loading = false; cb(); };
+    js.onerror = () => { loading = false; fail('library did not load'); };
+    document.head.appendChild(js);
+  }
+
+  // ---------- fall back to the free map ----------
+  function fail(why) {
+    if (failed) return; failed = true;
+    console.warn('[map] Mapbox unavailable, using the free map:', why);
+    try { if (map) map.remove(); } catch (e) {}
+    map = null;
+    const el = document.getElementById('property-map'); if (el) { el.innerHTML = ''; el.className = ''; el.classList.remove('mmgl'); }
+    document.querySelectorAll('#view-submarkets .mmgl-ui').forEach((x) => x.remove());
+    if (typeof renderPropertyMap === 'function') renderPropertyMap(data);
+  }
+
+  // ---------- entry point: called by renderPropertyMap (app.js) with the filtered properties ----------
+  window.wbMapGL = function (d) {
+    if (failed) return false;
+    if (!(window.mapboxgl ? window.mapboxgl.supported ? window.mapboxgl.supported() : true : true)) { failed = true; return false; }
+    data = d || []; byId = new Map(data.map((p) => [String(p.id), p]));
+    const countEl = document.getElementById('map-prop-count');
+    if (countEl) { const g = geo().length, miss = data.length - g; countEl.innerHTML = `<strong style="color:var(--ink-1);">${g.toLocaleString()}</strong> properties plotted${miss > 0 ? ` · ${miss} missing coordinates` : ''} · Click a pin for details`; }
+    if (map) { refresh(); return true; }
+    const el = document.getElementById('property-map'); if (!el) return false;
+    if (typeof propertyMap !== 'undefined' && propertyMap) { try { propertyMap.remove(); } catch (e) {} propertyMap = null; el.innerHTML = ''; }   // the free map was up first: take over
+    el.classList.add('mmgl');
+    getToken().then((t) => { if (!t) { fail('no Mapbox token'); return; } TOKEN = t; loadLib(create); });
+    return true;
+  };
+
+  function create() {
+    if (map || failed) return;
+    const el = document.getElementById('property-map');
+    try {
+      mapboxgl.accessToken = TOKEN;
+      const c = (window.__WBD && window.__WBD.center) || [33.45, -112.07];
+      map = new mapboxgl.Map({
+        container: el, style: 'mapbox://styles/mapbox/standard', center: [c[1], c[0]], zoom: 10, pitch: 0, bearing: 0,
+        config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: true } },
+        attributionControl: true, cooperativeGestures: false, maxPitch: 70,
+      });
+    } catch (e) { fail(e.message); return; }
+    map.on('error', (e) => {
+      const st = e && e.error && (e.error.status || 0), msg = String((e && e.error && e.error.message) || '');
+      if ([401, 402, 403, 429].includes(st) || /unauthori|forbidden|access token|rate limit|exceeded/i.test(msg)) fail(msg || 'HTTP ' + st);
+    });
+    map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-left');
+    setTimeout(() => { if (!styleReady && !failed) fail('the map style did not load'); }, 10000);
+    map.on('style.load', () => { styleReady = true; addLayers(); });
+    ui();
+    try { new ResizeObserver(() => map && map.resize()).observe(el); } catch (e) {}
+  }
+
+  // ---------- layers ----------
+  function diamond() {
+    const s = 44, cv = document.createElement('canvas'); cv.width = cv.height = s; const g = cv.getContext('2d');
+    g.translate(s / 2, s / 2); g.rotate(Math.PI / 4);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(-14, -14, 28, 28, 6); g.fill();
+    g.fillStyle = '#0f8b7d'; g.beginPath(); g.roundRect(-10.5, -10.5, 21, 21, 4); g.fill();
+    return g.getImageData(0, 0, s, s);
+  }
+  function addLayers() {
+    if (!map.getSource('wb-props')) {
+      map.addSource('wb-props', { type: 'geojson', data: propsGeoJSON(), cluster: true, clusterRadius: 46, clusterMaxZoom: 14, clusterProperties: { units: ['+', ['get', 'units']] } });
+      map.addSource('wb-sales', { type: 'geojson', data: salesGeoJSON() });
+      map.addSource('wb-draw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      if (!map.hasImage('wb-diamond')) map.addImage('wb-diamond', diamond(), { pixelRatio: 2 });
+    }
+    const add = (l) => { if (!map.getLayer(l.id)) map.addLayer({ slot: 'top', ...l }); };
+    add({ id: 'wb-draw-fill', type: 'fill', source: 'wb-draw', paint: { 'fill-color': '#432890', 'fill-opacity': 0.08, 'fill-emissive-strength': 1 } });
+    add({ id: 'wb-draw-line', type: 'line', source: 'wb-draw', paint: { 'line-color': '#432890', 'line-width': 2.5, 'line-emissive-strength': 1 } });
+    add({ id: 'wb-clusters', type: 'circle', source: 'wb-props', filter: ['has', 'point_count'],
+      paint: { 'circle-color': ['step', ['get', 'point_count'], '#6A4FC0', 25, '#432890', 100, '#1D1247'], 'circle-radius': ['step', ['get', 'point_count'], 15, 25, 19, 100, 24],
+        'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5, 'circle-emissive-strength': 1, 'circle-opacity': 0.95 } });
+    add({ id: 'wb-cluster-n', type: 'symbol', source: 'wb-props', filter: ['has', 'point_count'],
+      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_B, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-emissive-strength': 1 } });
+    add({ id: 'wb-points', type: 'circle', source: 'wb-props', filter: ['!', ['has', 'point_count']],
+      paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['get', 'units'], 0, 5, 150, 6.5, 400, 9, 900, 12],
+        'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2, 'circle-emissive-strength': 1, 'circle-pitch-alignment': 'viewport' } });
+    add({ id: 'wb-labels', type: 'symbol', source: 'wb-props', filter: ['!', ['has', 'point_count']], minzoom: 14.5,
+      layout: { 'text-field': ['format', ['get', 'name'], { 'font-scale': 1, 'text-font': ['literal', FONT_B] }, '\n', {}, ['get', 'sub'], { 'font-scale': 0.88, 'text-color': '#432890' }],
+        'text-font': FONT, 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [1.1, 0], 'text-justify': 'left', 'text-optional': true },
+      paint: { 'text-color': '#1D1247', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6, 'text-emissive-strength': 1 } });
+    add({ id: 'wb-sales', type: 'symbol', source: 'wb-sales',
+      layout: { 'icon-image': 'wb-diamond', 'icon-size': ['get', 'size'], 'icon-allow-overlap': true,
+        'text-field': ['step', ['zoom'], '', 14, ['get', 'lab']], 'text-font': FONT, 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [1.2, 0], 'text-optional': true },
+      paint: { 'text-color': '#0b6f64', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.5, 'icon-emissive-strength': 1, 'text-emissive-strength': 1 } });
+    wire(); applyToggles(); if (S.heat) drawHeat();
+  }
+  function refresh() {
+    if (!map || !styleReady) return;
+    const s = map.getSource('wb-props'); if (s) s.setData(propsGeoJSON());
+    const t = map.getSource('wb-sales'); if (t) t.setData(salesGeoJSON());
+    if (S.heat) drawHeat();
+  }
+  function vis(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+  function applyToggles() {
+    if (!map || !styleReady) return;
+    ['wb-clusters', 'wb-cluster-n', 'wb-points'].forEach((id) => vis(id, S.props));
+    vis('wb-labels', S.props && S.labels);
+    vis('wb-sales', S.sales);
+    if (map.getLayer('wb-sales')) map.setLayoutProperty('wb-sales', 'text-field', S.labels ? ['step', ['zoom'], '', 14, ['get', 'lab']] : '');
+    if (S.base !== 'satellite') { try { map.setConfigProperty('basemap', 'show3dObjects', S.three); } catch (e) {} }
+    if (!S.heat) { if (map.getLayer('wb-heat')) map.removeLayer('wb-heat'); if (map.getSource('wb-heat')) map.removeSource('wb-heat'); legend(); }
+    const lg = document.querySelector('#view-submarkets .map-class-legend'); if (lg) lg.style.display = S.props ? '' : 'none';
+  }
+
+  // ---------- hover, click, clusters ----------
+  let wired = false;
+  function wire() {
+    if (wired) return; wired = true;
+    hoverPop = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'mmgl-hover', maxWidth: '280px' });
+    map.on('mouseenter', 'wb-points', (e) => {
+      map.getCanvas().style.cursor = 'pointer';
+      const f = e.features[0], p = byId.get(f.properties.id); if (!p || (clickPop && clickPop.isOpen())) return;
+      hoverPop.setLngLat(f.geometry.coordinates).setHTML(typeof mapHoverHtml === 'function' ? mapHoverHtml(p) : E(p.name)).addTo(map);
+    });
+    map.on('mouseleave', 'wb-points', () => { map.getCanvas().style.cursor = ''; hoverPop.remove(); });
+    map.on('click', 'wb-points', (e) => { const f = e.features[0]; openCard(byId.get(f.properties.id), f.geometry.coordinates); });
+    map.on('mouseenter', 'wb-clusters', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'wb-clusters', () => { map.getCanvas().style.cursor = ''; });
+    map.on('click', 'wb-clusters', (e) => {
+      const f = e.features[0];
+      map.getSource('wb-props').getClusterExpansionZoom(f.properties.cluster_id, (err, z) => { if (!err) map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3, duration: 600 }); });
+    });
+    map.on('mouseenter', 'wb-sales', (e) => {
+      map.getCanvas().style.cursor = 'pointer';
+      const c = allSales()[e.features[0].properties.i]; if (!c) return; const v = ppu(c);
+      hoverPop.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="mmh-t">${E(c.name || 'Sale')}</div><div class="mmh-s">Sold ${E(ym(c.saleDate))}${c.buyer ? ' · ' + E(c.buyer) : ''}</div><div class="mmh-b"><b>${usdK(c.salePrice)}</b>${v ? ` <span>${usdK(v)}/unit</span>` : ''}${c.units ? ` <span>· ${n0(c.units)} units</span>` : ''}</div>`).addTo(map);
+    });
+    map.on('mouseleave', 'wb-sales', () => { map.getCanvas().style.cursor = ''; hoverPop.remove(); });
+    map.on('click', 'wb-sales', (e) => { const c = allSales()[e.features[0].properties.i]; if (!c) return; try { openSaleCompDetail('investment', c._isCustom ? { customId: c.id } : { builtinIdx: c._builtinIdx }); } catch (er) {} });
+    map.on('moveend', () => { if (S.heat) drawHeat(); });
+  }
+  function openCard(p, ll) {
+    if (!p) return; hoverPop.remove();
+    if (clickPop) clickPop.remove();
+    clickPop = new mapboxgl.Popup({ offset: 12, maxWidth: '320px', className: 'mmgl-card' }).setLngLat(ll || [p.lng, p.lat]).setHTML(typeof mmPopupHtml === 'function' ? mmPopupHtml(p) : E(p.name)).addTo(map);
+  }
+  window.closeMapPopupAndOpenDetail = function (pid) { if (clickPop) clickPop.remove(); try { if (typeof propertyMap !== 'undefined' && propertyMap) propertyMap.closePopup(); } catch (e) {} openDetail(pid); };
+
+  // ---------- rent heat: smooth, banded surface of asking $/SF (same math as the free map) ----------
+  const RAMP = [[0, [254, 240, 210]], [0.25, [250, 196, 120]], [0.5, [240, 135, 72]], [0.75, [208, 72, 62]], [1, [128, 26, 70]]];
+  const rampAt = (t) => { t = Math.max(0, Math.min(1, t)); for (let i = 1; i < RAMP.length; i++) if (t <= RAMP[i][0]) { const [a0, c0] = RAMP[i - 1], [a1, c1] = RAMP[i], f = (t - a0) / (a1 - a0); return c0.map((v, k) => Math.round(v + (c1[k] - v) * f)); } return RAMP[4][1]; };
+  function drawHeat() {
+    if (!map || !styleReady) return;
+    const cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight;
+    if (map.getPitch() > 45) { if (map.getLayer('wb-heat')) map.setLayoutProperty('wb-heat', 'visibility', 'none'); return; }
+    const pts = [];
+    for (const p of geo()) { if (!isEx(p) || !p.avgAskingSF || !p.units) continue; const q = map.project([+p.lng, +p.lat]); if (q.x < -200 || q.y < -200 || q.x > w + 200 || q.y > h + 200) continue; pts.push({ x: q.x, y: q.y, v: +p.avgAskingSF, w: p.units * (p.avgUnitSF || 900) }); }
+    if (pts.length < 3) { legend(); return; }
+    const vals = pts.map((q) => q.v).sort((a, b) => a - b), lo = vals[Math.floor(vals.length * 0.05)], hi = vals[Math.floor(vals.length * 0.95)] || lo + 0.01;
+    const mpp = 40075016.7 * Math.cos((map.getCenter().lat * Math.PI) / 180) / (512 * Math.pow(2, map.getZoom()));
+    const sig = Math.max(9, Math.min(38, 1000 / mpp)), R = sig * 2.6, step = 3, gw = Math.ceil(w / step), gh = Math.ceil(h / step), buckets = new Map();
+    for (const q of pts) { const k = Math.floor(q.x / R) + ',' + Math.floor(q.y / R); (buckets.get(k) || buckets.set(k, []).get(k)).push(q); }
+    const W = new Float32Array(gw * gh), V = new Float32Array(gw * gh), s2 = 2 * sig * sig; let wmax = 0;
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const x = gx * step + 1.5, y = gy * step + 1.5, bx = Math.floor(x / R), by = Math.floor(y / R); let sw = 0, sv = 0;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const arr = buckets.get((bx + i) + ',' + (by + j)); if (!arr) continue; for (const q of arr) { const dx = q.x - x, dy = q.y - y, dd = dx * dx + dy * dy; if (dd > R * R) continue; const ww = q.w * Math.exp(-dd / s2); sw += ww; sv += ww * q.v; } }
+      const k = gy * gw + gx; W[k] = sw; V[k] = sw ? sv / sw : 0; if (sw > wmax) wmax = sw;
+    }
+    const off = document.createElement('canvas'); off.width = gw; off.height = gh; const ctx = off.getContext('2d'), img = ctx.createImageData(gw, gh), d = img.data, wref = wmax * 0.04;
+    for (let k = 0; k < W.length; k++) { if (!W[k]) continue; const a = Math.min(1, W[k] / wref), col = rampAt(Math.round(((V[k] - lo) / (hi - lo)) * 9) / 9); d[k * 4] = col[0]; d[k * 4 + 1] = col[1]; d[k * 4 + 2] = col[2]; d[k * 4 + 3] = a < 0.08 ? 0 : Math.round(215 * Math.pow(a, 0.45)); }
+    ctx.putImageData(img, 0, 0);
+    const big = document.createElement('canvas'); big.width = gw * step; big.height = gh * step; const g2 = big.getContext('2d'); g2.imageSmoothingEnabled = true; g2.filter = 'blur(1.5px)'; g2.drawImage(off, 0, 0, big.width, big.height);
+    const corners = [[0, 0], [big.width, 0], [big.width, big.height], [0, big.height]].map((c) => { const ll = map.unproject(c); return [ll.lng, ll.lat]; });
+    const url = big.toDataURL('image/png'), src = map.getSource('wb-heat');
+    if (src) src.updateImage({ url, coordinates: corners });
+    else { map.addSource('wb-heat', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'wb-heat', type: 'raster', source: 'wb-heat', slot: 'middle', paint: { 'raster-opacity': 0.78, 'raster-fade-duration': 0, 'raster-emissive-strength': 1 } }); }
+    map.setLayoutProperty('wb-heat', 'visibility', 'visible');
+    legend(lo, hi);
+  }
+  function legend(lo, hi) {
+    const host = document.querySelector('#view-submarkets .map-container'); if (!host) return;
+    let el = host.querySelector('.mmx-heatkey');
+    if (lo == null || !S.heat) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'mmx-heatkey mmgl-ui'; host.appendChild(el); }
+    const g = RAMP.map(([t, c]) => `rgb(${c.join(',')}) ${t * 100}%`).join(',');
+    el.innerHTML = `<div class="t">Asking rent · $/SF</div><div class="bar" style="background:linear-gradient(90deg,${g})"></div><div class="ends"><span>${psf(lo)}</span><span>${psf((lo + hi) / 2)}</span><span>${psf(hi)}+</span></div><div class="s">Blended from nearby properties, weighted by size</div>`;
+  }
+
+  // ---------- base maps ----------
+  function setBase(k) {
+    if (k === S.base) return;
+    const was = S.base; S.base = k; sync();
+    if (k === 'satellite' || was === 'satellite') {
+      styleReady = false; wired = false;
+      map.setStyle(k === 'satellite' ? 'mapbox://styles/mapbox/standard-satellite' : 'mapbox://styles/mapbox/standard', { config: { basemap: k === 'satellite' ? { showPointOfInterestLabels: false } : { lightPreset: k === 'dusk' ? 'dusk' : 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: S.three } } });
+      return;   // style.load re-adds the layers
+    }
+    try { map.setConfigProperty('basemap', 'lightPreset', k === 'dusk' ? 'dusk' : 'day'); } catch (e) {}
+  }
+
+  // ---------- Draw area: totals for whatever is inside the outline ----------
+  function inPoly(pt, poly) { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
+  let drawCancel = null, panel = null;
+  function startDraw(btn) {
+    clearDraw();
+    const box = map.getCanvasContainer(), tip = document.createElement('div');
+    tip.className = 'mmx-tip mmgl-ui'; tip.textContent = 'Press and drag to draw around an area'; map.getContainer().appendChild(tip);
+    btn.classList.add('on'); box.style.cursor = 'crosshair'; map.dragPan.disable(); map.dragRotate.disable(); map.touchZoomRotate.disable();
+    let pts = [], down = false;
+    const pos = (e) => { const r = box.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [t.clientX - r.left, t.clientY - r.top]; };
+    const setLine = (closed) => { const ring = pts.map((p) => { const ll = map.unproject(p); return [ll.lng, ll.lat]; }); map.getSource('wb-draw').setData({ type: 'FeatureCollection', features: ring.length > 1 ? [{ type: 'Feature', geometry: closed ? { type: 'Polygon', coordinates: [ring.concat([ring[0]])] } : { type: 'LineString', coordinates: ring }, properties: {} }] : [] }); return ring; };
+    const onDown = (e) => { e.preventDefault(); down = true; pts = [pos(e)]; };
+    const onMove = (e) => { if (!down) return; const p = pos(e), l = pts[pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 4) { pts.push(p); setLine(false); } };
+    const onUp = () => { if (!down) return; down = false; cleanup(); if (pts.length < 6) { map.getSource('wb-draw').setData({ type: 'FeatureCollection', features: [] }); return; } stats(setLine(true)); };
+    function cleanup() {
+      box.removeEventListener('mousedown', onDown); box.removeEventListener('touchstart', onDown); window.removeEventListener('mousemove', onMove); window.removeEventListener('touchmove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp);
+      btn.classList.remove('on'); box.style.cursor = ''; tip.remove(); map.dragPan.enable(); map.dragRotate.enable(); map.touchZoomRotate.enable(); drawCancel = null;
+    }
+    box.addEventListener('mousedown', onDown); box.addEventListener('touchstart', onDown, { passive: false }); window.addEventListener('mousemove', onMove); window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('mouseup', onUp); window.addEventListener('touchend', onUp);
+    drawCancel = cleanup;
+  }
+  function clearDraw() {
+    if (drawCancel) drawCancel();
+    if (map && map.getSource('wb-draw')) map.getSource('wb-draw').setData({ type: 'FeatureCollection', features: [] });
+    if (panel) { panel.remove(); panel = null; }
+    const lg = document.querySelector('#view-submarkets .map-class-legend'); if (lg) lg.style.visibility = '';
+  }
+  function stats(poly) {
+    const inside = geo().filter((p) => inPoly([+p.lng, +p.lat], poly));
+    const ex = inside.filter(isEx), uc = inside.filter((p) => !isEx(p) && !isProp(p)), pr = inside.filter((p) => !isEx(p) && isProp(p));
+    const lu = ex.filter((p) => (typeof wbIsLeaseUp === 'function' ? wbIsLeaseUp(p) : false)), stab = ex.filter((p) => !lu.includes(p));
+    const u = (a) => a.reduce((t, p) => t + (p.units || 0), 0);
+    const wav = (a, f) => { let s = 0, w = 0; a.forEach((p) => { const v = f(p); if (v != null && !isNaN(v) && p.units) { s += v * p.units; w += p.units; } }); return w ? s / w : null; };
+    const askSF = typeof psfWeightedAvg === 'function' ? psfWeightedAvg(ex.filter((p) => p.avgAskingSF), 'avgAskingSF', 'units') : wav(ex, (p) => p.avgAskingSF);
+    const effs = ex.map((p) => ({ ...p, _eff: effSF(p) })).filter((p) => p._eff != null);
+    const effAvg = typeof psfWeightedAvg === 'function' ? psfWeightedAvg(effs, '_eff', 'units') : wav(effs, (p) => p._eff);
+    const askU = wav(ex, (p) => p.avgAskingUnit), occS = wav(stab, occ), occA = wav(ex, occ), wk = wav(ex, wksFree), yr = wav(ex, (p) => p.yearBuilt);
+    const cut = new Date(); cut.setFullYear(cut.getFullYear() - 3);
+    const sl3 = allSales().filter((c) => inPoly([+c.lng, +c.lat], poly) && c.saleDate && new Date(String(c.saleDate).slice(0, 10)) >= cut);
+    const ppus = sl3.map(ppu).filter(Boolean).sort((a, b) => a - b), med = ppus.length ? ppus[Math.floor(ppus.length / 2)] : null;
+    const supply = u(ex) ? (u(uc) / u(ex)) * 100 : null;
+    const fig = (v, l, s) => `<div class="f"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
+    if (panel) panel.remove();
+    panel = document.createElement('div'); panel.className = 'mmx-panel mmgl-ui';
+    panel.innerHTML = `<header><div><div class="k">Drawn area</div><b>${n0(ex.length)} properties · ${n0(u(ex))} units</b></div><button type="button" class="x" aria-label="Clear">×</button></header>
+      <div class="g">
+        ${fig(psf(askSF) + '<u>/SF</u>', 'Asking', askU ? '$' + n0(askU) + '/mo' : '')}
+        ${fig(psf(effAvg) + '<u>/SF</u>', 'Effective', wk != null ? wk.toFixed(1) + ' wks free' : '')}
+        ${fig(occS != null ? occS.toFixed(1) + '<u>%</u>' : '—', 'Occupancy', 'stabilized' + (occA != null && lu.length ? ` · ${occA.toFixed(1)}% all-in` : ''))}
+        ${fig(yr ? Math.round(yr) : '—', 'Avg vintage', lu.length ? `${lu.length} in lease-up` : '')}
+        ${fig(n0(u(uc)) + '<u> units</u>', 'Under construction', supply != null ? supply.toFixed(1) + '% of inventory' : '')}
+        ${fig(n0(u(pr)) + '<u> units</u>', 'Proposed', `${pr.length} projects`)}
+        ${fig(med ? usdK(med) + '<u>/unit</u>' : '—', 'Sales, last 3 yrs', `${sl3.length} sale${sl3.length === 1 ? '' : 's'} · median`)}
+      </div>
+      <p class="note">Counts what's shown on the map (current filters). Rents weighted by square feet.</p>
+      <div class="acts"><button type="button" class="mk">Make comp set from these ${n0(ex.length)}</button><button type="button" class="redo">Redraw</button></div>`;
+    map.getContainer().appendChild(panel);
+    const lg = document.querySelector('#view-submarkets .map-class-legend'); if (lg) lg.style.visibility = 'hidden';
+    panel.querySelector('.x').onclick = clearDraw;
+    panel.querySelector('.redo').onclick = () => startDraw(map.getContainer().querySelector('.mmx-draw'));
+    panel.querySelector('.mk').onclick = () => {
+      if (!ex.length) return;
+      const name = prompt('Name the comp set', 'Drawn area · ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })); if (!name) return;
+      if (typeof window.wbCsCreateFrom !== 'function') { alert('Comp sets are still loading. Try again in a moment.'); return; }
+      const r = window.wbCsCreateFrom(name.trim(), ex.map((p) => p.id)); if (r && r.error) alert(r.error);
+    };
+  }
+
+  // ---------- on-map UI: search (left), Draw area + Layers (right) ----------
+  function ui() {
+    const host = map.getContainer(); host.classList.add('mmx');
+    // search
+    const sw = document.createElement('div'); sw.className = 'mm-search mmgl-ui';
+    sw.innerHTML = '<input type="search" placeholder="Search properties…" aria-label="Search properties on the map" autocomplete="off"><div class="mm-search-list" role="listbox" hidden></div>';
+    host.appendChild(sw);
+    const inp = sw.querySelector('input'), list = sw.querySelector('.mm-search-list'); let hits = [], sel = 0;
+    const show = () => {
+      const q = inp.value.trim().toLowerCase(); if (q.length < 2) { list.hidden = true; return; }
+      const pool = RAW_DATA.map(applyUserEdits).filter((p) => p.lat != null && !isNaN(p.lat));
+      const sc = (p) => { const n = String(p.name || '').toLowerCase(), a = String(p.address || '').toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : a.includes(q) ? 2 : 9; };
+      hits = pool.map((p) => [sc(p), p]).filter((x) => x[0] < 9).sort((x, y) => x[0] - y[0] || (y[1].units || 0) - (x[1].units || 0)).slice(0, 8).map((x) => x[1]); sel = 0;
+      list.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" data-i="${i}" class="${i === 0 ? 'on' : ''}"><b>${E(p.name || 'Unnamed')}</b><span>${E([p.address, p.submarket].filter(Boolean).join(' · '))}${byId.has(String(p.id)) ? '' : ' · hidden by filters'}</span></button>`).join('') : '<div class="mm-search-none">No matches</div>';
+      list.hidden = false;
+    };
+    const go = (p) => {
+      if (!p) return; list.hidden = true; inp.value = p.name || ''; inp.blur();
+      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: S.three && S.base !== 'satellite' ? 55 : 0, bearing: -12, duration: 2200, essential: true });
+      map.once('moveend', () => { if (byId.has(String(p.id))) openCard(byId.get(String(p.id)), [+p.lng, +p.lat]); });
+    };
+    inp.addEventListener('input', show); inp.addEventListener('focus', show);
+    inp.addEventListener('keydown', (e) => {
+      if (list.hidden || !hits.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; list.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sel)); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(hits[sel]); } else if (e.key === 'Escape') list.hidden = true;
+    });
+    list.addEventListener('mousedown', (e) => { const b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); go(hits[+b.dataset.i]); } });
+    inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+    // tools
+    const t = document.createElement('div'); t.className = 'mmx-tools mmgl-tools mmgl-ui';
+    const tg = (k, label, sub) => `<button type="button" class="mmx-sw" data-lay="${k}"><span class="mmx-txt"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`;
+    t.innerHTML = `<div class="mmx-bar">
+        <button type="button" class="mmx-tilt" title="Tilt for a 3D view">3D</button>
+        <button type="button" class="mmx-draw" title="Draw around an area to total it"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5c-1-2.5.5-6 4-7.2s6.5.4 6.3 3.2-3.4 4.6-6.2 4.4c-1.6-.1-2.2.8-1.7 2.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Draw area</button>
+        <button type="button" class="mmx-layers-btn" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l5.5 3L8 8.5 2.5 5.5z M2.5 8.2L8 11.2l5.5-3 M2.5 10.9L8 13.9l5.5-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Layers<span class="n" hidden>0</span></button>
+      </div>
+      <div class="mmx-menu" hidden>
+        <div class="h">Map</div>
+        <div class="mmx-bases">
+          <button type="button" data-base="day"><span class="sw-streets"></span>Day</button>
+          <button type="button" data-base="dusk"><span class="sw-dusk"></span>Dusk</button>
+          <button type="button" data-base="satellite"><span class="sw-sat"></span>Satellite</button>
+        </div>
+        <div class="h">Show</div>
+        ${tg('props', 'Properties', 'Pins and clusters')}${tg('heat', 'Rent heat', 'Asking $/SF surface')}${tg('sales', 'Sale comps', 'Closed sales, $/unit')}${tg('labels', 'Labels', 'Name, rent and occupancy when zoomed in')}${tg('three', '3D buildings', 'Shown when you tilt the map')}
+      </div>`;
+    host.appendChild(t);
+    const menu = t.querySelector('.mmx-menu'), lb = t.querySelector('.mmx-layers-btn');
+    lb.onclick = () => { menu.hidden = !menu.hidden; lb.classList.toggle('on', !menu.hidden); };
+    t.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => setBase(b.dataset.base); });
+    t.querySelectorAll('[data-lay]').forEach((b) => { b.onclick = () => { const k = b.dataset.lay; S[k] = !S[k]; applyToggles(); if (k === 'heat' && S.heat) drawHeat(); sync(); }; });
+    t.querySelector('.mmx-draw').onclick = (e) => { const b = e.currentTarget; if (b.classList.contains('on')) { clearDraw(); return; } startDraw(b); };
+    t.querySelector('.mmx-tilt').onclick = (e) => { const flat = map.getPitch() < 10; map.easeTo({ pitch: flat ? 58 : 0, bearing: flat ? -15 : 0, duration: 900 }); e.currentTarget.textContent = flat ? '2D' : '3D'; };
+    map.on('pitchend', () => { const b = t.querySelector('.mmx-tilt'); if (b) b.textContent = map.getPitch() < 10 ? '3D' : '2D'; });
+    ['mousedown', 'dblclick', 'wheel', 'touchstart'].forEach((ev) => { t.addEventListener(ev, (e) => e.stopPropagation()); sw.addEventListener(ev, (e) => e.stopPropagation()); });
+    document.addEventListener('mousedown', (e) => { if (!menu.hidden && !t.contains(e.target)) { menu.hidden = true; lb.classList.remove('on'); } });
+    sync();
+  }
+  function sync() {
+    const t = map && map.getContainer().querySelector('.mmgl-tools'); if (!t) return;
+    t.querySelectorAll('[data-base]').forEach((b) => b.classList.toggle('on', b.dataset.base === S.base));
+    t.querySelectorAll('[data-lay]').forEach((b) => b.classList.toggle('on', !!S[b.dataset.lay]));
+    const n = ['heat', 'sales'].filter((k) => S[k]).length, badge = t.querySelector('.mmx-layers-btn .n'); badge.textContent = n; badge.hidden = !n;
+  }
+  // loaded after the free map was already drawn on the Market Map: take over now
+  try { if (typeof getActiveView === 'function' && getActiveView() === 'submarkets' && typeof renderSubmarkets === 'function') renderSubmarkets(); } catch (e) {}
+})();

@@ -9668,7 +9668,45 @@ function mmSearchInit() {
   ['mousedown', 'dblclick', 'wheel', 'touchstart'].forEach(ev => wrap.addEventListener(ev, (e) => e.stopPropagation()));
 }
 
+function mmPopupHtml(p) {
+    const occ = p.vacancy == null ? null : 100 - p.vacancy;
+    const proposedFlag = isPlannedProposed(p);
+    const statusLabel = proposedFlag ? 'PROPOSED'
+                      : p.status === 'Under Construction' ? 'UC'
+                      : p.status.toUpperCase();
+    const statusBg = proposedFlag ? 'rgba(139,125,163,0.16)'
+                   : p.status === 'Existing' ? 'rgba(74,122,90,0.12)'
+                   : 'rgba(148,107,0,0.14)';
+    const statusFg = proposedFlag ? '#6b5d83'
+                   : p.status === 'Existing' ? '#4a7a47'
+                   : '#946b00';
+  return `
+      <div style="font-family:'Inter Tight',sans-serif;min-width:240px;">
+        <div style="font-family:'Inter Tight',sans-serif;font-size:15px;font-weight:500;color:#1a1a1a;line-height:1.2;margin-bottom:4px;">${escapeHTML(p.name)}${p._edited ? ' <span style="background:rgba(148,107,0,0.15);color:#946b00;font-family:\'Inter Tight\',sans-serif;font-size:12.5px;padding:1px 5px;border-radius:2px;letter-spacing:0.08em;text-transform:uppercase;font-weight:600;">edited</span>' : ''}</div>
+        <div style="font-family:'Inter Tight',sans-serif;font-size:12.5px;color:#7a7468;margin-bottom:8px;">${escapeHTML(p.address || '')}<br>${escapeHTML(p.city || '')}, ${escapeHTML(p.state || '')} ${escapeHTML(p.zip || '')}</div>
+        <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;">
+          <span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:rgba(67,40,144,0.12);color:#432890;border-radius:2px;font-weight:600;">CLASS ${p.class}</span>
+          <span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:${statusBg};color:${statusFg};border-radius:2px;font-weight:600;">${statusLabel}</span>
+          ${p.style ? `<span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:#f0ede5;color:#3d3d3d;border-radius:2px;font-weight:500;">${escapeHTML(p.style)}</span>` : ''}
+        </div>
+        <table style="width:100%;font-size:12.5px;color:#3d3d3d;border-collapse:collapse;">
+          <tr><td style="padding:3px 0;color:#7a7468;">Units</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.int(p.units)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Year Built</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.monthYear(p.monthBuilt, p.yearBuilt)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Avg Unit SF</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.int(p.avgUnitSF)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Asking Rent</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.money(p.avgAskingUnit)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Asking PSF</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.money2(p.avgAskingSF)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Occupancy</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.pct(occ)}</td></tr>
+          <tr><td style="padding:3px 0;color:#7a7468;">Submarket</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;font-size:12.5px;">${escapeHTML(p.submarket || '—')}</td></tr>
+        </table>
+        <div style="margin-top:10px;text-align:center;">
+          <button onclick="closeMapPopupAndOpenDetail('${p.id}')" style="background:#432890;color:#fff;border:none;padding:6px 14px;font-family:'Inter Tight',sans-serif;font-size:12.5px;letter-spacing:0.12em;font-weight:600;border-radius:2px;cursor:pointer;">FULL DETAIL →</button>
+        </div>
+      </div>
+    `;
+}
+
 function renderPropertyMap(data) {
+  if (window.wbMapGL && window.wbMapGL(data)) return;   // Mapbox map (mapgl.js); falls back here if Mapbox is unavailable
   const mapEl = document.getElementById('property-map');
   if (!mapEl) return;
 
@@ -9742,41 +9780,7 @@ function renderPropertyMap(data) {
       fillOpacity: 0.9
     });
 
-    // Build popup
-    const occ = p.vacancy == null ? null : 100 - p.vacancy;
-    const proposedFlag = isPlannedProposed(p);
-    const statusLabel = proposedFlag ? 'PROPOSED'
-                      : p.status === 'Under Construction' ? 'UC'
-                      : p.status.toUpperCase();
-    const statusBg = proposedFlag ? 'rgba(139,125,163,0.16)'
-                   : p.status === 'Existing' ? 'rgba(74,122,90,0.12)'
-                   : 'rgba(148,107,0,0.14)';
-    const statusFg = proposedFlag ? '#6b5d83'
-                   : p.status === 'Existing' ? '#4a7a47'
-                   : '#946b00';
-    const popupHtml = `
-      <div style="font-family:'Inter Tight',sans-serif;min-width:240px;">
-        <div style="font-family:'Inter Tight',sans-serif;font-size:15px;font-weight:500;color:#1a1a1a;line-height:1.2;margin-bottom:4px;">${escapeHTML(p.name)}${p._edited ? ' <span style="background:rgba(148,107,0,0.15);color:#946b00;font-family:\'Inter Tight\',sans-serif;font-size:12.5px;padding:1px 5px;border-radius:2px;letter-spacing:0.08em;text-transform:uppercase;font-weight:600;">edited</span>' : ''}</div>
-        <div style="font-family:'Inter Tight',sans-serif;font-size:12.5px;color:#7a7468;margin-bottom:8px;">${escapeHTML(p.address || '')}<br>${escapeHTML(p.city || '')}, ${escapeHTML(p.state || '')} ${escapeHTML(p.zip || '')}</div>
-        <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;">
-          <span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:rgba(67,40,144,0.12);color:#432890;border-radius:2px;font-weight:600;">CLASS ${p.class}</span>
-          <span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:${statusBg};color:${statusFg};border-radius:2px;font-weight:600;">${statusLabel}</span>
-          ${p.style ? `<span style="font-family:'Inter Tight',sans-serif;font-size:12px;letter-spacing:0.08em;padding:2px 6px;background:#f0ede5;color:#3d3d3d;border-radius:2px;font-weight:500;">${escapeHTML(p.style)}</span>` : ''}
-        </div>
-        <table style="width:100%;font-size:12.5px;color:#3d3d3d;border-collapse:collapse;">
-          <tr><td style="padding:3px 0;color:#7a7468;">Units</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.int(p.units)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Year Built</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.monthYear(p.monthBuilt, p.yearBuilt)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Avg Unit SF</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.int(p.avgUnitSF)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Asking Rent</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.money(p.avgAskingUnit)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Asking PSF</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.money2(p.avgAskingSF)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Occupancy</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.pct(occ)}</td></tr>
-          <tr><td style="padding:3px 0;color:#7a7468;">Submarket</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;font-size:12.5px;">${escapeHTML(p.submarket || '—')}</td></tr>
-        </table>
-        <div style="margin-top:10px;text-align:center;">
-          <button onclick="closeMapPopupAndOpenDetail('${p.id}')" style="background:#432890;color:#fff;border:none;padding:6px 14px;font-family:'Inter Tight',sans-serif;font-size:12.5px;letter-spacing:0.12em;font-weight:600;border-radius:2px;cursor:pointer;">FULL DETAIL →</button>
-        </div>
-      </div>
-    `;
+    const popupHtml = mmPopupHtml(p);
     marker.bindPopup(popupHtml, { maxWidth: 320, closeButton: true });
     marker._wbP = p;
     marker.bindTooltip(mapHoverHtml(p), { direction: 'top', offset: [0, -6], className: 'mm-hover', opacity: 1 });
