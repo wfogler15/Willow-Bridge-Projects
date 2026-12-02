@@ -54,6 +54,20 @@ const LAND_COMPS = [];
 const TODAY = new Date(window.__WBD.asOf || '2026-05-20');   // the market's CoStar "as of" date (set by each upload); Denver/Phoenix: May 20 2026 snapshot
 // Occupancy as-of date for one property: a hand-entered vacancy is dated the day it was entered
 // (e.g. today's CoStar figure typed in), otherwise the CoStar snapshot date.
+// Lease-up, one rule everywhere (same as Comp Sets): leasing started (pre-lease start, else delivery) and either within
+// 12 months of the occupancy reading, or within 30 months and still under 95% occupied. Uses today, not the market's
+// CoStar snapshot date, so a building that started leasing after the snapshot (e.g. Montclair, Sep 2026) still counts.
+function wbIsLeaseUp(p) {
+  if (!p || (p.status && p.status !== 'Existing')) return false;
+  const f = (typeof userEdits !== 'undefined' && userEdits[p.id] && userEdits[p.id]._phase) || null;
+  if (f === 'lease') return true; if (f === 'exist') return false;
+  const d = p.preLeaseStart ? new Date(p.preLeaseStart + 'T12:00:00') : monthYearToDate(p.monthBuilt, p.yearBuilt, p.dayBuilt);
+  if (!d || isNaN(d) || d > new Date()) return false;
+  let ref; try { ref = occAsOf(p); } catch (e) { ref = null; }
+  if (!ref || isNaN(ref) || ref < d) ref = new Date();
+  const m = (ref - d) / 86400000 / 30.44, occ = p.vacancy == null ? null : 100 - p.vacancy;
+  return m <= 12 || (m <= 30 && occ != null && occ < 95);
+}
 function occAsOf(p) {
   try {
     const e = p && typeof userEdits !== 'undefined' && userEdits[p.id];
@@ -3667,11 +3681,7 @@ function renderOverview() {
   // down artificially, so stabilized is the more meaningful ranking number.
   const leaseUpCutoff = new Date(TODAY);
   leaseUpCutoff.setMonth(leaseUpCutoff.getMonth() - 12);
-  const isLeaseUp = p => {
-    // a recorded pre-lease start beats the delivery month: leasing begins before the building is finished
-    const d = p.preLeaseStart ? new Date(p.preLeaseStart + 'T12:00:00') : monthYearToDate(p.monthBuilt, p.yearBuilt);
-    return d && d >= leaseUpCutoff && d <= TODAY;
-  };
+  const isLeaseUp = p => wbIsLeaseUp(p);
 
   const occupancyStats = Object.entries(bySubmarket)
     .map(([name, items]) => {
@@ -3734,7 +3744,7 @@ function renderOverview() {
         // all-in in a muted tone so it reads as supporting context. When
         // there's no lease-up inventory the two numbers match, which is
         // expected and visually reinforces "no distortion in this submarket."
-        const stabPct = s.occupancy.toFixed(1) + '%';
+        const stabPct = s.isStabilized ? s.occupancy.toFixed(1) + '%' : '—';   // no stabilized properties → don't show the lease-up figure as stabilized
         const allInPct = s.occupancyAllIn == null ? '—' : s.occupancyAllIn.toFixed(1) + '%';
         const leaseUpPct = s.occupancyLeaseUp == null ? '—' : s.occupancyLeaseUp.toFixed(1) + '%';
         const leaseUpDetail = s.leaseUpUnits > 0
@@ -3797,14 +3807,12 @@ function getAbsorptionData() {
       if (state.cities.size > 0 && !state.cities.has(p.city)) return false;
       if (state.submarkets.size > 0 && !state.submarkets.has(p.submarket)) return false;
     }
-    if (p.status !== 'Existing') return false;
-    const d = monthYearToDate(p.monthBuilt, p.yearBuilt, p.dayBuilt);
-    if (!d) return false;
-    return d >= cutoff && d <= TODAY;
+    return wbIsLeaseUp(p);   // same lease-up rule as the market pages and Comp Sets
   });
 
   return data.map(p => {
-    const d = monthYearToDate(p.monthBuilt, p.yearBuilt, p.dayBuilt);
+    // leasing start: a recorded pre-lease start beats the delivery month (same as Comp Sets)
+    const d = (p.preLeaseStart ? new Date(p.preLeaseStart + 'T12:00:00') : null) || monthYearToDate(p.monthBuilt, p.yearBuilt, p.dayBuilt);
     // Time-on-market. When a property has a precise delivery DAY (dayBuilt),
     // compute elapsed time to fractional months from the exact day count so
     // absorption is tracked to the day (useful for tracking a specific lease-up
@@ -11812,7 +11820,7 @@ function renderModal() {
         const delivered = monthYearToDate(p.monthBuilt, p.yearBuilt);
         if (!delivered) return '';
         const cutoff = new Date(TODAY); cutoff.setMonth(cutoff.getMonth() - 12);
-        if (delivered < cutoff || delivered > TODAY) return '';
+        if (!wbIsLeaseUp(p)) return '';
         if (p.status !== 'Existing') return '';
         if (!p.units || occ == null) return '';
         const AS = occAsOf(p);
@@ -15156,11 +15164,7 @@ function openSubmarketOccupancyDetail(submarket) {
   // Lease-up = delivered in the last 12 months
   const leaseUpCutoff = new Date(TODAY);
   leaseUpCutoff.setMonth(leaseUpCutoff.getMonth() - 12);
-  const isLeaseUp = p => {
-    // a recorded pre-lease start beats the delivery month: leasing begins before the building is finished
-    const d = p.preLeaseStart ? new Date(p.preLeaseStart + 'T12:00:00') : monthYearToDate(p.monthBuilt, p.yearBuilt);
-    return d && d >= leaseUpCutoff && d <= TODAY;
-  };
+  const isLeaseUp = p => wbIsLeaseUp(p);
 
   // Tag each property with its lease-up state and a resolved delivery date up
   // front so we can use them in the table render and the sort without
