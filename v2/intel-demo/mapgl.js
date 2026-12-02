@@ -124,11 +124,8 @@
     }
     const std = S.base !== 'satellite';
     const add = (l) => { if (!map.getLayer(l.id)) map.addLayer(std ? { slot: 'top', ...l } : (({ slot, ...r }) => r)(l)); };
-    if (std && !map.getSource('wb-streets')) map.addSource('wb-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
-    if (std) add({ id: 'wb-3d', type: 'fill-extrusion', source: 'wb-streets', 'source-layer': 'building', minzoom: 12.5, maxzoom: 15.6, slot: 'middle',
-      filter: ['all', ['!=', ['get', 'underground'], 'true'], ['>', ['coalesce', ['get', 'height'], 0], 0]],
-      paint: { 'fill-extrusion-color': S.base === 'dusk' ? '#59607e' : '#e3e1ea', 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, ['get', 'height']], 'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, 0.9, 15.2, 0.9, 15.6, 0], 'fill-extrusion-vertical-gradient': true } });
+    if (!map.getSource('wb-streets')) map.addSource('wb-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
+    add(bldg(S.base, std));   // satellite keeps them at every zoom
     add({ id: 'wb-draw-fill', type: 'fill', source: 'wb-draw', paint: { 'fill-color': '#432890', 'fill-opacity': 0.08, 'fill-emissive-strength': 1 } });
     add({ id: 'wb-draw-line', type: 'line', source: 'wb-draw', paint: { 'line-color': '#432890', 'line-width': 2.5, 'line-emissive-strength': 1 } });
     add({ id: 'wb-clusters', type: 'circle', source: 'wb-props', filter: ['has', 'point_count'],
@@ -242,14 +239,39 @@
   }
 
   // ---------- base maps ----------
+  // 3D buildings from Mapbox Streets footprints. On the street map they fade out past zoom ~15.5 where Mapbox's own
+  // detailed buildings take over (fade = true); on satellite and the page maps they stay at every zoom.
+  function bldg(base, fade, id) {
+    const sat = base === 'satellite';
+    return { id: id || 'wb-3d', type: 'fill-extrusion', source: 'wb-streets', 'source-layer': 'building', minzoom: 12.5, ...(fade ? { maxzoom: 15.6 } : {}), slot: 'middle',
+      filter: ['all', ['!=', ['get', 'underground'], 'true'], ['>', ['coalesce', ['get', 'height'], 0], 0]],
+      paint: { 'fill-extrusion-color': sat ? '#e6e3ee' : base === 'dusk' ? '#59607e' : '#e3e1ea', 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, ['get', 'height']], 'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+        'fill-extrusion-opacity': fade ? ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, 0.9, 15.2, 0.9, 15.6, 0] : (sat ? 0.85 : 0.92), 'fill-extrusion-vertical-gradient': true } };
+  }
+  // Satellite: Esri imagery (Mapbox's own satellite is over the trial's limit) with crisp vector roads and names on top.
+  // On sharp screens the imagery is fetched one zoom level deeper so it isn't blurry.
+  const HD = (window.devicePixelRatio || 1) > 1.25;
+  const LBL = { 'text-color': '#ffffff', 'text-halo-color': 'rgba(10,8,25,.82)', 'text-halo-width': 1.4, 'text-halo-blur': 0.4 };
+  const SFONT = ['Open Sans Semibold', 'Arial Unicode MS Bold'];
   const SAT_STYLE = {
     version: 8, glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
     sources: {
-      img: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
-      roads: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
-      names: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
+      img: { type: 'raster', tileSize: HD ? 128 : 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+      st: { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' },
     },
-    layers: [{ id: 'img', type: 'raster', source: 'img' }, { id: 'roads', type: 'raster', source: 'roads', paint: { 'raster-opacity': 0.85 } }, { id: 'names', type: 'raster', source: 'names' }],
+    layers: [
+      { id: 'img', type: 'raster', source: 'img', paint: { 'raster-contrast': 0.08, 'raster-saturation': 0.06, 'raster-fade-duration': 150 } },
+      // main roads traced faintly so the grid reads at a glance
+      { id: 'sat-roads', type: 'line', source: 'st', 'source-layer': 'road', filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
+        paint: { 'line-color': 'rgba(255,255,255,.42)', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 1.4, 16, 3] } },
+      { id: 'sat-road-names', type: 'symbol', source: 'st', 'source-layer': 'road', minzoom: 12,
+        filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street'], true, false],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': SFONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 13], 'text-letter-spacing': 0.02 }, paint: LBL },
+      { id: 'sat-poi', type: 'symbol', source: 'st', 'source-layer': 'poi_label', minzoom: 15, filter: ['<=', ['get', 'filterrank'], 2],
+        layout: { 'text-field': ['get', 'name'], 'text-font': SFONT, 'text-size': 11.5, 'text-max-width': 8 }, paint: { ...LBL, 'text-color': '#f3f0ff' } },
+      { id: 'sat-places', type: 'symbol', source: 'st', 'source-layer': 'place_label', filter: ['match', ['get', 'class'], ['settlement', 'settlement_subdivision'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 13, 15], 'text-transform': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 'uppercase', 'none'], 'text-letter-spacing': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 0.12, 0.01] }, paint: LBL },
+    ],
   };
   function setBase(k) {
     if (k === S.base) return;
@@ -414,6 +436,9 @@
   function miniLayers(m) {
     const mp = m.map; if (!mp.getSource('wb-pin')) mp.addSource('wb-pin', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const std = m.base !== 'satellite';
+    if (!mp.getSource('wb-streets')) mp.addSource('wb-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
+    if (!mp.getLayer('wb-3d')) { const b = bldg(m.base, false); mp.addLayer(std ? b : (({ slot, ...x }) => x)(b)); }
+    mp.setLayoutProperty('wb-3d', 'visibility', m.three ? 'visible' : 'none');
     const L1 = { id: 'wb-pin-halo', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 22, 'circle-color': ['get', 'color'], 'circle-opacity': 0.18, 'circle-emissive-strength': 1, 'circle-pitch-alignment': 'map' } };
     const L2 = { id: 'wb-pin', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 10, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 } };
     [L1, L2].forEach((l) => { if (!mp.getLayer(l.id)) mp.addLayer(std ? { slot: 'top', ...l } : l); });
@@ -422,12 +447,12 @@
   }
   function miniBaseSet(m, k) {
     if (k === m.base) return; m.base = k; m.ready = false;
-    m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: m.three } } });
+    m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: false } } });
     m.box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((b) => b.classList.toggle('on', b.dataset.b === k));
   }
   function miniThree(m, on) {
     m.three = on; m.box.querySelector('[data-b3]').classList.toggle('on', on);
-    if (m.base !== 'satellite') { try { m.map.setConfigProperty('basemap', 'show3dObjects', on); } catch (e) {} }
+    if (m.map.getLayer('wb-3d')) m.map.setLayoutProperty('wb-3d', 'visibility', on ? 'visible' : 'none');
     m.map.easeTo({ pitch: on ? 55 : 0, bearing: on ? -15 : 0, duration: 900 });
   }
   // host: the page's map box; o: { lng, lat, color, approx }; key: 'prop' or 'sc'. Resolves true when Mapbox drew it.
