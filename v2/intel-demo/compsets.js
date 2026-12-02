@@ -526,16 +526,25 @@
       + hero('All stabilized · own pace', lastOwn ? monYr(lastOwn) : '—', 'Pipeline at ' + V + '/mo (no pace yet)')
       + hero(`All stabilized · ${V}/mo`, lastV ? monYr(lastV) : '—', 'Every property at the assumed pace');
     // timeline
-    const t0 = new Date(Math.min(...all2.map((x) => +(x.start || now)), +now)), t1 = new Date(Math.max(...all2.map((x) => +(x.end || x.atV || now)), +addMo(now, 6)));
-    const span = (t1 - t0) * 1.12 || 1, X = (d) => (((+d - t0) / span) * 100).toFixed(2) + '%';
+    // timeline: each property's lease-up to date (solid), then when it hits 95% at the assumed pace (purple) and at its own pace (gray)
+    const ends = (x) => [x.l && !x.l.done ? x.l.stab : null, x.atV].filter(Boolean);
+    const t0 = new Date(Math.min(...all2.map((x) => +(x.start || now)), +now)), t1 = new Date(Math.max(...all2.flatMap((x) => ends(x).map(Number)), +addMo(now, 6)));
+    const span = (t1 - t0) * 1.18 || 1, X = (d) => (((+d - t0) / span) * 100).toFixed(2) + '%';
     const years = []; for (let y = t0.getFullYear() + 1; y <= t1.getFullYear(); y++) { const d = new Date(y, 0, 1); if (d > t0 && d < t1) years.push(d); }
-    const bar = (x) => { const s = x.start || now, e = x.kind === 'now' ? (x.l.done ? now : (x.l.stab || x.atV || now)) : (x.end || now);
-      return `<div class="csx-tl-row"><div class="csx-tl-n" title="${E(x.p.name)}">${E(x.p.name)}<small>${intC(x.p.units)} units</small></div><div class="csx-tl-track">
-        <i class="csx-tl-bar ${x.kind}" style="left:${X(s)};width:calc(${X(e)} - ${X(s)})"></i>
-        <span class="csx-tl-lab" style="left:${X(e)}">${x.kind === 'now' && x.l.done ? 'Stabilized' : monYr(e)}</span></div></div>`; };
+    const seg = (cls, s0, e0) => `<i class="csx-tl-seg ${cls}" style="left:${X(s0)};width:calc(${X(e0)} - ${X(s0)})"></i>`;
+    const bar = (x) => {
+      const s0 = x.start || now, l = x.l || {}, occ = l.o != null ? Math.round(l.o) + '% leased' : '';
+      const head = `<div class="csx-tl-n" title="${E(x.p.name)}">${E(x.p.name)}<small>${intC(x.p.units)} units${occ ? ' · ' + occ : ''}</small></div>`;
+      if (l.done) return `<div class="csx-tl-row">${head}<div class="csx-tl-track">${seg('done', s0, now)}<span class="csx-tl-lab mid" style="left:${X(now)}">Stabilized</span></div></div>`;
+      const own = l.stab, atV = x.atV, longer = own && atV ? (own > atV ? 'own' : 'v') : own ? 'own' : 'v';
+      const ownL = own ? `<span class="csx-tl-pt own" style="left:${X(own)}"></span><span class="csx-tl-lab own" style="left:${X(own)}"><b>${monYr(own)}</b> own pace${l.v ? ' · ' + l.v.toFixed(1) + '/mo' : ''}</span>` : '';
+      const vL = atV ? `<span class="csx-tl-pt v" style="left:${X(atV)}"></span><span class="csx-tl-lab v" style="left:${X(atV)}"><b>${monYr(atV)}</b> at ${V}/mo</span>` : '';
+      const segs = longer === 'own' ? (own ? seg('own', now, own) : '') + (atV ? seg('v', now, atV) : '') : (atV ? seg('v', now, atV) : '') + (own ? seg('own', now, own) : '');
+      return `<div class="csx-tl-row">${head}<div class="csx-tl-track">${seg('done', s0, now)}${segs}${ownL}${vL}</div></div>`;
+    };
     const tl = `<div class="csx-tl"><div class="csx-tl-axis"><div class="csx-tl-n"></div><div class="csx-tl-track">${years.filter((d) => Math.abs(d - now) > span * 0.035).map((d) => `<span style="left:${X(d)}">${d.getFullYear()}</span>`).join('')}<b class="csx-tl-today" style="left:${X(now)}">Today</b></div></div>
       ${all2.sort((a, b) => (a.start || now) - (b.start || now)).map(bar).join('')}
-      <div class="csx-tl-key"><span><i class="now"></i>Leasing now, to 95% at its own pace</span><span>The table has each property’s date at the assumed pace too</span></div></div>`;
+      <div class="csx-tl-key"><span><i class="done"></i>Leased so far</span><span><i class="v"></i>To 95% at ${V} leases/mo</span><span><i class="own"></i>To 95% at its current pace</span></div></div>`;
     const rows = cur.map(({ p, l, atV }) => `<tr data-pid="${E(p.id)}"${UI.upd === String(p.id) ? ' class="csx-open"' : ''}>${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(l.d)}</td><td class="num">${pct(l.o)}${l.o != null ? `<span class="csx-bar1"><i style="width:${Math.min(100, l.o)}%"></i></span>` : ''}</td><td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td><td>${l.done ? '<span class="csx-ok">Stabilized</span>' : l.stab ? monYr(l.stab) : '—'}</td><td>${l.done ? '' : atV ? monYr(atV) : '—'}</td><td class="num">${money(p.avgAskingSF)}</td>${wksCell(p)}${updCell(p)}<td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}</tr>${UI.upd === String(p.id) ? updForm(p, 'lease', 12) : ''}`).join('')
       + (fut.length ? `<tr class="csx-grp"><td colspan="12">Under construction · projected from completion at ${V}/mo</td></tr>` + fut.map(({ p, start, end }) => `<tr data-pid="${E(p.id)}" class="csx-fut">${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(start)} <small>est.</small></td><td class="num">—</td><td class="num">—</td><td>—</td><td>${monYr(end)}</td><td class="num">—</td><td class="num">—</td>${updCell(p)}<td></td><td></td></tr>`).join('') : '');
     const velSel = `<label class="csx-velsel">Assumed pace <select class="csx-in csx-vel">${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${v === V ? ' selected' : ''}>${v} leases/mo</option>`).join('')}</select></label>`;
