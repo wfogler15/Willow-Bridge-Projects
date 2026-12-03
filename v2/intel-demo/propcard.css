@@ -556,3 +556,40 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content.pcx .pc-stage { display: flex; flex-direction: column; gap: 16px; }
 #modal-content.pcx .pc-stage > .pc-grid { margin: 0 !important; }
 #modal.prop-page .pc-grid.pc-one { grid-template-columns: 1fr !important; }
+
+/* =================== every other popup matches the property card (Dec 3) ===================
+   shell.js tags #modal-content with .wbm whenever it holds anything other than a property card.
+   Same frame: midnight header band, light canvas, white cards, one table style. */
+#modal-content.wbm { --c-canvas: #F3F2F7; --c-line: #E6E4EE; --c-line2: #F0EEF5; --c-ink: #16131F; --c-ink2: #3C3850; --c-mute: #6B6880; --c-brand: #1D1247; --c-accent: #432890;
+  background: var(--c-canvas) !important; border: 0 !important; border-radius: 14px !important; padding: 0 !important; font-family: Aptos, 'Segoe UI', sans-serif; }
+#modal-content.wbm > .modal-header, .trends-heatmap-modal > .trends-heatmap-modal-header {
+  background: var(--c-brand, #1D1247) !important; border: 0 !important; box-shadow: none !important; padding: 24px 28px 22px !important; border-radius: 14px 14px 0 0 !important;
+  position: sticky; top: 0; z-index: 5; align-items: flex-start !important; }
+#modal-content.wbm > .modal-header .modal-eyebrow, .trends-heatmap-modal-header [class*="eyebrow"] { color: rgba(255,255,255,.66) !important; font: 500 12.5px/1.3 Aptos, sans-serif !important; letter-spacing: .02em !important; text-transform: none !important; margin: 0 0 6px !important; }
+#modal-content.wbm > .modal-header .modal-title, .trends-heatmap-modal-header [class*="modal-title"] { color: #fff !important; font: 600 24px/1.2 Aptos, sans-serif !important; letter-spacing: -.01em !important; margin: 0 0 6px !important; }
+#modal-content.wbm > .modal-header .modal-title em, .trends-heatmap-modal-header [class*="modal-title"] em { font-style: normal !important; color: #fff !important; }
+#modal-content.wbm > .modal-header .modal-sub, #modal-content.wbm > .modal-header .modal-addr, .trends-heatmap-modal-header [class*="sub"] { color: rgba(255,255,255,.82) !important; font: 400 14px/1.45 Aptos, sans-serif !important; letter-spacing: 0 !important; opacity: 1 !important; }
+#modal-content.wbm > .modal-header .modal-btn, #modal-content.wbm > .modal-header .modal-close, #modal-content.wbm > .modal-header button,
+.trends-heatmap-modal-header button { background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.24) !important; color: #fff !important; border-radius: 8px !important;
+  font: 500 13px/1 Aptos, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; padding: 8px 12px !important; box-shadow: none !important; }
+#modal-content.wbm > .modal-header button:hover, .trends-heatmap-modal-header button:hover { background: rgba(255,255,255,.16) !important; border-color: rgba(255,255,255,.4) !important; }
+#modal-content.wbm > .modal-header .modal-btn-primary { background: #fff !important; color: var(--c-brand) !important; border-color: #fff !important; }
+#modal-content.wbm > .modal-body { background: var(--c-canvas) !important; padding: 20px 24px 28px !important; color: var(--c-ink); }
+/* explanatory notes: a quiet card, not a gray slab */
+#modal-content.wbm > .modal-body > div[style*="border-left"] { background: #fff !important; border: 1px solid var(--c-line) !important; border-left: 3px solid var(--c-accent) !important; border-radius: 10px !important;
+  color: var(--c-ink2) !important; font: 400 13px/1.5 Aptos, sans-serif !important; }
+/* section headers that were navy bars become card headers (purple tick, dark text) */
+#modal-content.wbm [class$="-type-head"], #modal-content.wbm [class$="-section-head"], #modal-content.wbm [class$="-group-head"] {
+  background: #fff !important; color: var(--c-ink) !important; font: 600 15px/1.2 Aptos, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important;
+  padding: 16px 20px 12px 33px !important; border: 1px solid var(--c-line) !important; border-bottom: 0 !important; border-radius: 12px 12px 0 0 !important; position: relative; margin: 16px 0 0 !important; }
+#modal-content.wbm [class$="-type-head"]::before, #modal-content.wbm [class$="-section-head"]::before, #modal-content.wbm [class$="-group-head"]::before {
+  content: ''; position: absolute; left: 20px; top: 16px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--c-accent); }
+#modal-content.wbm > .modal-body > [class$="-type-head"]:first-child { margin-top: 0 !important; }
+/* tables: one white card style */
+#modal-content.wbm .modal-body table { background: #fff !important; border-collapse: separate !important; border-spacing: 0 !important; border: 1px solid var(--c-line) !important; border-radius: 12px !important; overflow: hidden; width: 100%; }
+#modal-content.wbm [class$="-type-head"] + table, #modal-content.wbm [class$="-section-head"] + table, #modal-content.wbm [class$="-group-head"] + table { border-top: 1px solid var(--c-line2) !important; border-radius: 0 0 12px 12px !important; }
+#modal-content.wbm .modal-body table th { background: #FBFAFD !important; color: var(--c-mute) !important; font: 600 11px/1.2 Aptos, sans-serif !important; letter-spacing: .06em !important; text-transform: uppercase !important; border-bottom: 1px solid var(--c-line) !important; padding: 11px 14px !important; }
+#modal-content.wbm .modal-body table td { font: 400 13.5px/1.35 Aptos, sans-serif !important; color: var(--c-ink2) !important; border-bottom: 1px solid var(--c-line2) !important; padding: 11px 14px !important; font-variant-numeric: tabular-nums; }
+#modal-content.wbm .modal-body table tr:last-child td { border-bottom: 0 !important; }
+#modal-content.wbm .modal-body table tbody tr[onclick]:hover td, #modal-content.wbm .modal-body table tbody tr[class*="row"]:hover td { background: #F6F4FB !important; cursor: pointer; }
+.trends-heatmap-modal { border-radius: 14px !important; overflow: hidden; background: #F3F2F7 !important; }

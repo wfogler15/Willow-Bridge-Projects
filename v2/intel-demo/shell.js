@@ -119,3 +119,11 @@
   }
   if (!mount()) { let n = 0; const t = setInterval(() => { if (mount() || ++n > 40) clearInterval(t); }, 250); }
 })();
+
+// ---------- every popup in the same frame as the property card (Dec 3) ----------
+(function () {
+  const box = document.getElementById('modal-content'); if (!box) return;
+  const tag = () => { const prop = !!box.querySelector('.pcx-head') || box.classList.contains('pcx'); box.classList.toggle('wbm', !prop && !!box.firstElementChild); };
+  new MutationObserver(tag).observe(box, { childList: true, attributes: true, attributeFilter: ['class'] });
+  tag();
+})();
