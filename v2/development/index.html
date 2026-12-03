@@ -190,13 +190,10 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 #err{border-left:3px solid var(--brick);text-align:left}
 
 /* track and view toggles in the band (same look as the market toggle) */
-.szt{border:0;background:none;padding:0 14px 0 0;height:24px;font:13px var(--font);color:var(--muted);cursor:pointer;white-space:nowrap;flex:none}
-.szt:hover{color:var(--ink)}
-.trk{display:inline-flex;gap:16px;font:13px var(--font);flex:none;margin-right:10px;padding-right:18px;border-right:1px solid var(--rule)}
-.trk button{border:0;background:none;padding:0;height:24px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap}
-.trk button:hover{color:var(--ink)}
-.trk button[aria-pressed="true"]{color:var(--ink);font-weight:600}
-.trk button:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.vsel{appearance:none;-webkit-appearance:none;flex:none;height:26px;padding:0 18px 0 0;margin-right:18px;border:0;border-bottom:1px solid var(--rule);border-radius:0;font:600 13px var(--font);color:var(--ink);cursor:pointer;
+  background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231D1247' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 2px center}
+.vsel:hover{border-bottom-color:var(--ink)}.vsel:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.vsel option,.vsel optgroup{font-weight:400;color:var(--ink)}
 
 /* ---------- data log ---------- */
 #list{position:fixed;inset:var(--top) 0 0 0;background:#fff;overflow-y:auto;z-index:5}
@@ -283,7 +280,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
   #list .lin{padding:24px 16px 60px}
   .lsearch{min-width:0}
   .dlg .grid{grid-template-columns:1fr 1fr}
-  .trk{margin-right:4px;padding-right:10px;gap:10px}
+  .vsel{margin-right:10px}
 }
 @media (prefers-reduced-motion:reduce){.slide,#veil{transition:none}.dot.cur::after{animation:none}}
 </style>
@@ -652,18 +649,20 @@ afterLoad = buildCands; buildCands();   /* after the agenda helpers: the list in
 
 /* ---------- shell: band with Map / Data log, the track toggle and the market toggle ---------- */
 const band = WB.band({title: "Radar", tabs: '<button type="button" class="on" data-t="map" role="tab">Map</button><button type="button" data-t="list" role="tab">Data log</button>'});
-const trk = document.createElement("div"); trk.className = "trk"; trk.setAttribute("role", "group"); trk.setAttribute("aria-label", "Report");
-trk.innerHTML = '<button type="button" data-k="week">Agenda</button><button type="button" data-k="all">All</button><button type="button" data-k="construction">Under construction</button><button type="button" data-k="entitlement">Entitlements</button><button type="button" data-k="stalled">Stalled</button>';
+/* one drop-down for the view (Agenda or a project list) and the size scope */
+const trk = document.createElement("select"); trk.className = "vsel"; trk.setAttribute("aria-label", "View");
+trk.title = allSizes ? "Showing every project, including " + outOfScope + " outside the institutional scope" : outOfScope + " projects hidden: rentals under 100 units, for-sale under 200, all-affordable";
+trk.innerHTML = '<option value="week">Agenda</option><optgroup label="Projects"><option value="all">All projects</option><option value="construction">Under construction</option><option value="entitlement">Entitlements</option><option value="stalled">Stalled</option></optgroup>'
+  + '<optgroup label="Size"><option value="size:inst">' + (allSizes ? "" : "✓ ") + 'Institutional only</option><option value="size:all">' + (allSizes ? "✓ " : "") + "All sizes</option></optgroup>";
 band.querySelector(".acts").prepend(trk);
-{ const sz = document.createElement("button"); sz.type = "button"; sz.className = "szt";
-  sz.title = allSizes ? "Showing every project, including " + outOfScope + " outside the institutional scope" : outOfScope + " projects hidden: rentals under 100 units, for-sale under 200, all-affordable";
-  sz.textContent = allSizes ? "All sizes" : "Institutional only"; sz.setAttribute("aria-pressed", String(!allSizes));
-  sz.onclick = () => { try { localStorage.setItem("wbv2:dev:allSizes", allSizes ? "0" : "1"); } catch(e){} location.reload(); };
-  band.querySelector(".acts").prepend(sz); }
 band.querySelectorAll("select.wb-mkt option").forEach(o => { if(HIDE_MKTS.has(o.value)) o.remove(); });
-const paintTrk = () => trk.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === track));
+const paintTrk = () => { trk.value = track; };
 paintTrk();
-trk.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if(!b || b.dataset.k === track) return; setTrack(b.dataset.k); });
+trk.addEventListener("change", () => {
+  const v = trk.value;
+  if(v.startsWith("size:")){ const want = v === "size:all"; paintTrk(); if(want !== allSizes){ try { localStorage.setItem("wbv2:dev:allSizes", want ? "1" : "0"); } catch(e){} location.reload(); } return; }
+  if(v !== track) setTrack(v);
+});
 band.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if(b) setList(b.dataset.t === "list"); });
 const setTop = () => { document.documentElement.style.setProperty("--top", Math.round(band.getBoundingClientRect().bottom) + "px"); if(map) map.resize(); };
 new ResizeObserver(setTop).observe(band);
