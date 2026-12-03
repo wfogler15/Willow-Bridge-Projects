@@ -20483,16 +20483,37 @@ function txRenderBoard() {
   function place() {
     const v = getActiveView();
     if (v === 'submarkets' && !bar.classList.contains('px-onmap')) {
-      mapView.insertBefore(bar, mapView.querySelector('.panel')); bar.classList.add('px-onmap'); if (window.pxPaint) window.pxPaint();
+      // Dec 3: on the map the filter sentence lives behind a Filters button on the map, so the map gets the whole screen
+      const mc = document.querySelector('#property-map') && document.querySelector('#property-map').parentElement;
+      if (mc) { mc.appendChild(bar); bar.classList.add('px-mapfloat', 'closed'); mapFilterBtn(mc); } else mapView.insertBefore(bar, mapView.querySelector('.panel'));
+      bar.classList.add('px-onmap'); if (window.pxPaint) window.pxPaint();
     } else if (v === 'properties' && bar.classList.contains('px-onmap')) {
-      home.after(bar); bar.classList.remove('px-onmap'); if (window.pxPaint) window.pxPaint();
+      home.after(bar); bar.classList.remove('px-onmap', 'px-mapfloat', 'closed'); if (window.pxPaint) window.pxPaint();
     }
+  }
+  // "Filters" button on the map: opens the sentence; shows how many filters are set
+  let fbtn = null;
+  function mapFilterBtn(mc) {
+    if (!fbtn) {
+      fbtn = document.createElement('button'); fbtn.type = 'button'; fbtn.className = 'mm-filter-btn';
+      fbtn.addEventListener('click', (e) => { e.stopPropagation(); bar.classList.toggle('closed'); fbtn.classList.toggle('on', !bar.classList.contains('closed')); });
+      document.addEventListener('mousedown', (e) => {
+        if (bar.classList.contains('closed') || bar.contains(e.target) || fbtn.contains(e.target) || e.target.closest('.px-pop')) return;
+        bar.classList.add('closed'); fbtn.classList.remove('on');
+      });
+    }
+    mc.appendChild(fbtn); paintBtn();
+  }
+  function paintBtn() {
+    if (!fbtn) return;
+    const n = bar.querySelectorAll('.px-tok.on').length;
+    fbtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>Filters${n ? ` <b>${n}</b>` : ''}`;
   }
   const _ra = renderActive;
   renderActive = function () {
     try { place(); } catch (e) { console.error('[map filters]', e); }
     const r = _ra.apply(this, arguments);
-    try { if (bar.classList.contains('px-onmap') && window.pxPaint) window.pxPaint(); } catch (e) {}
+    try { if (bar.classList.contains('px-onmap') && window.pxPaint) window.pxPaint(); paintBtn(); } catch (e) {}
     return r;
   };
   window.renderActive = renderActive;
