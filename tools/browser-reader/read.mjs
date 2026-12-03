@@ -64,6 +64,12 @@ for (const t of tracks) {
       return c.outerHTML;
     });
     res = await call({ browser_ingest: { track_id: t.id, html: html.slice(0, 2.5e6), extras } });
+    if (!res.ok || process.env.WB_DEBUG) {   // show what the page had, to tune the readers
+      const body = await page.innerText('body').catch(() => '');
+      const hits = [...body.matchAll(/\$\s?\d,\d{3}/g)].slice(0, 4).map((m) => body.slice(Math.max(0, m.index - 140), m.index + 60).replace(/\s+/g, ' '));
+      console.log(`   page ${page.url().slice(0, 90)} | text ${body.length} chars | $ prices ${(body.match(/\$\s?\d,\d{3}/g) || []).length} | feeds ${extras.length} (${extras.map((x) => x.length).join(',')})`);
+      hits.forEach((h) => console.log('   …' + h));
+    }
   } catch (e) {
     res = await call({ browser_ingest: { track_id: t.id, html: '', extras: [], error: 'The browser couldn’t open the page: ' + String(e.message || e).slice(0, 150) } });
   }
