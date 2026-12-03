@@ -788,7 +788,7 @@ function renderWeekCover(m, nav){
     + (shown.length ? '<div class="hl-list">' + shown.map(hlRowHtml).join("") + "</div>" : "")
     + (up.length ? agHead("Upcoming hearings", "Units", "Hearing") + up.map(p => '<button type="button" class="ag-row" data-open="' + p.id + '"><span class="ag-name">' + esc(p.name) + '</span><span class="ag-num">' + (p.units ? fNum(p.units) : "–")
       + '</span><span class="ag-num" title="' + esc(p.hearing_body || "") + '">' + esc(fShort(p.hearing_date)) + "</span></button>").join("") + "</div>" : "")
-    + '<p class="meta">Built from Radar and Sale Comps for the week. The weekly search ranks it and writes the one-liners; use Edit the list to change what shows and in what order.</p>';
+    + '<p class="meta">Built from the Thursday agenda, Radar and Sale Comps. The weekly search adds the news; use Edit the agenda to reorder, hide or reword, and Add an item for anything else.</p>';
 }
 function renderSale(s){
   const c = s.c, inv = c.comp_type !== "land", price = +c.sale_price || 0, ppu = c.price_per_unit || (price && c.units ? price / c.units : null);
