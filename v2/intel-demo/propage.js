@@ -142,7 +142,10 @@
       const view = vb ? vb.textContent.trim() : 'Property Index';
       const i = list.indexOf(pid), n = list.length;
       const cr = document.createElement('div'); cr.className = 'pc-crumbs';
-      cr.innerHTML = `<nav aria-label="Breadcrumb"><button type="button" data-crumb="market">${esc(String(mk).replace(/ MSA$/, '') + ' MSA')}</button><i>›</i><button type="button" data-crumb="view">${esc(view)}</button><i>›</i><span>${esc(p.name || 'Property')}</span></nav>`
+      // Dec 3: a back arrow, and the comp set you came from when you came from one
+      let setName = '';
+      try { const st = (typeof state !== 'undefined') && state, cs = st && st.activeCompSetId && typeof compSets !== 'undefined' && compSets[st.activeCompSetId]; if (vb && vb.dataset.view === 'compsets' && cs) setName = cs.name; } catch (e) { /* none */ }
+      cr.innerHTML = `<nav aria-label="Breadcrumb"><button type="button" class="pc-backarrow" data-crumb="back" aria-label="Back" title="Back (Esc)">←</button><button type="button" data-crumb="market">${esc(String(mk).replace(/ MSA$/, '') + ' MSA')}</button><i>›</i><button type="button" data-crumb="view">${esc(view)}</button><i>›</i>${setName ? `<button type="button" data-crumb="set">${esc(setName)}</button><i>›</i>` : ''}<span>${esc(p.name || 'Property')}</span></nav>`
         + (n > 1 && i >= 0 ? `<div class="pc-step"><button type="button" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Previous property">‹</button><span>${(i + 1).toLocaleString()} of ${n.toLocaleString()}</span><button type="button" data-step="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Next property">›</button></div>` : '');
       head.prepend(cr);
       // Dec 3: previous / next and Actions share the trail's row (no stacking)
@@ -153,6 +156,7 @@
         if (st && !st.disabled) { const j = i + +st.dataset.step; if (list[j]) go(list[j], true); return; }
         if (!c) return;
         window.wbPropBack();
+        if (c.dataset.crumb === 'view' && setName) setTimeout(() => { const all = [...document.querySelectorAll('#view-compsets a, #view-compsets button')].find((x) => /all comp sets/i.test(x.textContent)); if (all) all.click(); }, 0);
         if (c.dataset.crumb === 'market') setTimeout(() => { const o = document.querySelector('.sidebar .tab[data-view="overview"]'); if (o) o.click(); }, 0);
       });
     }
@@ -196,7 +200,7 @@
   }, true);
   function rowList(pid) {
     if (!lastRow || !lastRow.isConnected) return null;
-    const box = (lastRow.tagName === 'TR' && lastRow.closest('[id^="view-"]')) || lastRow.closest('tbody, table, ul, ol') || lastRow.parentElement; if (!box) return null;
+    const box = lastRow.closest('tbody, table, ul, ol') || (lastRow.tagName === 'TR' && lastRow.closest('[id^="view-"]')) || lastRow.parentElement; if (!box) return null;   // Dec 3: the row's own table (a comp set's page has several)
     const tag = lastRow.tagName;
     const ids = [];
     box.querySelectorAll(`${tag}[data-pid], ${tag}[onclick*="Detail('"]`).forEach((el) => {

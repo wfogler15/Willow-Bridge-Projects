@@ -686,3 +686,7 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .luc .luc-seg { transform: translate(-50%, -100%) translateY(-6px); }
 /* earlier readings: above-left of the point (the line runs below-left and up-right of it, so that corner is clear) */
 #modal-content .luc .luc-pt.sm { transform: translate(-100%, -100%) translate(-8px, -6px); text-align: right; }
+/* back arrow at the start of the trail (Dec 3) */
+#modal-content.pcx .pc-crumbs nav .pc-backarrow { width: 28px; height: 28px; margin-right: 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.24); background: rgba(255,255,255,.08); color: #fff; font: 400 16px/1 Aptos, sans-serif; display: inline-flex; align-items: center; justify-content: center; text-decoration: none !important; }
+#modal-content.pcx .pc-crumbs nav .pc-backarrow:hover { background: rgba(255,255,255,.18); }
+#modal-content.pcx .pc-crumbs nav button:not(.pc-backarrow) { text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); text-underline-offset: 3px; }
