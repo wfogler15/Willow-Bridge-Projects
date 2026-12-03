@@ -684,3 +684,5 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .luc .luc-pt.sm { transform: translate(8px, 6px); text-align: left; background: none; padding: 0; line-height: 1.3; }
 #modal-content .luc .luc-pt.sm i { display: block; font-style: normal; font-size: 10.5px; color: #8b86a0; }
 #modal-content .luc .luc-seg { transform: translate(-50%, -100%) translateY(-6px); }
+/* earlier readings: above-left of the point (the line runs below-left and up-right of it, so that corner is clear) */
+#modal-content .luc .luc-pt.sm { transform: translate(-100%, -100%) translate(-8px, -6px); text-align: right; }
