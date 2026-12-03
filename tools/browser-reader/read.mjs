@@ -63,11 +63,24 @@ for (const t of tracks) {
       c.querySelectorAll('script:not([type*="json"]):not(#__NEXT_DATA__), style, svg, noscript, link, meta, iframe').forEach((e) => e.remove());
       return c.outerHTML;
     });
-    res = await call({ browser_ingest: { track_id: t.id, html: html.slice(0, 2.5e6), extras } });
+    // listing cards: the smallest blocks on screen that hold one price plus a size or bedroom count
+    // (unit cards, or floor plan cards with a "starting at" price when the site doesn't list units)
+    const cards = await page.evaluate(() => {
+      const PRICE = /\$\s?\d{1,2},?\d{3}/g, SIZE = /\d{3,4}\s*(?:-\s*\d{3,4}\s*)?sq\.?\s*ft|\bsf\b/i, BED = /studio|\bbed|bedroom/i;
+      const els = [...document.querySelectorAll('body *')].filter((e) => {
+        if (!e.offsetParent && e.tagName !== 'BODY') return false;
+        const t = e.innerText || ''; if (t.length > 900) return false;
+        const n = (t.match(PRICE) || []).length; return n >= 1 && n <= 2 && (SIZE.test(t) || BED.test(t));
+      });
+      const keep = els.filter((e) => !els.some((o) => o !== e && e.contains(o)));   // smallest blocks only
+      return [...new Set(keep.map((e) => e.innerText.replace(/\s+/g, ' ').trim()))].slice(0, 400);
+    }).catch(() => []);
+    res = await call({ browser_ingest: { track_id: t.id, html: html.slice(0, 2.5e6), extras, cards } });
     if (!res.ok || process.env.WB_DEBUG) {   // show what the page had, to tune the readers
       const body = await page.innerText('body').catch(() => '');
       const hits = [...body.matchAll(/\$\s?\d,\d{3}/g)].slice(0, 4).map((m) => body.slice(Math.max(0, m.index - 140), m.index + 60).replace(/\s+/g, ' '));
-      console.log(`   page ${page.url().slice(0, 90)} | text ${body.length} chars | $ prices ${(body.match(/\$\s?\d,\d{3}/g) || []).length} | feeds ${extras.length} (${extras.map((x) => x.length).join(',')})`);
+      console.log(`   page ${page.url().slice(0, 90)} | text ${body.length} chars | $ prices ${(body.match(/\$\s?\d,\d{3}/g) || []).length} | feeds ${extras.length} (${extras.map((x) => x.length).join(',')}) | cards ${cards.length}`);
+      cards.slice(0, 3).forEach((c) => console.log('   card: ' + c.slice(0, 200)));
       hits.forEach((h) => console.log('   …' + h));
     }
   } catch (e) {

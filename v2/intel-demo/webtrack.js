@@ -10,7 +10,7 @@
   const money = (v) => v == null ? '—' : '$' + Math.round(v).toLocaleString('en-US');
   const psf = (v) => v == null ? '—' : '$' + (+v).toFixed(2);
   const BEDS = { '0': 'Studio', '1': '1 Bed', '2': '2 Bed', '3': '3 Bed', '4': '4 Bed', '?': 'Unknown' };
-  const PLAT = { greystar: 'Greystar site', 'unit-rows': 'property site' };
+  const PLAT = { greystar: 'Greystar site', 'unit-rows': 'property site', browser: 'read in a browser' };
   const MIN_DAYS = 14;
   let cur = null;   // { p, uuid, track, snaps }
 
@@ -25,7 +25,7 @@
 
   // leasing pace: units listed on one read and gone on the next. A signal, not a fact: a unit can come off for other reasons.
   function pace(snaps) {
-    const ok = snaps.filter((s) => s.ok && Array.isArray(s.units));
+    const ok = snaps.filter((s) => s.ok && Array.isArray(s.units) && !(s.summary && s.summary.level === 'plan'));   // pace needs unit numbers
     if (ok.length < 2) return null;
     let off = 0, added = 0;
     for (let i = 1; i < ok.length; i++) {
@@ -72,21 +72,22 @@
       const vsC = (a, b) => a != null && b ? `${a >= b ? '+' : '−'}${Math.abs((a / b - 1) * 100).toFixed(1)}% vs CoStar` : 'CoStar has no figure';
       const wkC = p.concessions == null ? null : p.concessions / 100 * 52;
       const g = (k, v, unit, sub) => `<div class="pcg-c"><div class="pcg-k">${k}</div><div class="pcg-v">${v}${unit ? `<i>${unit}</i>` : ''}</div><div class="pcg-s">${sub || '&nbsp;'}</div></div>`;
-      const paceCell = pc && pc.days >= MIN_DAYS
+      const plan = s.level === 'plan';   // the site shows floor plans with "starting at" prices, not individual units
+      const paceCell = plan ? g('Leasing pace', '—', '', 'needs a unit list; this site shows floor plans only') : pc && pc.days >= MIN_DAYS
         ? g('Leasing pace', pc.perWeek.toFixed(1), ' /wk', `units off the list · ${Math.round(pc.days)} days`)
         : g('Leasing pace', 'Building', '', `day ${Math.max(1, Math.round(days) + 1)} of ${MIN_DAYS} · needs two weeks of reads`);
       const rows = Object.keys(s.byBeds || {}).sort().map((k) => { const b = s.byBeds[k];
         return `<tr><td>${BEDS[k] || k + ' Bed'}</td><td class="num">${b.n}</td><td class="num">${b.sf ? Math.round(b.sf).toLocaleString('en-US') : '—'}</td><td class="num"><b>${psf(b.psf)}</b></td><td class="num">${money(b.rent)}</td><td class="num">${money(b.min)}</td></tr>`; }).join('');
       body = `<div class="pcg pcg4">
-          ${g('Listed available', s.available, units ? ` of ${units.toLocaleString('en-US')}` : '', units ? `${(s.available / units * 100).toFixed(0)}% of units` : '')}
-          ${g('Asking', psf(s.psf), '/SF', `${money(s.rent)}/mo · ${vsC(s.psf, p.avgAskingSF)}`)}
+          ${g('Listed available', s.available == null ? '—' : s.available, units ? ` of ${units.toLocaleString('en-US')}` : '', units && s.available != null ? `${(s.available / units * 100).toFixed(0)}% of units` : '')}
+          ${g(plan ? 'Asking from' : 'Asking', psf(s.psf), '/SF', `${money(s.rent)}/mo · ${vsC(s.psf, p.avgAskingSF)}`)}
           ${g('Special', last.weeks_free != null ? (+last.weeks_free).toFixed(1).replace(/\.0$/, '') : (last.specials ? 'Listed' : 'None'), last.weeks_free != null ? ' wks' : '', wkC != null ? `CoStar shows ${wkC.toFixed(1)} wks` : 'CoStar has no figure')}
           ${paceCell}
         </div>
         ${last.specials ? `<p class="wbw-special">“${esc(last.specials)}”</p>` : ''}
         <table class="unit-mix-table wbw-tbl"><thead><tr><th style="text-align:left">Type</th><th class="num">Listed</th><th class="num">Avg SF</th><th class="num">Asking / SF</th><th class="num">Asking / Mo</th><th class="num" title="Cheapest unit of this type listed on the site today">Lowest / Mo</th></tr></thead><tbody>${rows}</tbody></table>
         ${spark(snaps) ? `<div class="wbw-trend">${spark(snaps)}<span>Units listed, ${day(snaps.find((x) => x.ok).scraped_at)} to today${pc ? ` · ${pc.off} came off, ${pc.added} added` : ''}</span></div>` : ''}
-        <p class="wbw-note">Asking rents are what the site quotes today for available units only, not the whole building. ${pc && pc.days >= MIN_DAYS ? 'Pace counts units that came off the list; some come off for reasons other than a lease, so read it next to CoStar’s occupancy.' : ''}</p>`;
+        <p class="wbw-note">${plan ? 'This site lists floor plans, not individual units, so these are each plan’s “starting at” price weighted by units available.' : 'Asking rents are what the site quotes today for available units only, not the whole building.'} ${pc && pc.days >= MIN_DAYS ? 'Pace counts units that came off the list; some come off for reasons other than a lease, so read it next to CoStar’s occupancy.' : ''}</p>`;
     }
     host.innerHTML = `<div class="detail-section-title wbw-h">Website <span class="wbw-src">${esc(PLAT[track.platform] || 'website')} · ${status} · last read ${ago(track.last_ok_at)}${track.last_error && track.enabled ? ' · <span class="wbw-err">last try failed</span>' : ''}</span>${menu}</div>
       ${body}

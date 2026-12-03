@@ -8,7 +8,7 @@ const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const M = sb.schema('market');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
-type Unit = { unit: string; plan?: string; beds?: number | null; sf?: number | null; rent?: number | null; available?: string | null };
+type Unit = { unit: string; plan?: string; beds?: number | null; sf?: number | null; rent?: number | null; available?: string | null; count?: number | null; level?: 'plan' };
 
 async function get(url: string): Promise<string> {
   if (!/^https?:\/\//i.test(url)) throw new Error('Only web addresses (http/https) can be read');
@@ -138,6 +138,29 @@ function readRendered(html: string): Unit[] {
   const units = Object.values(out);
   return units.length >= 3 ? units : [];
 }
+// Listing cards from the browser reader: one block of text per unit or per floor plan.
+// A card with a unit number is a unit; otherwise it is a floor plan with its "starting at" price and units-available count.
+const WORDN: Record<string, number> = { studio: 0, one: 1, two: 2, three: 3, four: 4 };
+function readCards(cards: string[]): Unit[] {
+  const out: Record<string, Unit> = {};
+  for (const c of cards) {
+    const pm = c.match(/\$\s?(\d{1,2},?\d{3})(?:\.\d{2})?(?!\d)/); if (!pm) continue;
+    const rent = +pm[1].replace(/,/g, ''); if (rent < 500 || rent > 25000) continue;
+    const sm = c.match(/(\d,?\d{3}|\d{3,4})\s*(?:-\s*(\d,?\d{3}|\d{3,4})\s*)?sq\.?\s*ft/i);
+    const sf = sm ? (sm[2] ? (+sm[1].replace(/,/g, '') + +sm[2].replace(/,/g, '')) / 2 : +sm[1].replace(/,/g, '')) : null;
+    const bm = c.match(/\bstudio\b|\b(\d)\s*(?:bed(?:room)?s?|br|bd)\b|\b(one|two|three|four)[\s-]+bed(?:room)?s?\b/i);
+    const beds = bm ? (bm[1] ? +bm[1] : bm[2] ? WORDN[bm[2].toLowerCase()] : 0) : null;
+    const um = c.match(/\b(?:Unit|Apt\.?|Apartment|Residence|Home)\s*(?:#|No\.?)?\s*:?\s*([A-Z]{0,2}-?\d{2,5}[A-Z]?(?:-\d{1,4})?)\b/);
+    if (um) { if (!out[um[1]]) out[um[1]] = { unit: um[1], beds, sf: sf && sf >= 250 && sf <= 6000 ? sf : null, rent }; continue; }
+    if (/unavailable|no units|waitlist|call for/i.test(c) && !/\d+\s+units?\s+available/i.test(c)) continue;
+    const cm = c.match(/(\d+)\s+(?:units?|homes?|apartments?)\s+available/i);
+    const name = c.slice(0, Math.min(pm.index!, (c.search(/\b(?:studio|\d\s*bed|one|two|three|four)\b/i) + 1 || 999) - 1)).replace(/gallery|floor ?plan|zoom in|\||starting(?: at| from)?|from/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || `Plan ${Object.keys(out).length + 1}`;
+    const key = name + '|' + (beds ?? '') + '|' + (sf ?? '');
+    if (!out[key]) out[key] = { unit: name, plan: name, beds, sf: sf && sf >= 250 && sf <= 6000 ? Math.round(sf) : null, rent, count: cm ? +cm[1] : null, level: 'plan' };
+  }
+  const units = Object.values(out);
+  return units.length >= 2 ? units : [];
+}
 function platformOf(url: string, html: string): string | null {
   if (/greystar\.com/i.test(url)) return 'greystar';
   if (/sightmap\.com\/embed\/(?!api\.js)[a-z0-9]{6,}|["']?sightmap_?id["']?\s*[:=]\s*["'][a-z0-9]{6,}|data-sightmap(?:-embed)?-id=/i.test(html)) return 'sightmap';
@@ -178,17 +201,20 @@ function readSpecial(html: string): { text: string | null; weeks: number | null 
 
 function summarize(units: Unit[]) {
   const byBeds: Record<string, { n: number; rent: number | null; sf: number | null; psf: number | null; min: number | null }> = {};
+  const w = (u: Unit) => (u.level === 'plan' ? (u.count && u.count > 0 ? u.count : 1) : 1);   // a floor plan row stands for its listed units
   const agg = (us: Unit[]) => {
     const r = us.filter((u) => u.rent), s = us.filter((u) => u.sf), b = us.filter((u) => u.rent && u.sf);
-    const rent = r.length ? r.reduce((x, u) => x + u.rent!, 0) / r.length : null;
-    const sf = s.length ? s.reduce((x, u) => x + u.sf!, 0) / s.length : null;
-    const psf = b.length ? b.reduce((x, u) => x + u.rent!, 0) / b.reduce((x, u) => x + u.sf!, 0) : null;
+    const W = (a: Unit[]) => a.reduce((x, u) => x + w(u), 0);
+    const rent = r.length ? r.reduce((x, u) => x + u.rent! * w(u), 0) / W(r) : null;
+    const sf = s.length ? s.reduce((x, u) => x + u.sf! * w(u), 0) / W(s) : null;
+    const psf = b.length ? b.reduce((x, u) => x + u.rent! * w(u), 0) / b.reduce((x, u) => x + u.sf! * w(u), 0) : null;
     const min = r.length ? Math.min(...r.map((u) => u.rent!)) : null;
-    return { n: us.length, rent, sf, psf, min };
+    return { n: W(us), rent, sf, psf, min };
   };
   for (const u of units) { const k = u.beds == null ? '?' : String(u.beds); (byBeds[k] ||= agg([])); }
   for (const k of Object.keys(byBeds)) byBeds[k] = agg(units.filter((u) => (u.beds == null ? '?' : String(u.beds)) === k));
-  return { available: units.length, ...agg(units), byBeds };
+  const plan = units.length > 0 && units.every((u) => u.level === 'plan');
+  return { available: plan && units.every((u) => !u.count) ? null : agg(units).n, ...agg(units), byBeds, ...(plan ? { level: 'plan' } : {}) };
 }
 
 async function occupancyOf(propertyId: string): Promise<number | null> {
@@ -308,6 +334,7 @@ Deno.serve(async (req) => {
     let units: Unit[] = [], how = 'browser';
     for (const p of [platformOf(t.url, html) || 'generic', 'generic']) { units = await readBy(p, html).catch(() => []); if (units.length) { how = 'browser:' + p; break; } }
     if (!units.length) for (const x of extras) { const u = readGeneric(x); const v = u.length ? u : readRendered(x); if (v.length > units.length) { units = v; how = 'browser:feed'; } }
+    if (!units.length && Array.isArray(b.cards)) { units = readCards(b.cards.map(String)); if (units.length) how = units[0].level === 'plan' ? 'browser:floor-plans' : 'browser:cards'; }
     let snap: any = { track_id: t.id, property_id: t.property_id, market_id: t.market_id, ok: units.length > 0 };
     if (units.length) {
       let sp = readSpecial(html); for (const x of extras) { if (sp.text) break; sp = readSpecial(x); }
