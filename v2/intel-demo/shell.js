@@ -80,7 +80,9 @@
       const q = inp.value.trim().toLowerCase();
       if (q.length < 2) { list.hidden = true; return; }
       all = all || index();
-      hits = all.map((it) => [score(it, q), it]).filter((z) => z[0] < 9).sort((a, b) => a[0] - b[0] || b[1].w - a[1].w).slice(0, 10).map((z) => z[1]);
+      let r0 = all.map((it) => [score(it, q), it]).filter((z) => z[0] < 9).sort((a, b) => a[0] - b[0] || b[1].w - a[1].w).map((z) => z[1]);
+      const props = r0.filter((it) => it.kind === 'Property').slice(0, 6), sales = r0.filter((it) => it.kind !== 'Property').slice(0, 10 - Math.min(props.length, 6));
+      hits = props.concat(sales).slice(0, 10);
       sel = 0;
       let last = '';
       list.innerHTML = hits.length ? hits.map((it, k) => {
