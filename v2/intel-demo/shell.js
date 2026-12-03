@@ -150,3 +150,22 @@
 })();
 // close the "edited" details when clicking anywhere else
 document.addEventListener('click', (e) => { if (!e.target.closest('.wbe')) document.querySelectorAll('.wbe-pop').forEach((p) => { p.hidden = true; }); });
+
+// ---------- occupancy history for the lease-up chart (Dec 3) ----------
+// every dated reading logged in market.occ_readings, keyed by the dashboard's property id
+(function () {
+  window.WB_OCC = window.WB_OCC || {};
+  let n = 0;
+  const load = async () => {
+    const W = window.WB, D = window.__WBD;
+    if (!W || !W.sb || !D || !D.costarByProp) { if (++n < 60) setTimeout(load, 500); return; }
+    try {
+      const { data, error } = await W.sb.schema('market').from('occ_readings').select('property_id, as_of, occ, source').order('as_of');
+      if (error || !data) return;   // table not set up yet: the chart falls back to CoStar's reading + the current one
+      const out = {};
+      data.forEach((r) => { const id = D.costarByProp[r.property_id] || r.property_id; (out[id] = out[id] || []).push({ d: new Date(r.as_of + 'T12:00:00'), occ: +r.occ, src: r.source }); });
+      window.WB_OCC = out;
+    } catch (e) { /* optional */ }
+  };
+  load();
+})();

@@ -675,3 +675,8 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .luc .luc-axis { height: 20px; margin-right: 40px; }
 /* this card is as tall as its content (no stretched blank space) */
 #modal-content.pcx .pc-grid > .pc-col > .pc-sec[data-sec=leaseup] { flex: 0 0 auto !important; }
+/* lease-up history points (Dec 3) */
+#modal-content .luc .luc-pt { transform: translate(-100%, -100%) translate(-8px, -6px); background: rgba(255,255,255,.92); padding: 2px 4px; border-radius: 4px; }
+#modal-content .luc .luc-dot.sm { width: 8px; height: 8px; }
+#modal-content .luc .luc-pt.sm { font-weight: 400; color: #6c6782; }
+#modal-content .luc .luc-seg { position: absolute; transform: translate(-50%, 4px); font: 500 10.5px/1 Aptos, sans-serif; color: #8b86a0; white-space: nowrap; }
