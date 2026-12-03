@@ -15,6 +15,10 @@
     const left = main ? Math.max(0, Math.round(main.getBoundingClientRect().left)) : 0;
     root.style.setProperty('--shell-top', top + 'px');
     root.style.setProperty('--shell-left', left + 'px');
+    // search lines up with the content column (or just after the brand when the brand is wider than the sidebar)
+    const brand = nav && nav.querySelector('.brand');
+    const bR = brand ? Math.round(brand.getBoundingClientRect().right) : 0;
+    root.style.setProperty('--search-left', Math.max(left + 28, bR + 24) + 'px');
   }
   window.wbShellFit = fit;
   window.addEventListener('resize', fit);

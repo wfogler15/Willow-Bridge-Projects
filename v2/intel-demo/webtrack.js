@@ -26,7 +26,7 @@
   // leasing pace: units listed on one read and gone on the next. A signal, not a fact: a unit can come off for other reasons.
   // server errors in plain words; anything the regular reader can't reach goes to the browser reader the next morning
   function plainError(e) {
-    const next = ' The browser reader will try it at 6:47am.';
+    const next = ' Press Read now to send it to the browser reader, or paste the page in.';
     if (/connection reset|connection closed|connect\)|os error|tcp connect|dns|signal has been aborted|timed? ?out/i.test(e)) return 'the website refused or dropped the connection from our server.' + next;
     if (/answered 403/i.test(e)) return 'the website blocks automated visits.' + next;
     if (/answered 404/i.test(e)) return 'that page doesn’t exist anymore. Check the link in Settings.';
@@ -71,8 +71,13 @@
         ${track.frequency === 'once' ? '' : `<button type="button" data-act="toggle">${track.enabled ? 'Pause' : 'Resume'}</button>`}
         <button type="button" data-act="setup">Settings</button></span>` : '';
     let body = '';
-    if (!last) {
-      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(plainError(lastAny.error)) : (track.frequency === 'once' ? 'Reading the site…' : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.')}</p>`;
+    // Dec 3: queued for the browser reader (GitHub Actions checks every 10 minutes), and a paste-it-in fallback for sites that block both readers
+    const queued = track.browser_requested_at && (!lastAny || Date.parse(track.browser_requested_at) >= Date.parse(lastAny.scraped_at) - 5000);
+    const pasteLink = canEdit() ? ' <button type="button" class="wbw-link" data-act="paste">Paste the page instead</button>' : '';
+    if (queued) {
+      body = `<p class="wbw-note wbw-queued"><span class="wbw-dot"></span>Our server was blocked, so it’s queued for the browser reader. Results usually land within 15 minutes; reopen the property to see them.${pasteLink}</p>`;
+    } else if (!last) {
+      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(plainError(lastAny.error)) + pasteLink : (track.frequency === 'once' ? 'Reading the site…' : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.')}</p>`;
     } else {
       const s = last.summary || {}, units = +p.units || null;
       const days = (Date.now() - Date.parse(snaps.find((x) => x.ok).scraped_at)) / 864e5;
@@ -102,6 +107,53 @@
       <p class="wbw-url"><a href="${esc(track.url)}" target="_blank" rel="noopener">${esc(track.url.replace(/^https:\/\//, ''))}</a></p>`;
   }
 
+  // ---------- paste the page (sites that block automated reading) ----------
+  function pasteForm() {
+    const host = $('#wbw'); if (!host || !cur) return;
+    host.innerHTML = `<div class="detail-section-title">Website</div>
+      <div class="wbw-form">
+        <p class="wbw-note" style="margin:0 0 10px">Open <a href="${esc(cur.track.url)}" target="_blank" rel="noopener">the floor plans page</a>, press <b>Ctrl+A</b> then <b>Ctrl+C</b>, and paste it below. Floor plans, sizes, prices, units available and the special are read the same way as an automatic read.</p>
+        <textarea class="edit-input" id="wbw-paste" rows="7" placeholder="Paste the whole page here" style="width:100%;font:13px/1.4 Aptos,sans-serif"></textarea>
+        <div class="wbw-formacts"><button type="button" class="wbw-btn" data-act="paste-go">Read what I pasted</button><button type="button" class="wbw-link" data-act="cancel">Cancel</button><span class="wbw-msg" id="wbw-msg"></span></div>
+      </div>`;
+    setTimeout(() => { const t = $('#wbw-paste'); if (t) t.focus(); }, 30);
+  }
+  // pasted page text -> one card per floor plan / unit: its name line, then its lines down to the price
+  function pasteCards(text) {
+    const raw = String(text || '').split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const lines = [];
+    for (let i = 0; i < raw.length; i++) {   // "1" + "Bed" on separate lines -> "1 Bed"
+      if (/^\d+(\.\d)?$/.test(raw[i]) && raw[i + 1] && /^(bed|bath|br|ba|bd)/i.test(raw[i + 1])) { lines.push(raw[i] + ' ' + raw[i + 1]); i++; } else lines.push(raw[i]);
+    }
+    const BED = /^(studio|\d+\s*(bed|br|bd)\b|(one|two|three|four)[\s-]+bed)/i, PRICE = /\$\s?\d{1,2},?\d{3}/;
+    const cards = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (!BED.test(lines[i])) continue;
+      const name = i > 0 && !BED.test(lines[i - 1]) && !PRICE.test(lines[i - 1]) ? lines[i - 1] : '';
+      const buf = [name];
+      for (let j = i; j < Math.min(lines.length, i + 14); j++) {
+        if (j > i && BED.test(lines[j])) break;
+        buf.push(lines[j]);
+        if (PRICE.test(lines[j])) break;
+      }
+      if (buf.some((l) => PRICE.test(l))) cards.push(buf.join(' | '));
+    }
+    return cards;
+  }
+  async function pasteGo() {
+    const text = ($('#wbw-paste') || {}).value || '', msg = $('#wbw-msg');
+    if (text.trim().length < 40) { if (msg) msg.textContent = 'Paste the page first'; return; }
+    if (msg) msg.textContent = 'Reading…';
+    try {
+      const { data: s } = await WB.sb.auth.getSession();
+      const r = await fetch(WB.SB_URL + '/functions/v1/web-scrape', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s && s.session ? s.session.access_token : '') }, body: JSON.stringify({ paste_ingest: { track_id: cur.track.id, text: text.slice(0, 400000), cards: pasteCards(text) } }) });
+      const j = await r.json().catch(() => ({}));
+      if (!j.ok) { if (msg) msg.textContent = j.error || 'Couldn’t read that'; return; }
+      WB.toast && WB.toast(`Read ${j.units} ${/cards/.test(j.how) ? 'floor plans' : 'units'} from what you pasted`);
+    } catch (e) { if (msg) msg.textContent = 'Couldn’t send it: ' + e.message; return; }
+    await load(cur.p, true);
+  }
+
   function setup(once) {
     const host = $('#wbw'); if (!host || !cur) return;
     const t = cur.track || (once ? { frequency: 'once' } : {});
@@ -123,7 +175,8 @@
       const { data: s } = await WB.sb.auth.getSession();
       const r = await fetch(WB.SB_URL + '/functions/v1/web-scrape', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s && s.session ? s.session.access_token : '') }, body: JSON.stringify({ track_id: cur.track.id }) });
       const j = await r.json().catch(() => ({}));
-      if (j.skipped) WB.toast && WB.toast('Read in the last 10 minutes already');
+      if (j.queued) WB.toast && WB.toast('Sent to the browser reader. Results in about 15 minutes.');
+      else if (j.skipped) WB.toast && WB.toast('Read in the last 10 minutes already');
       else if (j.error) WB.toast && WB.toast(j.error);
     } catch (e) { /* the scheduled run will pick it up */ }
     await load(cur.p, true);
@@ -135,6 +188,8 @@
     if (a === 'once') return setup(true);
     if (a === 'freq') { document.querySelectorAll('#wbw .wbw-sched').forEach((el) => { el.hidden = $('#wbw-freq').value === 'once'; }); return; }
     if (a === 'cancel') return paint();
+    if (a === 'paste') return pasteForm();
+    if (a === 'paste-go') return pasteGo();
     if (a === 'run') { const h = $('#wbw .wbw-acts'); if (h) h.innerHTML = '<span class="wbw-src">Reading…</span>'; return runNow(); }
     if (a === 'toggle') {
       const { error } = await S().from('web_tracks').update({ enabled: !cur.track.enabled, last_error: null }).eq('id', cur.track.id);

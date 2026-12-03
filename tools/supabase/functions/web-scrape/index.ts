@@ -153,7 +153,7 @@ function readCards(cards: string[]): Unit[] {
     const um = c.match(/\b(?:Unit|Apt\.?|Apartment|Residence|Home)\s*(?:#|No\.?)?\s*:?\s*([A-Z]{0,2}-?\d{2,5}[A-Z]?(?:-\d{1,4})?)\b/);
     if (um) { if (!out[um[1]]) out[um[1]] = { unit: um[1], beds, sf: sf && sf >= 250 && sf <= 6000 ? sf : null, rent }; continue; }
     if (/unavailable|no units|waitlist|call for/i.test(c) && !/\d+\s+units?\s+available/i.test(c)) continue;
-    const cm = c.match(/(\d+)\s+(?:units?|homes?|apartments?)\s+available/i);
+    const cm = c.match(/(\d+)\s+(?:(?:units?|homes?|apartments?)\s+)?available/i);
     const name = c.slice(0, Math.min(pm.index!, (c.search(/\b(?:studio|\d\s*bed|one|two|three|four)\b/i) + 1 || 999) - 1)).replace(/total monthly cost.*$|gallery|floor ?plan|zoom in|\||starting(?: at| from)?|from/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || `Plan ${Object.keys(out).length + 1}`;
     const key = name + '|' + (beds ?? '') + '|' + (sf ?? '');
     if (!out[key]) out[key] = { unit: name, plan: name, beds, sf: sf && sf >= 250 && sf <= 6000 ? Math.round(sf) : null, rent, count: cm ? +cm[1] : null, level: 'plan' };
@@ -312,9 +312,33 @@ Deno.serve(async (req) => {
     const { data: t } = await M.from('web_tracks').select('*').eq('id', body.track_id).maybeSingle();
     if (!t) return J({ error: 'unknown track' }, 404);
     if (!(await canEdit(req, t.market_id))) return J({ error: 'You need edit access to this market to read the website' }, 403);
-    if (t.last_run_at && Date.now() - Date.parse(t.last_run_at) < 10 * 60e3) return J({ skipped: 'ran in the last 10 minutes' });
-    results.push(await runTrack(t));
+    // Dec 3: sites that need a real browser go straight to the browser reader's queue (GitHub Actions checks it every 10 minutes)
+    const queue = async () => { await M.from('web_tracks').update({ browser_requested_at: new Date().toISOString() }).eq('id', t.id); return J({ results, queued: true }); };
+    if (t.platform === 'browser') return queue();
+    if (t.last_run_at && Date.now() - Date.parse(t.last_run_at) < 10 * 60e3) {
+      if (t.last_error && !t.browser_requested_at) return queue();
+      return J({ skipped: 'ran in the last 10 minutes', queued: !!t.browser_requested_at });
+    }
+    const res = await runTrack(t); results.push(res);
+    if (!res || !res.ok) return queue();
     return J({ results });
+  }
+  // Dec 3: sites that block automated visits can be pasted in by hand (select all on the floor plans page, copy, paste).
+  // The text is read the same way as the browser reader's cards; editors only.
+  if (body.paste_ingest) {
+    const b = body.paste_ingest, now = new Date().toISOString();
+    const { data: t } = await M.from('web_tracks').select('*').eq('id', b.track_id).maybeSingle();
+    if (!t) return J({ error: 'unknown track' }, 404);
+    if (!(await canEdit(req, t.market_id))) return J({ error: 'You need edit access to this market' }, 403);
+    const text = String(b.text || '').slice(0, 400000), cards: string[] = Array.isArray(b.cards) ? b.cards.map(String).slice(0, 400) : [];
+    let units = readCards(cards), how = 'paste:cards';
+    if (!units.length) { units = readRendered(text.replace(/\n/g, ' | ')); how = 'paste:text'; }
+    if (!units.length) return J({ ok: false, error: 'Couldn’t find floor plans or units with prices in what was pasted' });
+    const sp = readSpecial(text);
+    const snap = { track_id: t.id, property_id: t.property_id, market_id: t.market_id, ok: true, units, specials: sp.text, weeks_free: sp.weeks, summary: summarize(units) };
+    const { error } = await M.from('web_snapshots').insert(snap); if (error) throw error;
+    await M.from('web_tracks').update({ last_run_at: now, last_ok_at: now, last_error: null, browser_requested_at: null }).eq('id', t.id);
+    return J({ ok: true, units: units.length, how });
   }
   if (!(await isScheduler(req))) return J({ error: 'not allowed' }, 403);
   if (Array.isArray(body.test_urls)) {   // measure: read these sites, save nothing
@@ -324,7 +348,8 @@ Deno.serve(async (req) => {
   }
   // browser reader (GitHub Actions): which sites need a real browser, and saving what it saw
   if (body.browser_list) {
-    const { data: ts } = await M.from('web_tracks').select('id, url, frequency, last_ok_at, last_error, last_run_at, platform, enabled').eq('enabled', true);
+    const { data: ts } = await M.from('web_tracks').select('id, url, frequency, last_ok_at, last_error, last_run_at, platform, enabled, browser_requested_at').eq('enabled', true);
+    if (body.queue) return J({ tracks: (ts || []).filter((t: any) => t.browser_requested_at).map((t: any) => ({ id: t.id, url: t.url })) });
     const want = (ts || []).filter((t: any) => t.platform === 'browser' || (t.last_error && !/^Stopped:/.test(t.last_error)) || (!t.last_ok_at && t.last_run_at))
       .filter((t: any) => t.frequency !== 'once' || !t.last_ok_at);
     return J({ tracks: want.map((t: any) => ({ id: t.id, url: t.url })) });
@@ -342,10 +367,10 @@ Deno.serve(async (req) => {
     if (units.length) {
       let sp = readSpecial(html); for (const x of extras) { if (sp.text) break; sp = readSpecial(x); }
       snap = { ...snap, units, specials: sp.text, weeks_free: sp.weeks, summary: summarize(units) };
-      await M.from('web_tracks').update({ platform: 'browser', last_run_at: now, last_ok_at: now, last_error: null }).eq('id', t.id);
+      await M.from('web_tracks').update({ platform: 'browser', last_run_at: now, last_ok_at: now, last_error: null, browser_requested_at: null }).eq('id', t.id);
     } else {
       snap.error = b.error ? String(b.error).slice(0, 300) : 'The browser opened the page but found no unit prices';
-      await M.from('web_tracks').update({ last_run_at: now, last_error: snap.error }).eq('id', t.id);
+      await M.from('web_tracks').update({ last_run_at: now, last_error: snap.error, browser_requested_at: null }).eq('id', t.id);
     }
     const { error } = await M.from('web_snapshots').insert(snap); if (error) throw error;
     return J({ id: t.id, ok: snap.ok, units: units.length, how, error: snap.error || null });
