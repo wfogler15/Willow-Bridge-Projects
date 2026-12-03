@@ -120,7 +120,7 @@
     const mix = {}; let conc = null;
     const start = L.findIndex((l) => eq(l, 'Unit Mix'));
     if (start >= 0) {
-      let i = start + 1; while (i < L.length && !isNum(L[i])) i++;
+      let i = start + 1; while (i < L.length && !isNum(L[i]) && !/^studio$/i.test(L[i])) i++;   // Dec 3: a Studio row starts with a word, not a figure
       const head = L.slice(start + 1, i);
       const b = head.map((h) => h.toLowerCase()).lastIndexOf('beds');
       const cols = b >= 0 ? head.slice(b).map((h) => h.toLowerCase()) : [];
@@ -152,6 +152,21 @@
         if (cu) conc = +(cw / cu).toFixed(1);
       }
     }
+    // Dec 3: CoStar's subtotal rows ("All 1 Beds", "Totals") carry asking AND effective rent per unit and per SF
+    const cellsAfter = (j) => { const v = []; let k = j + 1; while (k < L.length && (isNum(L[k]) || L[k] === '-')) v.push(L[k++]); return v; };
+    const rents = (v) => { const m = v.filter((x) => /^\$/.test(x)).map(num); const pu = m.filter((x) => x >= 300), ps = m.filter((x) => x > 0 && x < 15); return { askU: pu[0] ?? null, effU: pu[1] ?? null, askSF: ps[0] ?? null, effSF: ps[1] ?? null }; };
+    const eff = {};
+    [['Studio', /^all\s+studios?$/i], ['1 Bed', /^all\s+1\s+beds?$/i], ['2 Bed', /^all\s+2\s+beds?$/i], ['3 Bed', /^all\s+3\s+beds?$/i]].forEach(([k, re]) => {
+      const j = L.findIndex((l) => re.test(l)); if (j < 0) return; const x = rents(cellsAfter(j)); if (x.effU != null || x.effSF != null) eff[k] = x;
+    });
+    for (let j = L.length - 2; j >= 0; j--) {
+      if (!/^totals$/i.test(L[j]) || !isNum(L[j + 1])) continue;
+      const x = rents(cellsAfter(j));
+      if (x.askU != null) f.askU = x.askU; if (x.askSF != null) f.askSF = x.askSF;
+      if (x.effU != null) f.effU = x.effU; if (x.effSF != null) f.effSF = x.effSF;
+      break;
+    }
+    f.effByType = Object.keys(eff).length ? eff : null;
     // CoStar's own Totals row has the property's concessions %; use it over my unit-weighted average
     for (let j = L.length - 2; j >= 0; j--) {
       if (!/^totals$/i.test(L[j]) || !isNum(L[j + 1])) continue;
@@ -218,6 +233,13 @@
       if (sum.askU != null) note('Asking / month', hidden('avgAskingUnit', sum.askU) && sum.askU !== p.avgAskingUnit);
       if (sum.askSF != null) note('Asking / SF', hidden('avgAskingSF', sum.askSF) && sum.askSF !== p.avgAskingSF);
       if (sum.sf != null) note('Avg unit size', hidden('avgUnitSF', sum.sf) && sum.sf !== p.avgUnitSF);
+    }
+    // CoStar's effective rents (Dec 3): without them the card kept an old effective figure that could sit above asking
+    if (sum.effU != null) note('Effective / month', hidden('avgEffectiveUnit', sum.effU) && sum.effU !== p.avgEffectiveUnit);
+    if (sum.effSF != null) note('Effective / SF', hidden('avgEffectiveSF', sum.effSF) && sum.effSF !== p.avgEffectiveSF);
+    if (sum.effByType) {
+      const PFX = { 'Studio': 'studio', '1 Bed': 'one', '2 Bed': 'two', '3 Bed': 'three' };
+      Object.entries(sum.effByType).forEach(([k, x]) => { if (x.effU != null) hidden(PFX[k] + 'EffUnit', x.effU); if (x.effSF != null) hidden(PFX[k] + 'EffSF', x.effSF); });
     }
     if (sum.conc != null && sum.conc !== p.concessions) { hidden('concessions', sum.conc); note('CoStar concessions', true); }
     if (sum.conc != null) {   // the weeks-free box falls back to CoStar's figure: point it at the pasted one so effective rent follows
