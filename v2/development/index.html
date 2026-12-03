@@ -169,6 +169,25 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 .hl-line{grid-column:2/-1;font-size:12.5px;line-height:1.45;color:var(--ink2)}
 .hl-cat{font-size:12px;font-weight:600;margin-right:8px}
 .c-ok{color:var(--forest)} .c-warn{color:var(--brick)} .c-up{color:var(--ink)} .c-mut{color:var(--muted)}
+.agc{display:flex;flex-direction:column;gap:10px;margin:2px 0 4px}
+.agc-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.agc-top h1{font-size:30px;line-height:1.1}
+.agm{position:relative}
+.agm summary{list-style:none;cursor:pointer;font:500 13px var(--font);color:var(--ink2);border:1px solid #E2E0EA;border-radius:999px;padding:5px 12px;display:flex;gap:6px;align-items:center;user-select:none}
+.agm summary::-webkit-details-marker{display:none}
+.agm summary span{font-size:10px;color:var(--muted)}
+.agm summary:hover,.agm[open] summary{border-color:var(--purple);color:var(--purple)}
+.agm-p{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid #E2E0EA;border-radius:10px;box-shadow:0 12px 32px rgba(29,18,71,.14);padding:6px;min-width:210px;display:flex;flex-direction:column}
+.agm-p button{border:0;background:none;text-align:left;font:13px var(--font);color:var(--ink);padding:8px 10px;border-radius:6px;cursor:pointer}
+.agm-p button:hover{background:#F4F2FB;color:var(--purple)}
+.agc-wk{display:flex;align-items:center;gap:10px}
+.agc-wk b{display:block;font-size:17px;font-weight:600;color:var(--ink)}
+.agc-wk span{display:block;font-size:13px;color:var(--muted)}
+.agc-st{width:30px;height:30px;flex:none;border:1px solid #E2E0EA;border-radius:50%;background:#fff;color:var(--ink);font-size:17px;line-height:1;cursor:pointer}
+.agc-st:hover:not(:disabled){border-color:var(--purple);color:var(--purple)}
+.agc-st:disabled{opacity:.35;cursor:default}
+.agc-now{margin-left:auto;font-size:12px}
+.agc-sum{margin:0;font-size:14px;color:var(--ink2)}
 .wknav{display:flex;flex-wrap:wrap;gap:4px 16px;margin:-4px 0 0}
 .dot.sale{background:#fff}
 #list td input.wline{width:100%;height:26px;border:0;border-bottom:1px solid transparent;background:none;font:14px var(--font);color:var(--ink);padding:0;outline:0}
@@ -863,14 +882,21 @@ function renderWeekCover(m, nav){
     [n("stalled"), "project stalled", "projects stalled"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
   const inv = items.filter(i => i.cat === "sale"), vol = inv.reduce((t, i) => t + (+i.c.sale_price || 0), 0);
   const dec = items.filter(i => i.cat === "approved" || i.cat === "denied").length;
-  return eyebrow(null, m) + nav + '<p class="meta wknav">' + weekNav() + '<button type="button" class="lnk" data-curate>Edit the agenda</button><button type="button" class="lnk" data-additem>Add an item</button><button type="button" class="lnk" data-hist>History</button></p>'
-    + '<div class="hd"><h1>' + (week === curWeek ? "Agenda" : "Agenda, " + fShort(week)) + "</h1><h2>"
-    + (sum ? esc(sum) + "." : "A quiet week: no decisions, sales or starts logged yet.") + "</h2></div>"
+  const nxt = week < curWeek;
+  return '<div class="eyebrow">' + esc(MKT[m] || "All markets") + "</div>" + nav
+    + '<div class="agc"><div class="agc-top"><h1>Agenda</h1>'
+    + '<details class="agm"><summary aria-label="Agenda actions">Edit<span aria-hidden="true">▾</span></summary><div class="agm-p">'
+    + '<button type="button" data-curate>Edit or reorder items</button><button type="button" data-additem>Add an item</button><button type="button" data-hist>History by week or month</button></div></details></div>'
+    + '<div class="agc-wk"><button type="button" class="agc-st" data-wk="-7" aria-label="Previous week" title="Previous week">‹</button>'
+    + '<div><b>' + (week === curWeek ? "Thursday, " : "") + esc(fShort(week)) + " meeting</b><span>" + esc(fShort(addDays(week, -7)) + " – " + fShort(addDays(week, -1)) + ", " + addDays(week, -1).slice(0, 4)) + "</span></div>"
+    + '<button type="button" class="agc-st" data-wk="7" aria-label="Next week" title="Next week"' + (nxt ? "" : " disabled") + ">›</button>"
+    + (nxt && addDays(week, 7) < curWeek ? '<button type="button" class="lnk agc-now" data-wk="0">Back to this week</button>' : "") + "</div>"
+    + '<p class="agc-sum">' + (sum ? esc(sum) + "." : "A quiet week: no decisions, sales or starts logged yet.") + "</p></div>"
     + '<div class="figs3"><div><b>' + (vol ? fMoney(vol) : "–") + "</b><span>Investment sales · " + inv.length + "</span></div><div><b>" + dec + "</b><span>Approvals and denials</span></div><div><b>" + up.length + "</b><span>Hearings in the next two weeks</span></div></div>"
     + (shown.length ? '<div class="hl-list">' + shown.map(hlRowHtml).join("") + "</div>" : "")
     + (up.length ? agHead("Upcoming hearings", "Units", "Hearing") + up.map(p => '<button type="button" class="ag-row" data-open="' + p.id + '"><span class="ag-name">' + esc(p.name) + '</span><span class="ag-num">' + (p.units ? fNum(p.units) : "–")
       + '</span><span class="ag-num" title="' + esc(p.hearing_body || "") + '">' + esc(fShort(p.hearing_date)) + "</span></button>").join("") + "</div>" : "")
-    + '<p class="meta">Built from the Thursday agenda, Radar and Sale Comps. The weekly search adds the news; use Edit the agenda to reorder, hide or reword, and Add an item for anything else.</p>';
+    + '<p class="meta">Built from the Thursday agenda, Radar and Sale Comps. The weekly search adds the news; use Edit to reorder, hide or reword items, or to add one.</p>';
 }
 function renderSale(s){
   const c = s.c, inv = c.comp_type !== "land", price = +c.sale_price || 0, ppu = c.price_per_unit || (price && c.units ? price / c.units : null);
@@ -985,6 +1011,7 @@ function parcelLine(p){
 }
 /* the same building over time (sales, each time it was marketed): only when the case is linked to a property */
 const histLink = p => p.property_id ? '<p class="meta"><button type="button" class="wb-hlink" data-hist="' + esc(p.property_id) + '">Property history</button></p>' : "";
+document.addEventListener("click", e => { document.querySelectorAll("details.agm[open]").forEach(d => { if(!d.contains(e.target) || e.target.closest(".agm-p button")) d.open = false; }); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-hist]"); if(b) WB.propertyHistory(b.dataset.hist); });
 function renderCase(p, top){
   const tags = [];
