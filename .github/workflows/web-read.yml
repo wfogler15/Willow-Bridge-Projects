@@ -21,21 +21,21 @@ jobs:
   read:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Microsoft's Playwright image already has Chrome and its system libraries (installing them on each run was slow)
+    container:
+      image: mcr.microsoft.com/playwright:v1.49.1-jammy
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tools/browser-reader
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
       - name: Install browser
         working-directory: tools/browser-reader
         run: |
           npm init -y >/dev/null
           npm install playwright@1.49.1 --no-audit --no-fund
-          npx playwright install --with-deps chromium
       - name: Read websites
         working-directory: tools/browser-reader
+        timeout-minutes: 20
         env:
           WB_READER_KEY: ${{ secrets.WB_READER_KEY }}
           WB_ANON_KEY: ${{ secrets.WB_ANON_KEY }}

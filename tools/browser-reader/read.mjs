@@ -56,7 +56,7 @@ for (const t of tracks) {
       }
     }
     // scroll so lazy-loaded unit lists appear, then let them settle
-    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 200)); } }).catch(() => {});
+    await page.evaluate(async () => { for (let y = 0, n = 0; y < document.body.scrollHeight && n < 25; y += 700, n++) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 200)); } }).catch(() => {});
     await page.waitForTimeout(2500);
     const html = await page.evaluate(() => {
       const c = document.documentElement.cloneNode(true);
