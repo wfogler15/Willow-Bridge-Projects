@@ -44,7 +44,8 @@ for (const t of tracks) {
   });
   let res;
   try {
-    await page.goto(t.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    // one retry: some sites drop the first connection
+    await page.goto(t.url, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(async () => { await page.waitForTimeout(4000); await page.goto(t.url, { waitUntil: 'domcontentloaded', timeout: 45000 }); });
     await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
     // a home page: go to the floor plans / availability page when no prices show
     const hasPrices = async () => /\$\s?\d,\d{3}/.test(await page.innerText('body').catch(() => ''));

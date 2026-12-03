@@ -154,11 +154,14 @@ function readCards(cards: string[]): Unit[] {
     if (um) { if (!out[um[1]]) out[um[1]] = { unit: um[1], beds, sf: sf && sf >= 250 && sf <= 6000 ? sf : null, rent }; continue; }
     if (/unavailable|no units|waitlist|call for/i.test(c) && !/\d+\s+units?\s+available/i.test(c)) continue;
     const cm = c.match(/(\d+)\s+(?:units?|homes?|apartments?)\s+available/i);
-    const name = c.slice(0, Math.min(pm.index!, (c.search(/\b(?:studio|\d\s*bed|one|two|three|four)\b/i) + 1 || 999) - 1)).replace(/gallery|floor ?plan|zoom in|\||starting(?: at| from)?|from/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || `Plan ${Object.keys(out).length + 1}`;
+    const name = c.slice(0, Math.min(pm.index!, (c.search(/\b(?:studio|\d\s*bed|one|two|three|four)\b/i) + 1 || 999) - 1)).replace(/total monthly cost.*$|gallery|floor ?plan|zoom in|\||starting(?: at| from)?|from/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || `Plan ${Object.keys(out).length + 1}`;
     const key = name + '|' + (beds ?? '') + '|' + (sf ?? '');
     if (!out[key]) out[key] = { unit: name, plan: name, beds, sf: sf && sf >= 250 && sf <= 6000 ? Math.round(sf) : null, rent, count: cm ? +cm[1] : null, level: 'plan' };
   }
-  const units = Object.values(out);
+  let units = Object.values(out);
+  // floor plan cards: when most show a size, a card without one is something else on the page (e.g. "nearby communities")
+  const plans = units.filter((u) => u.level === 'plan');
+  if (plans.length && plans.filter((u) => u.sf).length >= plans.length / 2) units = units.filter((u) => u.level !== 'plan' || u.sf);
   return units.length >= 2 ? units : [];
 }
 function platformOf(url: string, html: string): string | null {
