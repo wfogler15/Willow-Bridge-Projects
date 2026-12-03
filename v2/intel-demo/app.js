@@ -11713,7 +11713,7 @@ function wbLeaseUpChart(o) {
         <span class="luc-y" style="top:${Y(95)}%">95%</span><span class="luc-y" style="top:${Y(50)}%">50%</span>
         ${today}
         <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
-        <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%"><b>${Math.round(occ)}% leased</b>${Math.round(leased)} of ${Math.round(units)} · ${mo(AS)}</span>
+        <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%">${Math.round(occ)}% · ${mo(AS)}</span>
         ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>${lbl(stabFix, 'fix', mo(stabFix), `at ${velocity}/mo`)}` : ''}
         ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>${lbl(stabOwn, 'own', mo(stabOwn), `at current ${ownPace.toFixed(1)}/mo`)}` : ''}
       </div>
@@ -12131,7 +12131,7 @@ function renderModal() {
         const pctL = Math.max(0, Math.min(100, occ)), pctN = Math.max(pctL, Math.min(100, occNow));
         return `
           <div class="detail-section-title">Lease-Up Performance</div>
-          <div class="${leasedUnits >= target ? '' : 'lu-wrap'}"><div class="pcg pcg4">
+          <div class="pcg pcg4${leasedUnits >= target ? '' : ' lu-k3'}">
             ${g('Leased · ' + asOf, fmt.int(leasedUnits), ` of ${fmt.int(p.units)}`, `${occ.toFixed(1)}% · ${monthsOpen} mo after delivery`)}
             ${g('Pace', leasesPerMo.toFixed(1), ' leases/mo', `${mo(delivered)} – ${asOf}`)}
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
@@ -12140,7 +12140,7 @@ function renderModal() {
           ${leasedUnits >= target ? `<div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, stabilized">
             <span class="lu-fill" style="width:${pctL}%"></span>
             <span class="lu-tgt" style="left:95%"><em>95%</em></span>
-          </div>` : wbLeaseUpChart({ delivered, AS, NOW, occ, units: p.units, leased: leasedUnits, ownPace: leasesPerMo, velocity, mo, src: handEntered ? 'entered' : 'CoStar' })}</div>
+          </div>` : wbLeaseUpChart({ delivered, AS, NOW, occ, units: p.units, leased: leasedUnits, ownPace: leasesPerMo, velocity, mo, src: handEntered ? 'entered' : 'CoStar' })}
           <div class="lu-note">${handEntered ? `Hand-entered ${asOf}` : `CoStar as of ${asOf}`} · projected at ${methodLbl} to 95% (set on the Absorption tab)</div>
         `;
       })()}
