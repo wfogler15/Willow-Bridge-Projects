@@ -601,3 +601,36 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .wbs-gear-menu button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 7px; background: none; cursor: pointer; font: 600 13.5px/1.3 Aptos, 'Segoe UI', sans-serif; color: #1D1247; }
 .wbs-gear-menu button span { display: block; font-weight: 400; font-size: 12px; color: #6c6782; margin-top: 2px; }
 .wbs-gear-menu button:hover { background: #F3F1F9; }
+
+/* lease-up timeline (Dec 3) */
+#modal-content .luc { padding: 6px 0 4px; }
+#modal-content .luc-plot { position: relative; height: 150px; margin: 22px 44px 0 0; border-left: 1px solid #E6E4EE; border-bottom: 1px solid #E6E4EE; }
+#modal-content .luc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#modal-content .luc-plot svg * { vector-effect: non-scaling-stroke; fill: none; }
+#modal-content .luc-95 { stroke: #B9B3CC; stroke-width: 1; stroke-dasharray: 3 4; }
+#modal-content .luc-act { stroke: #1D1247; stroke-width: 3; stroke-linecap: round; }
+#modal-content .luc-fix { stroke: #432890; stroke-width: 2; stroke-dasharray: 6 5; }
+#modal-content .luc-own { stroke: #C99A2E; stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+#modal-content .luc-95l { position: absolute; right: -40px; top: 5%; transform: translateY(-50%); font: 600 11.5px/1 Aptos, sans-serif; color: #6c6782; }
+#modal-content .luc-dot, #modal-content .luc-end { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); background: #1D1247; border: 2px solid #fff; box-shadow: 0 0 0 1px #1D1247; }
+#modal-content .luc-end.fix { background: #432890; box-shadow: 0 0 0 1px #432890; }
+#modal-content .luc-end.own { background: #C99A2E; box-shadow: 0 0 0 1px #C99A2E; }
+#modal-content .luc-pt { position: absolute; transform: translate(8px, -130%); font: 600 12px/1 Aptos, sans-serif; color: #1D1247; white-space: nowrap; background: rgba(255,255,255,.9); padding: 2px 4px; border-radius: 4px; }
+#modal-content .luc-today { position: absolute; top: -18px; bottom: 0; width: 0; border-left: 1.5px solid #D04E3B; }
+#modal-content .luc-today em { position: absolute; top: 0; left: 0; transform: translateX(-50%); font: 600 11px/1 Aptos, sans-serif; font-style: normal; color: #fff; background: #D04E3B; padding: 3px 6px; border-radius: 4px; white-space: nowrap; }
+#modal-content .luc-axis { position: relative; height: 22px; margin-right: 44px; }
+#modal-content .luc-axis span { position: absolute; top: 6px; transform: translateX(-50%); font: 400 11.5px/1 Aptos, sans-serif; color: #8b86a0; white-space: nowrap; }
+#modal-content .luc-key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font: 400 12.5px/1.4 Aptos, sans-serif; color: #3C3850; }
+#modal-content .luc-key b { color: #1D1247; font-weight: 600; }
+#modal-content .luc-key i { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 7px; border-top: 3px solid #1D1247; }
+#modal-content .luc-key i.k-fix { border-top: 2px dashed #432890; }
+#modal-content .luc-key i.k-own { border-top: 2px dotted #C99A2E; }
+
+/* property page tabs live in the header band (no extra row) */
+#modal-content.pcx .pcx-head { position: relative; }
+#modal-content.pcx .pcx-head > .pc-tabs { position: absolute; right: 28px; bottom: 20px; margin: 0; padding: 3px; gap: 2px; border: 0; border-radius: 9px; background: rgba(255,255,255,.08); }
+#modal-content.pcx .pcx-head > .pc-tabs button { padding: 7px 13px; border-radius: 7px; font: 500 13px/1 Aptos, 'Segoe UI', sans-serif; color: rgba(255,255,255,.75); }
+#modal-content.pcx .pcx-head > .pc-tabs button:hover { color: #fff; background: rgba(255,255,255,.08); }
+#modal-content.pcx .pcx-head > .pc-tabs button.on { color: #1D1247; background: #fff; font-weight: 600; }
+#modal-content.pcx .pcx-head > .pc-tabs button.on::after { display: none; }
+#modal-content.pcx .pc-stage { margin-top: 16px; }

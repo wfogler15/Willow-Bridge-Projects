@@ -11650,6 +11650,49 @@ function modalGoBack() {
 }
 window.modalGoBack = modalGoBack;
 
+// Lease-up timeline (Dec 3): % leased over time from delivery, CoStar's reading, today, and when 95% lands
+// at the property's own pace vs the Absorption tab's assumed pace.
+function wbLeaseUpChart(o) {
+  const { delivered, AS, NOW, occ, units, leased, ownPace, velocity, mo } = o;
+  const target = units * 0.95, togo = Math.max(0, target - leased), DAY = 86400000, M = 30.44 * DAY;
+  const at = (pace) => (pace > 0 ? new Date(AS.getTime() + (togo / pace) * M) : null);
+  const stabOwn = at(ownPace), stabFix = at(velocity);
+  const cap = new Date(AS.getTime() + 36 * M);   // a very slow pace runs off the chart: stop at 3 years out
+  let end = new Date(Math.max(NOW.getTime(), stabFix ? stabFix.getTime() : 0, stabOwn ? Math.min(stabOwn.getTime(), cap.getTime()) : 0));
+  end = new Date(end.getTime() + 1.5 * M);
+  const t0 = delivered.getTime(), span = Math.max(M, end.getTime() - t0);
+  const X = (d) => Math.max(0, Math.min(100, ((d.getTime ? d.getTime() : d) - t0) / span * 100));
+  const Y = (pct) => 100 - Math.max(0, Math.min(100, pct));   // 0% at the bottom
+  const pctAt = (pace, d) => Math.min(95, occ + pace * Math.max(0, (d - AS) / M) / units * 100);
+  const line = (pace, endD) => { const e = endD && endD <= cap ? endD : cap; return `${X(AS)},${Y(occ)} ${X(e)},${Y(endD && endD <= cap ? 95 : pctAt(pace, cap))}`; };
+  const ticks = []; const step = span / M > 24 ? 6 : span / M > 12 ? 3 : 2;
+  for (let d = new Date(delivered.getFullYear(), delivered.getMonth() + 1, 1); d < end; d.setMonth(d.getMonth() + step)) ticks.push(new Date(d));
+  const today = NOW > AS ? `<span class="luc-today" style="left:${X(NOW)}%"><em>Today</em></span>` : '';
+  const ownLbl = stabOwn ? (stabOwn <= cap ? mo(stabOwn) : 'beyond ' + mo(cap)) : 'no pace yet';
+  return `<div class="luc" role="img" aria-label="Lease-up timeline: ${occ.toFixed(0)}% leased ${mo(AS)}; 95% ${stabFix ? 'in ' + mo(stabFix) : ''} at ${velocity} leases a month, ${ownLbl} at the current pace">
+      <div class="luc-plot">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" x2="100" y1="${Y(95)}" y2="${Y(95)}" class="luc-95"/>
+          ${stabOwn ? `<polyline points="${line(ownPace, stabOwn)}" class="luc-own"/>` : ''}
+          ${stabFix ? `<polyline points="${line(velocity, stabFix)}" class="luc-fix"/>` : ''}
+          <polyline points="${X(delivered)},${Y(0)} ${X(AS)},${Y(occ)}" class="luc-act"/>
+        </svg>
+        <span class="luc-95l">95%</span>
+        <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
+        <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%">${Math.round(leased)} leased · ${mo(AS)}</span>
+        ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>` : ''}
+        ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>` : ''}
+        ${today}
+      </div>
+      <div class="luc-axis">${ticks.map((d) => `<span style="left:${X(d)}%">${mo(d)}</span>`).join('')}</div>
+      <div class="luc-key">
+        <span><i class="k-act"></i>Leased (CoStar)</span>
+        <span><i class="k-fix"></i>At ${velocity} leases/mo · 95% <b>${stabFix ? mo(stabFix) : '—'}</b></span>
+        <span><i class="k-own"></i>At current pace (${ownPace.toFixed(1)}/mo) · 95% <b>${ownLbl}</b></span>
+      </div>
+    </div>`;
+}
+
 function openDetail(pid) {
   // If we're switching to a different property while a map is still rendered, tear it down
   if (modalState.map) {
@@ -12065,11 +12108,10 @@ function renderModal() {
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
             ${g('Stabilization', stabLabel, '', stabSubLabel)}
           </div>
-          <div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, ${occNow.toFixed(0)}% projected today, stabilized at 95%">
+          ${leasedUnits >= target ? `<div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, stabilized">
             <span class="lu-fill" style="width:${pctL}%"></span>
-            <span class="lu-proj" style="left:${pctL}%;width:${pctN - pctL}%"></span>
             <span class="lu-tgt" style="left:95%"><em>95%</em></span>
-          </div>
+          </div>` : wbLeaseUpChart({ delivered, AS, NOW, occ, units: p.units, leased: leasedUnits, ownPace: leasesPerMo, velocity, mo })}
           <div class="lu-note">${handEntered ? `Hand-entered ${asOf}` : `CoStar as of ${asOf}`} · projected at ${methodLbl} to 95% (set on the Absorption tab)</div>
         `;
       })()}

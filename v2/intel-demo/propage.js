@@ -101,7 +101,7 @@
     const tabs = TABS.filter(([id, , rows]) => id === 'overview' || (id === 'sales' ? (byKey.sales || []).length : has(rows)));
     const bar = document.createElement('nav'); bar.className = 'pc-tabs'; bar.setAttribute('role', 'tablist');
     bar.innerHTML = tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('');
-    body.appendChild(bar);
+    if (head) head.appendChild(bar); else body.appendChild(bar);   // Dec 3: tabs sit in the header band
     const stage = document.createElement('div'); stage.className = 'pc-stage'; body.appendChild(stage);
     const lay = (id) => {
       const t = tabs.find((x) => x[0] === id) || tabs[0];
