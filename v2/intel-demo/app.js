@@ -11683,7 +11683,7 @@ window.modalGoBack = modalGoBack;
 // Lease-up timeline (Dec 3): % leased over time from delivery, CoStar's reading, today, and when 95% lands
 // at the property's own pace vs the Absorption tab's assumed pace.
 function wbLeaseUpChart(o) {
-  const { delivered, AS, NOW, occ, units, leased, ownPace, velocity, mo } = o;
+  const { delivered, AS, NOW, occ, units, leased, ownPace, velocity, mo, src } = o;
   const target = units * 0.95, togo = Math.max(0, target - leased), DAY = 86400000, M = 30.44 * DAY;
   const at = (pace) => (pace > 0 ? new Date(AS.getTime() + (togo / pace) * M) : null);
   const stabOwn = at(ownPace), stabFix = at(velocity);
@@ -11716,7 +11716,7 @@ function wbLeaseUpChart(o) {
       </div>
       <div class="luc-axis">${ticks.map((d) => `<span style="left:${X(d)}%">${mo(d)}</span>`).join('')}</div>
       <div class="luc-key">
-        <span><i class="k-act"></i>Leased (CoStar)</span>
+        <span><i class="k-act"></i>Leased (${src || 'CoStar'})</span>
         <span><i class="k-fix"></i>At ${velocity} leases/mo · 95% <b>${stabFix ? mo(stabFix) : '—'}</b></span>
         <span><i class="k-own"></i>At current pace (${ownPace.toFixed(1)}/mo) · 95% <b>${ownLbl}</b></span>
       </div>
@@ -12142,7 +12142,7 @@ function renderModal() {
           ${leasedUnits >= target ? `<div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, stabilized">
             <span class="lu-fill" style="width:${pctL}%"></span>
             <span class="lu-tgt" style="left:95%"><em>95%</em></span>
-          </div>` : wbLeaseUpChart({ delivered, AS, NOW, occ, units: p.units, leased: leasedUnits, ownPace: leasesPerMo, velocity, mo })}
+          </div>` : wbLeaseUpChart({ delivered, AS, NOW, occ, units: p.units, leased: leasedUnits, ownPace: leasesPerMo, velocity, mo, src: handEntered ? 'entered' : 'CoStar' })}
           <div class="lu-note">${handEntered ? `Hand-entered ${asOf}` : `CoStar as of ${asOf}`} · projected at ${methodLbl} to 95% (set on the Absorption tab)</div>
         `;
       })()}
