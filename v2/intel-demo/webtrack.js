@@ -24,6 +24,14 @@
   const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
   // leasing pace: units listed on one read and gone on the next. A signal, not a fact: a unit can come off for other reasons.
+  // server errors in plain words; anything the regular reader can't reach goes to the browser reader the next morning
+  function plainError(e) {
+    const next = ' The browser reader will try it at 6:47am.';
+    if (/connection reset|connection closed|connect\)|os error|tcp connect|dns|signal has been aborted|timed? ?out/i.test(e)) return 'the website refused or dropped the connection from our server.' + next;
+    if (/answered 403/i.test(e)) return 'the website blocks automated visits.' + next;
+    if (/answered 404/i.test(e)) return 'that page doesn’t exist anymore. Check the link in Settings.';
+    return e;
+  }
   function pace(snaps) {
     const ok = snaps.filter((s) => s.ok && Array.isArray(s.units) && !(s.summary && s.summary.level === 'plan'));   // pace needs unit numbers
     if (ok.length < 2) return null;
@@ -64,7 +72,7 @@
         <button type="button" data-act="setup">Settings</button></span>` : '';
     let body = '';
     if (!last) {
-      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(lastAny.error) : (track.frequency === 'once' ? 'Reading the site…' : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.')}</p>`;
+      body = `<p class="wbw-note">${lastAny && lastAny.error ? 'Couldn’t read the site: ' + esc(plainError(lastAny.error)) : (track.frequency === 'once' ? 'Reading the site…' : 'Waiting for the first read. It runs within a minute of turning tracking on, then every morning.')}</p>`;
     } else {
       const s = last.summary || {}, units = +p.units || null;
       const days = (Date.now() - Date.parse(snaps.find((x) => x.ok).scraped_at)) / 864e5;
