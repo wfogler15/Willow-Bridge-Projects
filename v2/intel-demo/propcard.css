@@ -648,3 +648,20 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content.pcx .pc-crright { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 #modal-content.pcx .pc-crright .modal-actions { margin: 0 !important; display: flex; align-items: center; }
 #modal-content.pcx .pc-crright .modal-actions .modal-btn, #modal-content.pcx .pc-crright .modal-actions > * { height: 28px; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex; align-items: center; }
+/* lease-up timeline, direct labels (Dec 3 v2) */
+#modal-content .luc-plot { height: 170px; margin: 30px 34px 0 0; border-left: 0; }
+#modal-content .luc-grid { stroke: #F0EEF5; stroke-width: 1; }
+#modal-content .luc-area { fill: rgba(29,18,71,.07) !important; stroke: none; }
+#modal-content .luc-y { position: absolute; right: -34px; transform: translateY(-50%); font: 500 11px/1 Aptos, sans-serif; color: #9a95ad; }
+#modal-content .luc-95l { display: none; }
+#modal-content .luc-key { display: none; }
+#modal-content .luc-today { border-left: 1.5px solid #D04E3B !important; top: -24px; }
+#modal-content .luc-today em { top: -2px; }
+#modal-content .luc-pt { transform: translate(-100%, -50%) translateX(-12px); text-align: right; background: none; padding: 0; font: 400 11.5px/1.25 Aptos, sans-serif; color: #6c6782; }
+#modal-content .luc-pt b { display: block; font-size: 15px; font-weight: 600; color: #1D1247; }
+#modal-content .luc-lab { position: absolute; transform: translate(-50%, -100%) translateY(-10px); text-align: center; white-space: nowrap; font: 400 11.5px/1.25 Aptos, sans-serif; }
+#modal-content .luc-lab b { display: block; font-size: 14px; font-weight: 600; }
+#modal-content .luc-lab.fix { color: #432890; }
+#modal-content .luc-lab.own { color: #9A7120; transform: translate(-50%, 0) translateY(10px); }
+#modal-content .luc-lab.r { transform: translate(-100%, -100%) translate(6px, -10px); text-align: right; }
+#modal-content .luc-lab.own.r { transform: translate(-100%, 0) translate(6px, 10px); }

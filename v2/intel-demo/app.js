@@ -11699,27 +11699,25 @@ function wbLeaseUpChart(o) {
   for (let d = new Date(delivered.getFullYear(), delivered.getMonth() + 1, 1); d < end; d.setMonth(d.getMonth() + step)) ticks.push(new Date(d));
   const today = NOW > AS ? `<span class="luc-today" style="left:${X(NOW)}%"><em>Today</em></span>` : '';
   const ownLbl = stabOwn ? (stabOwn <= cap ? mo(stabOwn) : 'beyond ' + mo(cap)) : 'no pace yet';
+  const lbl = (d, cls, big, small) => { const x = X(d); return `<span class="luc-lab ${cls}${x > 78 ? ' r' : ''}" style="left:${x}%;top:${Y(95)}%"><b>${big}</b>${small}</span>`; };
   return `<div class="luc" role="img" aria-label="Lease-up timeline: ${occ.toFixed(0)}% leased ${mo(AS)}; 95% ${stabFix ? 'in ' + mo(stabFix) : ''} at ${velocity} leases a month, ${ownLbl} at the current pace">
       <div class="luc-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" x2="100" y1="${Y(50)}" y2="${Y(50)}" class="luc-grid"/>
           <line x1="0" x2="100" y1="${Y(95)}" y2="${Y(95)}" class="luc-95"/>
+          <polygon points="${X(delivered)},100 ${X(AS)},${Y(occ)} ${X(AS)},100" class="luc-area"/>
           ${stabOwn ? `<polyline points="${line(ownPace, stabOwn)}" class="luc-own"/>` : ''}
           ${stabFix ? `<polyline points="${line(velocity, stabFix)}" class="luc-fix"/>` : ''}
           <polyline points="${X(delivered)},${Y(0)} ${X(AS)},${Y(occ)}" class="luc-act"/>
         </svg>
-        <span class="luc-95l">95%</span>
-        <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
-        <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%">${Math.round(leased)} leased · ${mo(AS)}</span>
-        ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>` : ''}
-        ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>` : ''}
+        <span class="luc-y" style="top:${Y(95)}%">95%</span><span class="luc-y" style="top:${Y(50)}%">50%</span>
         ${today}
+        <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
+        <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%"><b>${Math.round(occ)}% leased</b>${Math.round(leased)} of ${Math.round(units)} · ${mo(AS)}</span>
+        ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>${lbl(stabFix, 'fix', mo(stabFix), `at ${velocity}/mo`)}` : ''}
+        ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>${lbl(stabOwn, 'own', mo(stabOwn), `at current ${ownPace.toFixed(1)}/mo`)}` : ''}
       </div>
       <div class="luc-axis">${ticks.map((d) => `<span style="left:${X(d)}%">${mo(d)}</span>`).join('')}</div>
-      <div class="luc-key">
-        <span><i class="k-act"></i>Leased (${src || 'CoStar'})</span>
-        <span><i class="k-fix"></i>At ${velocity} leases/mo · 95% <b>${stabFix ? mo(stabFix) : '—'}</b></span>
-        <span><i class="k-own"></i>At current pace (${ownPace.toFixed(1)}/mo) · 95% <b>${ownLbl}</b></span>
-      </div>
     </div>`;
 }
 
@@ -12137,7 +12135,7 @@ function renderModal() {
             ${g('Leased · ' + asOf, fmt.int(leasedUnits), ` of ${fmt.int(p.units)}`, `${occ.toFixed(1)}% · ${monthsOpen} mo after delivery`)}
             ${g('Pace', leasesPerMo.toFixed(1), ' leases/mo', `${mo(delivered)} – ${asOf}`)}
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
-            ${g('Stabilization', stabLabel, '', stabSubLabel)}
+            ${g('Stabilization', stabLabel, '', leasedUnits < target && leasesPerMo > 0 && (method === 'fixed') ? (() => { const d = new Date(AS); d.setDate(d.getDate() + Math.round((target - leasedUnits) / leasesPerMo * 30.44)); return `at ${velocity}/mo · ${mo(d)} at current pace`; })() : stabSubLabel)}
           </div>
           ${leasedUnits >= target ? `<div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, stabilized">
             <span class="lu-fill" style="width:${pctL}%"></span>
