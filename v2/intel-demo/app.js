@@ -12470,11 +12470,17 @@ function buildSaleCompsSection(p) {
   const nameLc = (p.name || '').toLowerCase().trim();
   const addrLc = (p.address || '').toLowerCase().trim();
 
+  // Dec 3: name matches are whole words only and must sit near the property ("Origin" in Superior was
+  // picking up "Original Broomfield"); a comp linked to a property only matches that property
+  const word = (hay, needle) => new RegExp('(^|[^a-z0-9])' + needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(hay);
+  const nearBy = (c) => (c.lat == null || p.lat == null || isNaN(+c.lat) || isNaN(+p.lat)) ? true
+    : Math.hypot((+c.lat - +p.lat) * 69, (+c.lng - +p.lng) * 53) < 0.75;
   const matchComp = (c) => {
+    if (c.propertyRef != null && c.propertyRef !== '') return String(c.propertyRef) === String(p.id);
     const cName = (c.name || '').toLowerCase().trim();
     const cAddr = (c.address || '').toLowerCase().trim();
-    if (cName && nameLc && (cName === nameLc || cName.includes(nameLc) || nameLc.includes(cName))) return true;
     if (cAddr && addrLc && cAddr === addrLc) return true;
+    if (cName && nameLc && (cName === nameLc || word(cName, nameLc) || word(nameLc, cName)) && nearBy(c)) return true;
     return false;
   };
 
