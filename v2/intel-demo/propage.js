@@ -8,6 +8,7 @@
   const isPage = () => { const m = modalEl(); return !!(m && m.classList.contains('prop-page')); };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let list = [];      // property ids for previous / next
+  let curTab = 'overview';
   let pushed = false; // we added the #property entry to history (so Back can return to where it came from)
 
   const KEY = (t) => {
@@ -61,7 +62,7 @@
     if (acts && !editing) {
       const close = acts.querySelector('.modal-close');
       if (page) {
-        if (close) { close.textContent = '← Back'; close.classList.add('pc-back'); close.setAttribute('onclick', 'wbPropBack()'); }
+        if (close) close.remove();   // Dec 3: the breadcrumb trail replaces Back (Esc still leaves)
       } else if (close) {
         const b = document.createElement('button'); b.className = 'modal-btn pc-open'; b.type = 'button';
         b.textContent = 'Full page ↗'; b.onclick = () => window.openPropertyPage(pid);
@@ -83,35 +84,78 @@
       return;
     }
     if (editing) { secs.forEach((s) => body.appendChild(s)); return; }
-    // full page: figures across the top, then two rows of two columns. In each row both columns end on the same line
-    // (the last card in the shorter column stretches). Row 1: unit mix, lease-up, RealPage | map, ownership.
-    // Row 2: website (and anything else) | history, sale comps.
-    const ROWS = [
-      [['mix', 'leaseup', 'realpage'], ['map', 'owner']],
-      [['website', 'after-website', 'trends', 'other'], ['history', 'sales']],
+    // full page (Dec 3): inside the app shell, with a breadcrumb trail, previous / next, and tabs.
+    // Each tab lays the same section cards out in rows of two columns; a card can show on more than one tab.
+    const byKey = {}; let top = null;
+    secs.forEach((sec) => { const k = sec.dataset.sec; if (k === 'top') top = sec; else (byKey[k] = byKey[k] || []).push(sec); });
+    if (top) body.appendChild(top);
+    const TABS = [
+      ['overview', 'Overview', [[['mix', 'leaseup'], ['map', 'owner']], [['website', 'after-website', 'other'], ['sales', 'history']]]],
+      ['rents', 'Rents', [[['mix', 'realpage'], ['website', 'after-website']], [['trends'], []]]],
+      ['sales', 'Sales', [[['sales'], ['map']]]],
+      ['history', 'History', [[['history'], ['owner']]]],
     ];
-    const byKey = {}; secs.forEach((sec) => { const k = sec.dataset.sec; if (k === 'top') body.appendChild(sec); else (byKey[k] = byKey[k] || []).push(sec); });
-    const known = new Set(ROWS.flat(2));
-    Object.keys(byKey).forEach((k) => { if (!known.has(k)) ROWS[1][0].push(k); });
-    // the map grows to fill the right column so ownership ends level with RealPage; keep Leaflet in step with its size
+    const known = new Set(TABS.flatMap((t) => t[2].flat(2)));
+    Object.keys(byKey).forEach((k) => { if (!known.has(k)) TABS[0][2][1][0].push(k); });
+    const has = (rows) => rows.flat(2).some((k) => (byKey[k] || []).length);
+    const tabs = TABS.filter(([id, , rows]) => id === 'overview' || (id === 'sales' ? (byKey.sales || []).length : has(rows)));
+    const bar = document.createElement('nav'); bar.className = 'pc-tabs'; bar.setAttribute('role', 'tablist');
+    bar.innerHTML = tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('');
+    body.appendChild(bar);
+    const stage = document.createElement('div'); stage.className = 'pc-stage'; body.appendChild(stage);
+    const lay = (id) => {
+      const t = tabs.find((x) => x[0] === id) || tabs[0];
+      bar.querySelectorAll('[data-tab]').forEach((b) => { const on = b.dataset.tab === t[0]; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+      stage.innerHTML = '';
+      t[2].forEach(([lk, rk]) => {
+        const L = document.createElement('div'); L.className = 'pc-col pc-left';
+        const R = document.createElement('div'); R.className = 'pc-col pc-right';
+        lk.forEach((k) => (byKey[k] || []).forEach((sec) => L.appendChild(sec)));
+        rk.forEach((k) => (byKey[k] || []).forEach((sec) => R.appendChild(sec)));
+        if (!L.children.length && !R.children.length) return;
+        const grid = document.createElement('div'); grid.className = 'pc-grid';
+        if (!L.children.length || !R.children.length) grid.classList.add('pc-one');
+        if (!L.children.length) grid.appendChild(R); else { grid.appendChild(L); if (R.children.length) grid.appendChild(R); }
+        stage.appendChild(grid);
+      });
+      // maps moved between tabs need to re-measure
+      setTimeout(() => { try { const mm = document.querySelector('#prop-modal-map'); if (mm && mm.__lmap) mm.__lmap.invalidateSize(); if (mm && mm.__gl) mm.__gl.resize(); window.dispatchEvent(new Event('resize')); } catch (e) { /* no map */ } }, 30);
+      return t[0];
+    };
+    const want = (location.hash.match(/^#property\/[^/]+\/(\w+)/) || [])[1];
+    curTab = lay(want || curTab || 'overview');
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]'); if (!b) return;
+      curTab = lay(b.dataset.tab);
+      history.replaceState(null, '', '#property/' + encodeURIComponent(pid) + (curTab === 'overview' ? '' : '/' + curTab));
+    });
     setTimeout(() => {
       const me = document.getElementById('prop-modal-map'); if (!me || me.__pcxRO || !window.ResizeObserver) return;
       me.__pcxRO = new ResizeObserver(() => { try { me.__lmap && me.__lmap.invalidateSize(); } catch (e) { /* map not ready */ } });
       me.__pcxRO.observe(me);
     }, 0);
-    ROWS.forEach(([lk, rk]) => {
-      const L = document.createElement('div'); L.className = 'pc-col pc-left';
-      const R = document.createElement('div'); R.className = 'pc-col pc-right';
-      lk.forEach((k) => (byKey[k] || []).forEach((sec) => L.appendChild(sec)));
-      rk.forEach((k) => (byKey[k] || []).forEach((sec) => R.appendChild(sec)));
-      if (!L.children.length && !R.children.length) return;
-      const grid = document.createElement('div'); grid.className = 'pc-grid';
-      if (!L.children.length || !R.children.length) grid.classList.add('pc-one');
-      grid.appendChild(L); grid.appendChild(R); body.appendChild(grid);
-    });
 
-    // jump to any property in the market: a search box in the header (replaced the previous/next pager, Dec 2)
-    const acts2 = content.querySelector('.modal-actions');
+    // breadcrumb trail + previous / next, above the name
+    if (head && !head.querySelector('.pc-crumbs')) {
+      const mk = (window.__WBD && (window.__WBD.msa_label || window.__WBD.label)) || 'Market';
+      const vb = document.querySelector('.sidebar .tab.active');
+      const view = vb ? vb.textContent.trim() : 'Property Index';
+      const i = list.indexOf(pid), n = list.length;
+      const cr = document.createElement('div'); cr.className = 'pc-crumbs';
+      cr.innerHTML = `<nav aria-label="Breadcrumb"><button type="button" data-crumb="market">${esc(String(mk).replace(/ MSA$/, '') + ' MSA')}</button><i>›</i><button type="button" data-crumb="view">${esc(view)}</button><i>›</i><span>${esc(p.name || 'Property')}</span></nav>`
+        + (n > 1 && i >= 0 ? `<div class="pc-step"><button type="button" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Previous property">‹</button><span>${(i + 1).toLocaleString()} of ${n.toLocaleString()}</span><button type="button" data-step="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Next property">›</button></div>` : '');
+      head.prepend(cr);
+      cr.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-crumb]'), st = e.target.closest('[data-step]');
+        if (st && !st.disabled) { const j = i + +st.dataset.step; if (list[j]) go(list[j], true); return; }
+        if (!c) return;
+        window.wbPropBack();
+        if (c.dataset.crumb === 'market') setTimeout(() => { const o = document.querySelector('.sidebar .tab[data-view="overview"]'); if (o) o.click(); }, 0);
+      });
+    }
+
+    // jump to any property: Dec 3 the app bar's search (shell.js) replaces the box that sat in this header
+    const acts2 = null;
     if (acts2 && !acts2.querySelector('.pc-find')) {
       const f = document.createElement('div'); f.className = 'pc-find';
       f.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input type="search" placeholder="Find a property…" aria-label="Find a property" autocomplete="off"><div class="pc-find-list" hidden></div>';
@@ -164,11 +208,12 @@
     return [String(pid)];
   }
   function go(pid, replace) {
-    const h = '#property/' + encodeURIComponent(pid);
+    const h = '#property/' + encodeURIComponent(pid) + (curTab && curTab !== 'overview' ? '/' + curTab : '');
     if (replace) history.replaceState(null, '', h); else { history.pushState(null, '', h); pushed = true; }
     route();
   }
   window.openPropertyPage = function (pid) {
+    curTab = 'overview';
     list = currentList(pid);
     try { sessionStorage.setItem('wb_page_list', JSON.stringify(list)); } catch (e) { /* optional */ }
     go(String(pid), false);
@@ -181,10 +226,13 @@
 
   let tries = 0;
   function route() {
-    const m = location.hash.match(/^#property\/(.+)$/);
+    const m = location.hash.match(/^#property\/([^/]+)(?:\/\w+)?$/);
     const modal = modalEl(); if (!modal) return;
     if (m) {
       const pid = decodeURIComponent(m[1]);
+      if (modal.classList.contains('prop-page') && modal.dataset.pid === pid && document.querySelector('#modal-content .pc-tabs')) return;   // tab change only
+      modal.dataset.pid = pid;
+      if (window.wbShellFit) window.wbShellFit();
       if (typeof RAW_DATA === 'undefined' || !RAW_DATA.length || typeof openDetail !== 'function') {   // opened from a link: wait for the market's data
         if (tries++ < 60) setTimeout(route, 250); return;
       }
@@ -193,7 +241,7 @@
       openDetail(pid);
       modal.scrollTop = 0;
     } else if (modal.classList.contains('prop-page')) {
-      modal.classList.remove('prop-page');
+      modal.classList.remove('prop-page'); delete modal.dataset.pid; curTab = 'overview';
       origClose();
     }
   }

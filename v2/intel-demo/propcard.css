@@ -504,3 +504,55 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .mmgl-hover .mmh-kind, .mm-hover .mmh-kind { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; margin-bottom: 5px; }
 .mmgl-hover .mmh-kind.land, .mm-hover .mmh-kind.land { background: #f6e7c8; color: #7a4f0e; }
 .mmgl-hover .mmh-kind.inv, .mm-hover .mmh-kind.inv { background: #d7efeb; color: #0b6f64; }
+
+/* =================== app shell (Dec 3) =================== */
+/* app bar search */
+.wb-nav .wbs-search { position: relative; flex: 0 1 560px; margin-left: auto; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.7); transition: background .12s, border-color .12s; }
+.wb-nav .wbs-search:focus-within { background: #fff; border-color: #fff; color: #6c6782; }
+.wb-nav .wbs-search svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.wb-nav .wbs-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: 400 13.5px/1 Aptos, 'Segoe UI', sans-serif; }
+.wb-nav .wbs-search:focus-within input { color: #1D1247; }
+.wb-nav .wbs-search input::placeholder { color: rgba(255,255,255,.6); }
+.wb-nav .wbs-search:focus-within input::placeholder { color: #9a95ad; }
+.wb-nav .wbs-search input::-webkit-search-cancel-button { display: none; }
+.wb-nav .wbs-search kbd { font: 500 11px/1 Aptos, 'Segoe UI', sans-serif; padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,.22); color: rgba(255,255,255,.65); }
+.wb-nav .wbs-search:focus-within kbd { display: none; }
+.wb-nav .wbs-search + .right { margin-left: 24px; }
+.wbs-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #E6E4EE; border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(29,18,71,.18); padding: 6px; z-index: 6000; }
+.wbs-list .wbs-grp { font: 600 10.5px/1 Aptos, 'Segoe UI', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8b86a0; padding: 10px 10px 6px; }
+.wbs-list button { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 7px; background: none; cursor: pointer; font-family: Aptos, 'Segoe UI', sans-serif; }
+.wbs-list button.on, .wbs-list button:hover { background: #F3F1F9; }
+.wbs-list .wbs-tag { grid-row: 1 / 3; align-self: center; font: 600 10px/1 Aptos, 'Segoe UI', sans-serif; letter-spacing: .04em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; background: #ECE8F7; color: #432890; min-width: 92px; text-align: center; }
+.wbs-list .wbs-tag.investment { background: #d7efeb; color: #0b6f64; }
+.wbs-list .wbs-tag.land { background: #f6e7c8; color: #7a4f0e; }
+.wbs-list b { font-weight: 600; font-size: 13.5px; color: #1D1247; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbs-list .wbs-sub { font-size: 12px; color: #6c6782; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wbs-list .wbs-none { padding: 14px 12px; font-size: 13px; color: #6c6782; }
+
+/* the full property page lives in the content area: the app bar and sidebar stay */
+#modal.prop-page { inset: var(--shell-top, 48px) 0 0 var(--shell-left, 0px) !important; z-index: 4000 !important; background: var(--c-canvas, #F6F5FA) !important; }
+#modal.prop-page #modal-content.pcx { width: auto !important; max-width: 1560px !important; margin: 0 !important; padding: 20px 28px 64px !important; box-sizing: border-box; }
+#modal.prop-page .pcx-head { flex-wrap: wrap; row-gap: 14px; border-radius: 14px 14px 0 0 !important; }
+/* breadcrumb trail + previous / next */
+#modal-content.pcx .pc-crumbs { flex: 0 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -6px 0 2px; }
+#modal-content.pcx .pc-crumbs nav { display: flex; align-items: center; gap: 8px; min-width: 0; font: 500 13px/1 Aptos, 'Segoe UI', sans-serif; color: rgba(255,255,255,.62); }
+#modal-content.pcx .pc-crumbs nav button { background: none; border: 0; padding: 0; color: rgba(255,255,255,.78); font: inherit; cursor: pointer; }
+#modal-content.pcx .pc-crumbs nav button:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+#modal-content.pcx .pc-crumbs nav i { font-style: normal; opacity: .55; }
+#modal-content.pcx .pc-crumbs nav span { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal-content.pcx .pc-step { display: inline-flex; align-items: center; height: 28px; border: 1px solid rgba(255,255,255,.22); border-radius: 7px; overflow: hidden; flex: 0 0 auto; }
+#modal-content.pcx .pc-step button { width: 28px; height: 100%; border: 0; background: rgba(255,255,255,.06); color: #fff; font: 400 18px/1 Aptos, sans-serif; cursor: pointer; padding: 0 0 2px; }
+#modal-content.pcx .pc-step button:hover:not([disabled]) { background: rgba(255,255,255,.16); }
+#modal-content.pcx .pc-step button[disabled] { opacity: .3; cursor: default; }
+#modal-content.pcx .pc-step span { padding: 0 10px; font: 500 12px/1 Aptos, sans-serif; color: rgba(255,255,255,.85); border-left: 1px solid rgba(255,255,255,.16); border-right: 1px solid rgba(255,255,255,.16); height: 100%; display: inline-flex; align-items: center; white-space: nowrap; }
+/* tabs under the figures */
+#modal-content.pcx .pc-tabs { display: flex; gap: 4px; margin: 18px 0 16px; border-bottom: 1px solid #E6E4EE; }
+#modal-content.pcx .pc-tabs button { position: relative; padding: 10px 14px 12px; border: 0; background: none; cursor: pointer; font: 500 14px/1 Aptos, 'Segoe UI', sans-serif; color: #6c6782; }
+#modal-content.pcx .pc-tabs button:hover { color: #1D1247; }
+#modal-content.pcx .pc-tabs button.on { color: #1D1247; font-weight: 600; }
+#modal-content.pcx .pc-tabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: #432890; }
+#modal-content.pcx .pc-stage { display: flex; flex-direction: column; gap: 16px; }
+#modal-content.pcx .pc-stage > .pc-grid { margin: 0 !important; }
+#modal.prop-page .pc-grid.pc-one { grid-template-columns: 1fr !important; }
