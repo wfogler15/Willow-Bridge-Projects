@@ -195,6 +195,19 @@
     if (!p) return; hoverPop.remove();
     if (clickPop) clickPop.remove();
     clickPop = new mapboxgl.Popup({ offset: 12, maxWidth: '320px', className: 'mmgl-card' }).setLngLat(ll || [p.lng, p.lat]).setHTML(typeof mmPopupHtml === 'function' ? mmPopupHtml(p) : E(p.name)).addTo(map);
+    fitPopup(clickPop);
+  }
+  // slide the map so the whole details card (and its "Full details" button) is inside the map
+  function fitPopup(pop) {
+    requestAnimationFrame(() => {
+      const el = pop.getElement(); if (!el) return;
+      const a = el.getBoundingClientRect(), c = map.getContainer().getBoundingClientRect(), pad = 14;
+      let dx = 0, dy = 0;
+      if (a.bottom > c.bottom - pad) dy = a.bottom - (c.bottom - pad); else if (a.top < c.top + pad) dy = a.top - (c.top + pad);
+      if (a.right > c.right - pad) dx = a.right - (c.right - pad); else if (a.left < c.left + pad) dx = a.left - (c.left + pad);
+      if (dy > 0 && a.top - dy < c.top + pad) dy = a.top - (c.top + pad);   // taller than the map: keep the top in view
+      if (dx || dy) map.panBy([dx, dy], { duration: 450 });
+    });
   }
   window.closeMapPopupAndOpenDetail = function (pid) { if (clickPop) clickPop.remove(); try { if (typeof propertyMap !== 'undefined' && propertyMap) propertyMap.closePopup(); } catch (e) {} openDetail(pid); };
 
@@ -371,7 +384,7 @@
     };
     const go = (p) => {
       if (!p) return; list.hidden = true; inp.value = p.name || ''; inp.blur();
-      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true });
+      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true, offset: [0, -Math.round(map.getContainer().clientHeight * 0.3)] });   // pin in the upper part so its card fits below
       map.once('moveend', () => { if (byId.has(String(p.id))) openCard(byId.get(String(p.id)), [+p.lng, +p.lat]); });
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', show);
