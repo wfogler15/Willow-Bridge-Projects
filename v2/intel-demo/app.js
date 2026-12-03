@@ -11728,8 +11728,14 @@ function wbLeaseUpChart(o) {
         <span class="luc-y" style="top:${Y(95)}%">95%</span><span class="luc-y" style="top:${Y(50)}%">50%</span>
         ${today}
         <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
-        ${hist.slice(0, -1).map((h) => `<span class="luc-dot sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%"></span><span class="luc-pt sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%">${Math.round(h.occ)}% · ${mo(h.d)}</span>`).join('')}
-        ${[{ d: delivered, occ: 0 }].concat(hist).slice(1).map((h, i, arr) => { const a = i ? arr[i - 1] : { d: delivered, occ: 0 }; const m = (h.d - a.d) / M; if (m < 0.5) return ''; const pace = (h.occ - a.occ) / 100 * units / m; const xm = (X(a.d) + X(h.d)) / 2, ym = (Y(a.occ) + Y(h.occ)) / 2; return `<span class="luc-seg" style="left:${xm}%;top:${ym}%">${pace.toFixed(1)}/mo</span>`; }).join('')}
+        ${(() => {
+          // pace for each stretch between readings: on the line when there's room, otherwise under that reading's label
+          const segs = hist.map((h, i) => { const a = i ? hist[i - 1] : { d: delivered, occ: 0 }; const m = (h.d - a.d) / M; return { a, h, pace: m >= 0.5 ? (h.occ - a.occ) / 100 * units / m : null, wide: X(h.d) - X(a.d) >= 16 }; });
+          const onLine = segs.filter((g) => g.pace != null && g.wide).map((g) => `<span class="luc-seg" style="left:${(X(g.a.d) + X(g.h.d)) / 2}%;top:${(Y(g.a.occ) + Y(g.h.occ)) / 2}%">${g.pace.toFixed(1)}/mo</span>`).join('');
+          const pts = hist.slice(0, -1).map((h, i) => { const g = segs[i]; const sub = g.pace != null && !g.wide ? `<i>${g.pace.toFixed(1)}/mo ${i ? 'since ' + mo(g.a.d) : 'from delivery'}</i>` : '';
+            return `<span class="luc-dot sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%"></span><span class="luc-pt sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%">${Math.round(h.occ)}% · ${mo(h.d)}${sub}</span>`; }).join('');
+          return onLine + pts;
+        })()}
         <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%">${Math.round(occ)}% · ${mo(AS)}</span>
         ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>${lbl(stabFix, 'fix', mo(stabFix), `at ${velocity}/mo`)}` : ''}
         ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>${lbl(stabOwn, 'own', mo(stabOwn), `at current ${ownPace.toFixed(1)}/mo`)}` : ''}
