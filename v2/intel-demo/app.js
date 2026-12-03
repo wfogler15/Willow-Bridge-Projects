@@ -11917,14 +11917,14 @@ function renderModal() {
           ? `<button class="modal-btn" onclick="toggleEditMode()">Cancel</button>
              <button class="modal-btn modal-btn-primary" onclick="saveModalEdits()">Save changes</button>`
           : `${modalState.backStack.length ? '<button class="modal-btn" onclick="modalGoBack()">‹ Back</button>' : ''}
-             ${modalMenu([
+             ${(() => { try { return !window.wbCsCanEdit || window.wbCsCanEdit(); } catch (e) { return true; } })() ? modalMenu([
                { label: '✎ Edit Property', action: 'onclick="toggleEditMode()"' },
                p._wbOnly ? { label: '✎ Edit Deal Record', action: `onclick="openWbDealModal('${escapeHTML(String(p.id))}')"`, title: 'Edit every field of this user-added deal' } : null,
                isEdited ? { sep: true } : null,
                isEdited ? { label: 'Reset to CoStar', action: 'onclick="revertModalEdits()"', warn: true, title: 'Restore original CoStar values' } : null,
                { sep: true },
                { label: 'Remove from the dashboard…', action: `onclick="removePropertyFromSystem('${escapeHTML(String(p.id))}')"`, warn: true, title: p._isCustomProp ? 'Delete this hand-added project for the whole team' : 'Hide this CoStar property for the whole team (restorable; future uploads skip it)' }
-             ])}
+             ]) : '<span class="modal-viewonly">View only</span>'}
              <button class="modal-close" onclick="closeModal()">CLOSE ×</button>`}
       </div>
     </div>
