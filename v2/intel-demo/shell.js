@@ -78,7 +78,7 @@
     const m = document.createElement('div'); m.className = 'wbs-gear-menu'; m.hidden = true;
     m.innerHTML = `${rep ? '<button type="button" data-g="report">Market report<span>Download the PDF for this market</span></button>' : ''}<button type="button" data-g="settings">Settings<span>Data sources, defaults and access</span></button>`;
     wrap.appendChild(m);
-    if (rep) rep.hidden = true;
+    if (rep) rep.style.setProperty('display', 'none', 'important');
     set.addEventListener('click', (e) => { e.stopPropagation(); m.hidden = !m.hidden; });
     m.addEventListener('click', (e) => {
       const b = e.target.closest('[data-g]'); if (!b) return; m.hidden = true;
