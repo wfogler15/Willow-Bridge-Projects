@@ -217,7 +217,8 @@ function summarize(units: Unit[]) {
   for (const u of units) { const k = u.beds == null ? '?' : String(u.beds); (byBeds[k] ||= agg([])); }
   for (const k of Object.keys(byBeds)) byBeds[k] = agg(units.filter((u) => (u.beds == null ? '?' : String(u.beds)) === k));
   const plan = units.length > 0 && units.every((u) => u.level === 'plan');
-  return { available: plan && units.every((u) => !u.count) ? null : agg(units).n, ...agg(units), byBeds, ...(plan ? { level: 'plan' } : {}) };
+  // floor plans: available = the units the plans say are available (a plan with no count, e.g. "inquire for details", adds none)
+  return { available: plan ? (units.some((u) => u.count) ? units.reduce((x, u) => x + (u.count || 0), 0) : null) : agg(units).n, ...agg(units), byBeds, ...(plan ? { level: 'plan' } : {}) };
 }
 
 async function occupancyOf(propertyId: string): Promise<number | null> {
