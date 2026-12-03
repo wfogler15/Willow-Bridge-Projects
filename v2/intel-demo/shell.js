@@ -69,15 +69,36 @@
     else { try { openSaleCompDetail(it.type, it.ref); } catch (e) { /* not available */ } }
   }
 
+  function gearMenu(nav) {
+    const rep = nav.querySelector('#overview-report-btn'), set = nav.querySelector('#settings-btn');
+    if (!set || set.__menu) return; set.__menu = true;
+    const wrap = document.createElement('div'); wrap.className = 'wbs-gear';
+    set.parentNode.insertBefore(wrap, set); wrap.appendChild(set);
+    set.removeAttribute('onclick'); set.setAttribute('aria-haspopup', 'true');
+    const m = document.createElement('div'); m.className = 'wbs-gear-menu'; m.hidden = true;
+    m.innerHTML = `${rep ? '<button type="button" data-g="report">Market report<span>Download the PDF for this market</span></button>' : ''}<button type="button" data-g="settings">Settings<span>Data sources, defaults and access</span></button>`;
+    wrap.appendChild(m);
+    if (rep) rep.hidden = true;
+    set.addEventListener('click', (e) => { e.stopPropagation(); m.hidden = !m.hidden; });
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-g]'); if (!b) return; m.hidden = true;
+      if (b.dataset.g === 'report' && rep) rep.click();
+      if (b.dataset.g === 'settings' && typeof openSettingsModal === 'function') openSettingsModal();
+    });
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) m.hidden = true; });
+  }
   function mount() {
     const nav = document.querySelector('.wb-nav');
-    if (!nav || nav.querySelector('.wbs-search')) return !!nav;
+    if (nav && nav.querySelector('.wbs-search')) return true;
+    if (!nav || (!nav.querySelector('.wbi-navacts') && (mount.n = (mount.n || 0) + 1) < 30)) return false;   // wait for the app bar's buttons
     const box = document.createElement('div'); box.className = 'wbs-search';
     const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     box.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
       + `<input type="search" placeholder="Search properties, owners, sale comps…" aria-label="Search the dashboard" autocomplete="off"><kbd>${mac ? '⌘' : 'Ctrl'} K</kbd><div class="wbs-list" hidden></div>`;
-    const right = nav.querySelector('.right');
-    if (right) nav.insertBefore(box, right); else nav.appendChild(box);
+    // Dec 3: search sits on the right where Market report was; Market report moved into the Settings menu
+    const right = nav.querySelector('.right'), acts = nav.querySelector('.wbi-navacts');
+    if (acts) acts.prepend(box); else if (right) right.prepend(box); else nav.appendChild(box);
+    gearMenu(nav);
     const inp = box.querySelector('input'), list = box.querySelector('.wbs-list');
     let all = null, hits = [], sel = 0;
     const paint = () => {
