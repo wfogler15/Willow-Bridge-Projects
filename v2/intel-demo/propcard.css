@@ -507,18 +507,18 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 
 /* =================== app shell (Dec 3) =================== */
 /* app bar search */
-.wb-nav .wbs-search { position: relative; flex: 0 1 560px; margin-left: auto; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.7); transition: background .12s, border-color .12s; }
-.wb-nav .wbs-search:focus-within { background: #fff; border-color: #fff; color: #6c6782; }
+.wb-nav .wbs-search { position: relative; flex: 0 1 560px; margin: 0 auto; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px;
+  background: #F3F2F7; border: 1px solid #E6E4EE; color: #8b86a0; transition: background .12s, border-color .12s, box-shadow .12s; }
+.wb-nav .wbs-search:focus-within { background: #fff; border-color: #432890; box-shadow: 0 0 0 3px rgba(67,40,144,.12); color: #6c6782; }
 .wb-nav .wbs-search svg { width: 14px; height: 14px; flex: 0 0 auto; }
-.wb-nav .wbs-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: 400 13.5px/1 Aptos, 'Segoe UI', sans-serif; }
+.wb-nav .wbs-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #1D1247; font: 400 13.5px/1 Aptos, 'Segoe UI', sans-serif; }
 .wb-nav .wbs-search:focus-within input { color: #1D1247; }
-.wb-nav .wbs-search input::placeholder { color: rgba(255,255,255,.6); }
+.wb-nav .wbs-search input::placeholder { color: #8b86a0; }
 .wb-nav .wbs-search:focus-within input::placeholder { color: #9a95ad; }
 .wb-nav .wbs-search input::-webkit-search-cancel-button { display: none; }
-.wb-nav .wbs-search kbd { font: 500 11px/1 Aptos, 'Segoe UI', sans-serif; padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,.22); color: rgba(255,255,255,.65); }
+.wb-nav .wbs-search kbd { font: 500 11px/1 Aptos, 'Segoe UI', sans-serif; padding: 3px 6px; border-radius: 4px; border: 1px solid #DCD9E6; background: #fff; color: #8b86a0; }
 .wb-nav .wbs-search:focus-within kbd { display: none; }
-.wb-nav .wbs-search + .right { margin-left: 24px; }
+.wb-nav .wbs-search + .right { margin-left: 0; }
 .wbs-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #E6E4EE; border-radius: 10px;
   box-shadow: 0 14px 36px rgba(29,18,71,.18); padding: 6px; z-index: 6000; }
 .wbs-list .wbs-grp { font: 600 10.5px/1 Aptos, 'Segoe UI', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8b86a0; padding: 10px 10px 6px; }
@@ -533,7 +533,7 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 
 /* the full property page lives in the content area: the app bar and sidebar stay */
 #modal.prop-page { inset: var(--shell-top, 48px) 0 0 var(--shell-left, 0px) !important; z-index: 4000 !important; background: var(--c-canvas, #F6F5FA) !important; }
-#modal.prop-page #modal-content.pcx { width: auto !important; max-width: 1560px !important; margin: 0 !important; padding: 20px 28px 64px !important; box-sizing: border-box; }
+#modal.prop-page #modal-content.pcx { width: 100% !important; max-width: 1600px !important; margin: 0 auto !important; padding: 20px 28px 64px !important; box-sizing: border-box; }
 #modal.prop-page .pcx-head { flex-wrap: wrap; row-gap: 14px; border-radius: 14px 14px 0 0 !important; }
 /* breadcrumb trail + previous / next */
 #modal-content.pcx .pc-crumbs { flex: 0 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -6px 0 2px; }

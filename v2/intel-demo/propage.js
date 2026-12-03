@@ -137,7 +137,7 @@
 
     // breadcrumb trail + previous / next, above the name
     if (head && !head.querySelector('.pc-crumbs')) {
-      const mk = (window.__WBD && (window.__WBD.msa_label || window.__WBD.label)) || 'Market';
+      const mk = ((window.__WBD && window.__WBD.label) || 'Market').split(',')[0];
       const vb = document.querySelector('.sidebar .tab.active');
       const view = vb ? vb.textContent.trim() : 'Property Index';
       const i = list.indexOf(pid), n = list.length;
