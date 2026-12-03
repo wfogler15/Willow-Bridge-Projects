@@ -493,3 +493,14 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 .map-container .px-bar.px-mapfloat { position: absolute; z-index: 802; top: 58px; left: 60px; right: auto; max-width: min(820px, calc(100% - 80px)); margin: 0 !important; padding: 12px 16px !important; background: #fff; border-radius: 12px; border: 0 !important; box-shadow: 0 12px 34px rgba(31,22,80,.18); }
 .map-container .px-bar.px-mapfloat.closed { display: none !important; }
 .map-container .px-bar.px-mapfloat .px-tool { flex-wrap: wrap; }
+
+/* Full-screen map: the site nav sat over the map's top controls; hide it and run the map edge to edge (Dec 3) */
+body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
+.panel.map-fullscreen { padding: 0 !important; z-index: 10050 !important; }
+.panel.map-fullscreen .panel-body { padding: 0 !important; }
+.panel.map-fullscreen .map-container, .panel.map-fullscreen #property-map { border-radius: 0 !important; }
+
+/* Sale comp hover: say up front whether it's a land or an investment sale (Dec 3) */
+.mmgl-hover .mmh-kind, .mm-hover .mmh-kind { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; margin-bottom: 5px; }
+.mmgl-hover .mmh-kind.land, .mm-hover .mmh-kind.land { background: #f6e7c8; color: #7a4f0e; }
+.mmgl-hover .mmh-kind.inv, .mm-hover .mmh-kind.inv { background: #d7efeb; color: #0b6f64; }

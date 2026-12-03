@@ -22,7 +22,12 @@
   const colorOf = (p) => (isProp(p) ? '#9a8fb0' : p.status === 'Under Construction' ? '#d39b16' : '#432890');   // by status only, no CoStar classes
   const wksFree = (p) => { try { const c = concessionStats(p); return c && c.weeksFree != null ? c.weeksFree : null; } catch (e) { return null; } };
   const effSF = (p) => { try { const c = concessionStats(p); if (c.source === 'entered') return c.eff != null && p.avgUnitSF ? c.eff / p.avgUnitSF : null; } catch (e) {} return p.avgEffectiveSF; };
-  const allSales = () => { try { return getAllComps('investment').filter((c) => c.lat != null && c.lng != null && !isNaN(c.lat)); } catch (e) { return []; } };
+  // Investment AND land sales (Dec 3); _kind tells them apart on the map
+  const allSales = () => { try { const ok = (c) => c.lat != null && c.lng != null && !isNaN(c.lat);
+    return [...getAllComps('investment').filter(ok).map((c) => ({ ...c, _kind: 'investment' })), ...getAllComps('land').filter(ok).map((c) => ({ ...c, _kind: 'land' }))]; } catch (e) { return []; } };
+  const isLand = (c) => c._kind === 'land';
+  const landPPU = (c) => c.pricePerUnit || (c.salePrice && c.proposedUnits ? c.salePrice / c.proposedUnits : null);
+  const perAcre = (c) => (c.salePrice && c.acreage ? c.salePrice / c.acreage : null);
   const ym = (d) => { const [y, m] = String(d || '').slice(0, 7).split('-'); return y && m ? MON[+m - 1] + ' ' + y : ''; };
   const ppu = (c) => c.pricePerUnit || (c.salePrice && c.units ? c.salePrice / c.units : null);
   const geo = () => data.filter((p) => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng));
@@ -35,7 +40,9 @@
   }
   function salesGeoJSON() {
     return { type: 'FeatureCollection', features: allSales().map((c, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [+c.lng, +c.lat] },
-      properties: { i, size: c.salePrice ? Math.min(1, Math.max(0.55, Math.sqrt(c.salePrice / 1e6) / 8)) : 0.6, lab: `Sold ${ym(c.saleDate)} · ${ppu(c) ? usdK(ppu(c)) + '/unit' : usdK(c.salePrice)}` } })) };
+      properties: { i, land: isLand(c) ? 1 : 0, size: c.salePrice ? Math.min(1, Math.max(0.55, Math.sqrt(c.salePrice / 1e6) / 8)) : 0.6,
+        lab: isLand(c) ? `Land sale · ${ym(c.saleDate)} · ${landPPU(c) ? usdK(landPPU(c)) + '/door' : perAcre(c) ? usdK(perAcre(c)) + '/acre' : usdK(c.salePrice)}`
+                       : `Investment sale · ${ym(c.saleDate)} · ${ppu(c) ? usdK(ppu(c)) + '/unit' : usdK(c.salePrice)}` } })) };
   }
 
   let tokenP = null;
@@ -73,7 +80,7 @@
     data = d || []; byId = new Map(data.map((p) => [String(p.id), p]));
     const countEl = document.getElementById('map-prop-count');
     if (countEl) { const g = geo().length, miss = data.length - g; countEl.innerHTML = `<strong style="color:var(--ink-1);">${g.toLocaleString()}</strong> properties plotted${miss > 0 ? ` · ${miss} missing coordinates` : ''} · Click a pin for details`; }
-    if (map) { refresh(); return true; }
+    if (map) { refresh(); if (panel && lastPoly) stats(lastPoly); return true; }
     const el = document.getElementById('property-map'); if (!el) return false;
     if (typeof propertyMap !== 'undefined' && propertyMap) { try { propertyMap.remove(); } catch (e) {} propertyMap = null; el.innerHTML = ''; }   // the free map was up first: take over
     el.classList.add('mmgl');
@@ -115,12 +122,19 @@
     g.fillStyle = '#0f8b7d'; g.beginPath(); g.roundRect(-10.5, -10.5, 21, 21, 4); g.fill();
     return g.getImageData(0, 0, s, s);
   }
+  function landSq() {   // land sales: amber square (investment sales are the teal diamond)
+    const s = 44, cv = document.createElement('canvas'); cv.width = cv.height = s; const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(5, 5, 34, 34, 7); g.fill();
+    g.fillStyle = '#b7791f'; g.beginPath(); g.roundRect(9.5, 9.5, 25, 25, 4); g.fill();
+    return g.getImageData(0, 0, s, s);
+  }
   function addLayers() {
     if (!map.getSource('wb-props')) {   // first load, or after a style switch (switching drops our sources)
       map.addSource('wb-props', { type: 'geojson', data: propsGeoJSON(), cluster: true, clusterRadius: 46, clusterMaxZoom: 14, clusterProperties: { units: ['+', ['get', 'units']] } });
       map.addSource('wb-sales', { type: 'geojson', data: salesGeoJSON() });
       map.addSource('wb-draw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       if (!map.hasImage('wb-diamond')) map.addImage('wb-diamond', diamond(), { pixelRatio: 2 });
+      if (!map.hasImage('wb-landsq')) map.addImage('wb-landsq', landSq(), { pixelRatio: 2 });
     }
     const std = S.base !== 'satellite';
     const add = (l) => { if (!map.getLayer(l.id)) map.addLayer(std ? { slot: 'top', ...l } : (({ slot, ...r }) => r)(l)); };
@@ -141,9 +155,9 @@
         'text-font': FONT, 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [1.1, 0], 'text-justify': 'left', 'text-optional': true },
       paint: { 'text-color': '#1D1247', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6, 'text-emissive-strength': 1 } });
     add({ id: 'wb-sales', type: 'symbol', source: 'wb-sales',
-      layout: { 'icon-image': 'wb-diamond', 'icon-size': ['get', 'size'], 'icon-allow-overlap': true,
+      layout: { 'icon-image': ['case', ['==', ['get', 'land'], 1], 'wb-landsq', 'wb-diamond'], 'icon-size': ['get', 'size'], 'icon-allow-overlap': true,
         'text-field': ['step', ['zoom'], '', 14, ['get', 'lab']], 'text-font': FONT, 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [1.2, 0], 'text-optional': true },
-      paint: { 'text-color': '#0b6f64', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.5, 'icon-emissive-strength': 1, 'text-emissive-strength': 1 } });
+      paint: { 'text-color': ['case', ['==', ['get', 'land'], 1], '#8a5a12', '#0b6f64'], 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.5, 'icon-emissive-strength': 1, 'text-emissive-strength': 1 } });
     wire(); applyToggles(); if (S.heat) drawHeat();
   }
   function refresh() {
@@ -184,11 +198,15 @@
     });
     map.on('mouseenter', 'wb-sales', (e) => {
       map.getCanvas().style.cursor = 'pointer';
-      const c = allSales()[e.features[0].properties.i]; if (!c) return; const v = ppu(c);
-      hoverPop.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="mmh-t">${E(c.name || 'Sale')}</div><div class="mmh-s">Sold ${E(ym(c.saleDate))}${c.buyer ? ' · ' + E(c.buyer) : ''}</div><div class="mmh-b"><b>${usdK(c.salePrice)}</b>${v ? ` <span>${usdK(v)}/unit</span>` : ''}${c.units ? ` <span>· ${n0(c.units)} units</span>` : ''}</div>`).addTo(map);
+      const c = allSales()[e.features[0].properties.i]; if (!c) return;
+      const kind = isLand(c) ? '<div class="mmh-kind land">Land sale</div>' : '<div class="mmh-kind inv">Investment sale</div>';
+      const body = isLand(c)
+        ? `<b>${usdK(c.salePrice)}</b>${landPPU(c) ? ` <span>${usdK(landPPU(c))}/door</span>` : ''}${c.acreage ? ` <span>· ${(+c.acreage).toFixed(2)} ac${perAcre(c) ? ' · ' + usdK(perAcre(c)) + '/ac' : ''}</span>` : ''}${c.proposedUnits ? ` <span>· ${n0(c.proposedUnits)} units planned</span>` : ''}`
+        : `<b>${usdK(c.salePrice)}</b>${ppu(c) ? ` <span>${usdK(ppu(c))}/unit</span>` : ''}${c.units ? ` <span>· ${n0(c.units)} units</span>` : ''}`;
+      hoverPop.setLngLat(e.features[0].geometry.coordinates).setHTML(`${kind}<div class="mmh-t">${E(c.name || 'Sale')}</div><div class="mmh-s">Sold ${E(ym(c.saleDate))}${c.buyer ? ' · ' + E(c.buyer) : ''}</div><div class="mmh-b">${body}</div>`).addTo(map);
     });
     map.on('mouseleave', 'wb-sales', () => { map.getCanvas().style.cursor = ''; hoverPop.remove(); });
-    map.on('click', 'wb-sales', (e) => { const c = allSales()[e.features[0].properties.i]; if (!c) return; try { openSaleCompDetail('investment', c._isCustom ? { customId: c.id } : { builtinIdx: c._builtinIdx }); } catch (er) {} });
+    map.on('click', 'wb-sales', (e) => { const c = allSales()[e.features[0].properties.i]; if (!c) return; try { openSaleCompDetail(c._kind, c._isCustom ? { customId: c.id } : { builtinIdx: c._builtinIdx }); } catch (er) {} });
     map.on('moveend', () => { if (S.heat) drawHeat(); });
   }
   function openCard(p, ll) {
@@ -323,9 +341,12 @@
     if (drawCancel) drawCancel();
     if (map && map.getSource('wb-draw')) map.getSource('wb-draw').setData({ type: 'FeatureCollection', features: [] });
     if (panel) { panel.remove(); panel = null; }
+    lastPoly = null;
     const lg = document.querySelector('#view-submarkets .map-class-legend'); if (lg) lg.style.visibility = '';
   }
+  let lastPoly = null;
   function stats(poly) {
+    lastPoly = poly;
     const inside = geo().filter((p) => inPoly([+p.lng, +p.lat], poly));
     const ex = inside.filter(isEx), uc = inside.filter((p) => !isEx(p) && !isProp(p)), pr = inside.filter((p) => !isEx(p) && isProp(p));
     const lu = ex.filter((p) => (typeof wbIsLeaseUp === 'function' ? wbIsLeaseUp(p) : false)), stab = ex.filter((p) => !lu.includes(p));
@@ -336,7 +357,8 @@
     const effAvg = typeof psfWeightedAvg === 'function' ? psfWeightedAvg(effs, '_eff', 'units') : wav(effs, (p) => p._eff);
     const askU = wav(ex, (p) => p.avgAskingUnit), occS = wav(stab, occ), occA = wav(ex, occ), wk = wav(ex, wksFree), yr = wav(ex, (p) => p.yearBuilt);
     const cut = new Date(); cut.setFullYear(cut.getFullYear() - 3);
-    const sl3 = allSales().filter((c) => inPoly([+c.lng, +c.lat], poly) && c.saleDate && new Date(String(c.saleDate).slice(0, 10)) >= cut);
+    const sAll = allSales().filter((c) => inPoly([+c.lng, +c.lat], poly) && c.saleDate && new Date(String(c.saleDate).slice(0, 10)) >= cut);
+    const sl3 = sAll.filter((c) => !isLand(c)), ld3 = sAll.filter(isLand);
     const ppus = sl3.map(ppu).filter(Boolean).sort((a, b) => a - b), med = ppus.length ? ppus[Math.floor(ppus.length / 2)] : null;
     const supply = u(ex) ? (u(uc) / u(ex)) * 100 : null;
     const fig = (v, l, s) => `<div class="f"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
@@ -350,7 +372,7 @@
         ${fig(yr ? Math.round(yr) : '—', 'Avg vintage', lu.length ? `${lu.length} in lease-up` : '')}
         ${fig(n0(u(uc)) + '<u> units</u>', 'Under construction', supply != null ? supply.toFixed(1) + '% of inventory' : '')}
         ${fig(n0(u(pr)) + '<u> units</u>', 'Proposed', `${pr.length} projects`)}
-        ${fig(med ? usdK(med) + '<u>/unit</u>' : '—', 'Sales, last 3 yrs', `${sl3.length} sale${sl3.length === 1 ? '' : 's'} · median`)}
+        ${fig(med ? usdK(med) + '<u>/unit</u>' : '—', 'Sales, last 3 yrs', `${sl3.length} investment sale${sl3.length === 1 ? '' : 's'} · median${ld3.length ? ` · ${ld3.length} land sale${ld3.length === 1 ? '' : 's'}` : ''}`)}
       </div>
       <p class="note">Counts what's shown on the map (current filters). Rents weighted by square feet.</p>
       <div class="acts"><button type="button" class="mk">Make comp set from these ${n0(ex.length)}</button><button type="button" class="redo">Redraw</button></div>`;
@@ -411,7 +433,7 @@
           <button type="button" data-base="satellite"><span class="sw-sat"></span>Satellite</button>
         </div>
         <div class="h">Show</div>
-        ${tg('props', 'Properties', 'Pins and clusters')}${tg('heat', 'Rent heat', 'Asking $/SF surface')}${tg('sales', 'Sale comps', 'Closed sales, $/unit')}${tg('labels', 'Labels', 'Name, rent and occupancy when zoomed in')}${tg('three', '3D buildings', 'Shown when you tilt the map')}
+        ${tg('props', 'Properties', 'Pins and clusters')}${tg('heat', 'Rent heat', 'Asking $/SF surface')}${tg('sales', 'Sale comps', 'Investment ◆ and land ■ sales')}${tg('labels', 'Labels', 'Name, rent and occupancy when zoomed in')}${tg('three', '3D buildings', 'Shown when you tilt the map')}
       </div>`;
     host.appendChild(t);
     const menu = t.querySelector('.mmx-menu'), lb = t.querySelector('.mmx-layers-btn');
