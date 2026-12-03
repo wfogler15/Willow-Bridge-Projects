@@ -665,3 +665,12 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .luc-lab.own { color: #9A7120; transform: translate(-50%, 0) translateY(10px); }
 #modal-content .luc-lab.r { transform: translate(-100%, -100%) translate(6px, -10px); text-align: right; }
 #modal-content .luc-lab.own.r { transform: translate(-100%, 0) translate(6px, 10px); }
+/* lease-up: figures left, timeline right (Dec 3 v3, about half the height) */
+#modal-content .lu-wrap { display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); gap: 28px; align-items: stretch; margin-bottom: 14px !important; }
+#modal-content .lu-wrap > .pcg { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 14px 16px; padding: 0 !important; margin: 0 !important; border: 0 !important; align-content: start; }
+#modal-content .lu-wrap > .pcg .pcg-c { padding: 0 !important; border: 0 !important; min-width: 0; }
+#modal-content .lu-wrap > .pcg .pcg-v { font-size: 18px !important; }
+#modal-content .lu-wrap > .pcg .pcg-s { white-space: normal !important; font-size: 11.5px !important; line-height: 1.3 !important; }
+#modal-content .lu-wrap > .luc { padding: 0; align-self: end; }
+#modal-content .lu-wrap .luc-plot { height: 118px; margin-top: 34px; }
+#modal-content .lu-wrap .luc-axis { height: 18px; }
