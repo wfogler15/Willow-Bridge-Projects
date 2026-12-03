@@ -1972,6 +1972,36 @@ function wbSaveNote(msg, bad) {
   n.textContent = msg; n.className = bad ? 'bad on' : 'on';
   clearTimeout(wbSaveNote._t); wbSaveNote._t = setTimeout(() => { n.className = n.className.replace(' on', '').replace(/^on$/, ''); }, bad ? 7000 : 2200);
 }
+// Dec 3: what changed on a property, when, and how (hand entry vs CoStar paste), shown next to its name
+function wbEditSrc() { const el = document.getElementById('modal-content'); return (el && el.dataset.editSrc) || 'Property card'; }
+const WB_FIELD_LBL = { vacancy: 'Occupancy', units: 'Units', stories: 'Stories', yearBuilt: 'Delivered', monthBuilt: 'Delivered', status: 'Status',
+  avgAskingSF: 'Asking rent', avgAskingUnit: 'Asking rent', avgEffectiveSF: 'Effective rent', avgEffectiveUnit: 'Effective rent', avgUnitSF: 'Avg unit size',
+  concessions: 'Concessions', weeksFree: 'Concessions', name: 'Name', address: 'Address', owner: 'Owner', developer: 'Developer', propertyManager: 'Property manager',
+  architect: 'Architect', class: 'Class', style: 'Product type', submarket: 'Submarket', lat: 'Location', lng: 'Location', lastSalePrice: 'Last sale', lastSaleDate: 'Last sale' };
+function wbFieldLabel(f) {
+  if (WB_FIELD_LBL[f]) return WB_FIELD_LBL[f];
+  if (/^(units(Studio|1Bed|2Bed|3Bed|4Bed)|(studio|one|two|three|four)(SF|Rent|RentSF))$/.test(f)) return 'Unit mix';
+  return f.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+}
+function wbEditedPill(pid) {
+  const e = userEdits[pid]; if (!e) return '';
+  const fields = Object.keys(e).filter((k) => k[0] !== '_');
+  const meta = e._meta || {};
+  const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (t) => { if (!t) return ''; const d = new Date(t); return `${MN[d.getMonth()]} ${d.getDate()}${d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : ''}`; };
+  const last = Math.max(e._updatedAt || 0, ...Object.values(meta).map((m) => m.at || 0)) || null;
+  // one row per label (rent $/SF and $/mo are one "Asking rent" change)
+  const rows = {};
+  fields.forEach((f) => { const l = wbFieldLabel(f), m = meta[f] || {}; const cur = rows[l]; if (!cur || (m.at || 0) > (cur.at || 0)) rows[l] = { l, at: m.at || e._updatedAt || null, by: m.by || e._updatedBy || '', src: m.src || '' }; });
+  const list = Object.values(rows).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const pasted = list.length && list.every((x) => x.src === 'CoStar paste');
+  const names = list.map((x) => x.l.toLowerCase());
+  const what = pasted ? 'from CoStar' : names.length <= 2 ? names.join(' & ') : `${names.length} fields`;
+  const who = (b) => String(b || '').split('@')[0].replace(/[._]/g, ' ');
+  const pop = `<div class="wbe-pop" hidden><div class="wbe-h">Changed from CoStar's data</div>${list.map((x) => `<div class="wbe-r"><b>${escapeHTML(x.l)}</b><span>${escapeHTML([x.src === 'CoStar paste' ? 'CoStar paste' : x.src ? 'Edited' : 'Edited', day(x.at), who(x.by)].filter(Boolean).join(' · '))}</span></div>`).join('')}</div>`;
+  return `<span class="wbe"><button type="button" class="wbe-pill" onclick="event.stopPropagation();this.nextElementSibling.hidden=!this.nextElementSibling.hidden">${pasted ? 'Updated' : 'Edited'} ${escapeHTML(what)}${last ? ' · ' + day(last) : ''}</button>${pop}</span>`;
+}
+
 function wbStampMeta(rec, fields, src) {
   rec._meta = rec._meta || {};
   const by = (window.__WBD && window.__WBD.user && window.__WBD.user.email) || (syncState && syncState.editorName) || '';
@@ -11728,6 +11758,7 @@ function openDetail(pid) {
 
 function toggleEditMode() {
   modalState.editing = !modalState.editing;
+  try { delete document.getElementById('modal-content').dataset.editSrc; } catch (e) {}
   // If entering edit mode, the map markup will be removed — destroy the Leaflet instance first
   if (modalState.editing && modalState.map) {
     try { modalState.map.remove(); } catch (e) {}
@@ -11849,7 +11880,7 @@ function renderModal() {
           ${editing
             ? `<input class="edit-input edit-input-large" type="text" data-field="name" value="${escapeHTML(p.name || '')}">`
             : escapeHTML(p.name)}
-          ${isEdited && !editing ? '<span class="edited-pill" style="font-size:12.5px;">edited</span>' : ''}
+          ${isEdited && !editing ? wbEditedPill(p.id) : ''}
         </div>
         <div class="modal-addr">${escapeHTML(p.address)} · ${escapeHTML(p.city || '')}, ${escapeHTML(p.state || '')} ${escapeHTML(p.zip || '')}</div>
         <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
@@ -12817,7 +12848,7 @@ function saveModalEdits() {
     // figures shown rounded (occupancy, pre-leasing) count as unchanged when they still round to the same number
     if ((field === 'vacancy' || field === 'preLeasing') && typeof val === 'number' && typeof baseline === 'number' && Math.abs(val - baseline) < 0.051 && !edits.hasOwnProperty(field)) return;
     if (val !== baseline && !(val == null && baseline == null)) {
-      if (edits[field] !== val) wbStampMeta(edits, [field], 'Property card');
+      if (edits[field] !== val) wbStampMeta(edits, [field], wbEditSrc());
       edits[field] = val;
       changed = true;
     } else if (edits.hasOwnProperty(field)) {
@@ -12839,7 +12870,7 @@ function saveModalEdits() {
         v = +v.toFixed(dp);
         const base = raw[field];
         if (base != null && Math.abs(+base - v) < Math.pow(10, -dp) / 2 + 1e-9) { if (edits.hasOwnProperty(field)) { delete edits[field]; changed = true; } return; }
-        if (edits[field] !== v) { wbStampMeta(edits, [field], 'Unit mix'); edits[field] = v; changed = true; }
+        if (edits[field] !== v) { wbStampMeta(edits, [field], wbEditSrc() === 'CoStar paste' ? 'CoStar paste' : 'Unit mix'); edits[field] = v; changed = true; }
       };
       const k = weeks == null ? 1 : Math.max(0, 1 - weeks / 52);
       if (mixChanged) {
@@ -12873,6 +12904,7 @@ function saveModalEdits() {
   }
 
   modalState.editing = false;
+  try { delete document.getElementById('modal-content').dataset.editSrc; } catch (e) {}
   // Tear down any prior map instance before re-rendering (the div will be replaced)
   if (modalState.map) {
     try { modalState.map.remove(); } catch (e) {}

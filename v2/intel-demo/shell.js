@@ -148,3 +148,5 @@
   new MutationObserver(tag).observe(box, { childList: true, attributes: true, attributeFilter: ['class'] });
   tag();
 })();
+// close the "edited" details when clicking anywhere else
+document.addEventListener('click', (e) => { if (!e.target.closest('.wbe')) document.querySelectorAll('.wbe-pop').forEach((p) => { p.hidden = true; }); });

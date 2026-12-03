@@ -145,6 +145,9 @@
       cr.innerHTML = `<nav aria-label="Breadcrumb"><button type="button" data-crumb="market">${esc(String(mk).replace(/ MSA$/, '') + ' MSA')}</button><i>›</i><button type="button" data-crumb="view">${esc(view)}</button><i>›</i><span>${esc(p.name || 'Property')}</span></nav>`
         + (n > 1 && i >= 0 ? `<div class="pc-step"><button type="button" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Previous property">‹</button><span>${(i + 1).toLocaleString()} of ${n.toLocaleString()}</span><button type="button" data-step="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Next property">›</button></div>` : '');
       head.prepend(cr);
+      // Dec 3: previous / next and Actions share the trail's row (no stacking)
+      const acts3 = head.querySelector('.modal-actions');
+      if (acts3) { const right = document.createElement('div'); right.className = 'pc-crright'; const st = cr.querySelector('.pc-step'); if (st) right.appendChild(st); right.appendChild(acts3); cr.appendChild(right); }
       cr.addEventListener('click', (e) => {
         const c = e.target.closest('[data-crumb]'), st = e.target.closest('[data-step]');
         if (st && !st.disabled) { const j = i + +st.dataset.step; if (list[j]) go(list[j], true); return; }

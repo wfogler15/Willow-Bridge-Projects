@@ -180,6 +180,7 @@
   function apply(p, sum, mix) {
     const root = $('#modal-content'); const got = [], same = [];
     const note = (label, changed) => (changed ? got : same).push(label);
+    root.dataset.editSrc = 'CoStar paste';   // Dec 3: saved fields are tagged as coming from a CoStar paste
     note('Units', setInput(root.querySelector('[data-field="units"]'), sum.units));
     note('Occupancy', setInput(root.querySelector('[data-field="vacancy"][data-invert]'), sum.occ));
     note('Stories', setInput(root.querySelector('[data-field="stories"]'), sum.stories));
