@@ -130,7 +130,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 .agd-h h3{margin:0;font:600 13px var(--font);color:var(--ink)}
 .agd-h span{display:flex;gap:10px}
 .agd-tip{margin:2px 0 8px}
-.agi{display:grid;grid-template-columns:76px minmax(0,1fr) auto 18px;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--hair)}
+.agi{display:grid;grid-template-columns:76px minmax(0,1fr) auto 58px;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--hair)}
 .agi:first-of-type{border-top:0}
 .agi.off{opacity:.45}
 .agi-uw{border:0;background:none;padding:2px 0;text-align:left;font:500 12px var(--font);color:var(--faint);cursor:pointer}
@@ -146,6 +146,9 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 .agi-st{border:0;background:none;font:500 12px var(--font);color:var(--ink2);padding:1px 0;cursor:pointer}
 .agi-x{border:0;background:none;padding:0;font-size:16px;line-height:1;color:var(--faint);cursor:pointer}
 .agi-x:hover{color:#9E3B36}
+.agi-ctl{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.agi-mv{border:0;background:none;padding:0;font-size:13px;line-height:1;color:var(--faint);cursor:pointer}
+.agi-mv:hover:not(:disabled){color:var(--ink)}.agi-mv:disabled{opacity:.3;cursor:default}
 .agd-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
 .agd-add input{flex:1 1 180px;min-width:0;height:30px;border:1px solid var(--rule);border-radius:6px;padding:0 10px;font:400 12.5px var(--font);color:var(--ink);outline:none}
 .agd-add input:focus{border-color:var(--ink)}
@@ -187,6 +190,8 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 #err{border-left:3px solid var(--brick);text-align:left}
 
 /* track and view toggles in the band (same look as the market toggle) */
+.szt{border:0;background:none;padding:0 14px 0 0;height:24px;font:13px var(--font);color:var(--muted);cursor:pointer;white-space:nowrap;flex:none}
+.szt:hover{color:var(--ink)}
 .trk{display:inline-flex;gap:16px;font:13px var(--font);flex:none;margin-right:10px;padding-right:18px;border-right:1px solid var(--rule)}
 .trk button{border:0;background:none;padding:0;height:24px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap}
 .trk button:hover{color:var(--ink)}
@@ -304,7 +309,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202611192200"></script>
+<script src="../shared/wb.js?v=202612031826"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -364,7 +369,8 @@ const plural = (n, w, ws) => n + " " + (n === 1 ? w : (ws || w + "s"));
 const monthsTo = s => { if(!s) return null; const [y, m] = s.split("-").map(Number), [ty, tm] = today.split("-").map(Number); return (y - ty) * 12 + (m - tm); };
 /* markets come from core.markets (via WB), so a new market shows up here without code changes */
 const MKT = new Proxy({}, {get: (o, id) => typeof id === "string" ? WB.marketLabel(id) : undefined});
-const MORDER = () => WB.markets.map(m => m.id);
+const HIDE_MKTS = new Set(["ftl"]);   /* Will, Dec 3 2026: Radar tracks Denver and Phoenix only */
+const MORDER = () => WB.markets.map(m => m.id).filter(id => !HIDE_MKTS.has(id));
 const mIdx = id => { const i = MORDER().indexOf(id); return i < 0 ? 99 : i; };
 const marketsIn = list => [...new Set(list.map(p => p.market_id))].sort((a, b) => mIdx(a) - mIdx(b));
 
@@ -375,7 +381,7 @@ const entState = p => isDriver(p) || p.watch || !p.hearing_date ? "watch" : p.he
 const VER = {unverified: "Not verified", verified: "Verified moving", stalled: "Stalled", delivered: "Delivered"};
 const VCLS = {unverified: "", verified: "s-ok", stalled: "s-warn", delivered: ""};
 const onMap = p => live(p) && p.lat != null && p.lng != null && (p.track !== "construction" || p.verification === "verified");
-const TRACK_LABEL = {week: "This week", all: "Everything", entitlement: "Entitlements", construction: "Under construction", stalled: "Stalled"};
+const TRACK_LABEL = {week: "Agenda", all: "Everything", entitlement: "Entitlements", construction: "Under construction", stalled: "Stalled"};
 const inTrack = p => track === "all" || p.track === track;
 const TRACK_ORDER = {stalled: 0, entitlement: 1, construction: 2};
 
@@ -385,8 +391,8 @@ const store = {get(k){ try{ return localStorage.getItem("wbv2:dev:" + k); }catch
 const qs = new URLSearchParams(location.search);
 let track = qs.get("track") || store.get("track") || "construction";
 if(!["week", "all", "entitlement", "construction", "stalled"].includes(track)) track = "construction";
-let mkt = WB.getMarket();
-const inMkt = p => mkt === "all" || p.market_id === mkt;
+let mkt = WB.getMarket(); if(HIDE_MKTS.has(mkt)) mkt = "all";
+const inMkt = p => mkt === "all" ? !HIDE_MKTS.has(p.market_id) : p.market_id === mkt;
 
 /* ---------- this week: highlights for the Thursday meeting ----------
    A week runs Thursday to Wednesday and is named by its meeting (the Thursday after). Candidates come from the data:
@@ -487,7 +493,7 @@ function weekItems(m, w = week){
 const upcoming = (m, w = week) => P.filter(p => live(p) && p.track === "entitlement" && p.market_id === m && p.hearing_date && p.hearing_date >= w && p.hearing_date <= addDays(w, 13))
   .sort((a, b) => a.hearing_date.localeCompare(b.hearing_date) || a.name.localeCompare(b.name));
 function setWeek(w){
-  week = !w || w > curWeek ? curWeek : w;
+  week = !w || w > curWeek ? curWeek : w; agWeek = week;
   try { const u = new URL(location.href); if(week === curWeek) u.searchParams.delete("week"); else u.searchParams.set("week", week); history.replaceState(null, "", u); } catch(e){}
   rebuild(); if(!$("#list").hidden) renderList();
 }
@@ -543,14 +549,15 @@ const perRow = m => {
 };
 
 /* ---------- Thursday agenda: stalled sites and old deals to run through with the manager; one is the week's underwrite ---------- */
-let agWeek = curWeek;
+let agWeek = week;
 const PDB = () => sb.schema("pipeline");
 const AG_STATUS = {planned: "Planned", underwritten: "Underwritten", discussed: "Discussed", dropped: "Dropped"};
 const agFor = (w, m) => AG.filter(a => a.meeting_on === w && (!m || a.market_id === m)).sort((a, b) => (a.role === "underwrite" ? 0 : 1) - (b.role === "underwrite" ? 0 : 1) || (a.rank || 0) - (b.rank || 0) || String(a.created_at).localeCompare(String(b.created_at)));
 const agHas = (w, pid) => AG.some(a => a.meeting_on === w && a.project_id === pid);
-const agName = a => a.item_type === "stalled" ? ((P.find(p => p.id === a.project_id) || {}).name || "Radar project") : ((DEALS.find(d => d.id === a.deal_id) || {}).name || "Deal");
+const agName = a => a.item_type === "topic" ? (a.title || "Topic") : a.item_type === "stalled" ? ((P.find(p => p.id === a.project_id) || {}).name || "Radar project") : ((DEALS.find(d => d.id === a.deal_id) || {}).name || "Deal");
 const agSub = a => {
-  if(a.item_type === "stalled"){ const p = P.find(x => x.id === a.project_id) || {}; return ["Stalled", p.units ? fNum(p.units) + " units" : "", p.hearing_date ? "last action " + fMonth(p.hearing_date) : ""].filter(Boolean).join(" · "); }
+  if(a.item_type === "topic") return "Topic";
+  if(a.item_type === "stalled"){ const p = P.find(x => x.id === a.project_id) || {}; return [MKT[p.market_id], TRACK_LABEL[p.track] || "Radar", p.units ? fNum(p.units) + " units" : "", p.hearing_date ? (p.track === "stalled" ? "last action " + fMonth(p.hearing_date) : "hearing " + fShort(p.hearing_date)) : ""].filter(Boolean).join(" · "); }
   const d = DEALS.find(x => x.id === a.deal_id) || {};
   return ["Old deal", d.kind === "asset" ? "Investment" : "Development", d.units ? fNum(d.units) + " units" : d.acres ? fNum(d.acres) + " ac" : "", d.stage ? d.stage.charAt(0).toUpperCase() + d.stage.slice(1) : ""].filter(Boolean).join(" · ");
 };
@@ -578,10 +585,26 @@ async function agUnderwrite(id){
   if(others.length){ const { error } = await PDB().from("meeting_agenda").update({role: "discuss"}).in("id", others); if(error){ WB.toast("Couldn't save: " + error.message, 5000); return; } }
   return agWrite(t => t.update({role: "underwrite"}).eq("id", id));
 }
+function agAddTopic(title, m){
+  title = String(title || "").trim(); if(!title) return;
+  const market = m || (mkt !== "all" ? mkt : MORDER()[0]);
+  return agWrite(t => t.insert({meeting_on: agWeek, market_id: market, item_type: "topic", title, rank: agFor(agWeek).length + 1}), "Added.");
+}
+async function agMove(id, dir){
+  const a = AG.find(x => x.id === id); if(!a) return;
+  const list = agFor(a.meeting_on, a.market_id), i = list.findIndex(x => x.id === id), j = i + dir;
+  if(i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  for(let n = 0; n < list.length; n++){ if(list[n].rank !== n + 1){ const { error } = await PDB().from("meeting_agenda").update({rank: n + 1}).eq("id", list[n].id); if(error){ WB.toast("Couldn't save: " + error.message, 5000); return; } } }
+  await loadAG(); rerender();
+}
+const agPick = m => P.filter(p => live(p) && (m ? p.market_id === m : !HIDE_MKTS.has(p.market_id))).sort((a, b) => a.name.localeCompare(b.name));
 /* open items from the previous meeting that weren't discussed */
-const agCarry = m => agFor(addDays(agWeek, -7), m).filter(a => a.status === "planned" || a.status === "underwritten").filter(a => !AG.some(b => b.meeting_on === agWeek && ((a.project_id && b.project_id === a.project_id) || (a.deal_id && b.deal_id === a.deal_id))));
+/* the last meeting that had an agenda (one or two weeks back, so a skipped holiday week still carries) */
+const agPrev = m => [-7, -14].map(d => agFor(addDays(agWeek, d), m)).find(l => l.length) || [];
+const agCarry = m => agPrev(m).filter(a => a.status === "planned" || a.status === "underwritten").filter(a => !AG.some(b => b.meeting_on === agWeek && ((a.project_id && b.project_id === a.project_id) || (a.deal_id && b.deal_id === a.deal_id))));
 function agCarryForward(m){
-  const rows = agCarry(m).map((a, n) => ({meeting_on: agWeek, market_id: a.market_id, item_type: a.item_type, project_id: a.project_id, deal_id: a.deal_id, role: a.role, status: a.status, note: a.note, rank: agFor(agWeek).length + n + 1}));
+  const rows = agCarry(m).map((a, n) => ({meeting_on: agWeek, market_id: a.market_id, item_type: a.item_type, project_id: a.project_id, deal_id: a.deal_id, title: a.title, role: a.role, status: a.status, note: a.note, rank: agFor(agWeek).length + n + 1}));
   if(rows.length) agWrite(t => t.insert(rows), "Brought forward " + plural(rows.length, "item") + ".");
 }
 function agText(m){
@@ -591,36 +614,40 @@ function agText(m){
 const oldDeals = m => DEALS.filter(d => (!m || d.market_id === m) && ["passed", "lost", "dead", "closed", "monitor"].includes(d.stage)).sort((a, b) => a.name.localeCompare(b.name));
 function agendaHtml(m){
   const items = agFor(agWeek, m), carry = agCarry(m), uw = items.find(a => a.role === "underwrite");
-  const nav = '<button type="button" class="lnk" data-agwk="-7">‹</button><button type="button" class="lnk" data-agwk="7">›</button>' + (agWeek !== curWeek ? '<button type="button" class="lnk" data-agwk="0">This week</button>' : "");
-  const row = a => {
-    const open = a.item_type === "stalled" ? '<button type="button" class="agi-name" data-open="' + a.project_id + '">' + esc(agName(a)) + "</button>"
+  const nav = track === "week" ? "" : '<button type="button" class="lnk" data-agwk="-7">‹</button><button type="button" class="lnk" data-agwk="7">›</button>' + (agWeek !== curWeek ? '<button type="button" class="lnk" data-agwk="0">This week</button>' : "");
+  const row = (a, n) => {
+    const open = a.item_type === "topic" ? '<span class="agi-name">' + esc(agName(a)) + "</span>"
+      : a.item_type === "stalled" ? '<button type="button" class="agi-name" data-open="' + a.project_id + '">' + esc(agName(a)) + "</button>"
       : '<a class="agi-name" href="../pipeline/?deal=' + encodeURIComponent(a.deal_id) + '&edit=1" target="_blank" rel="noopener">' + esc(agName(a)) + "</a>";
     return '<div class="agi' + (a.status === "dropped" ? " off" : "") + '">'
       + '<button type="button" class="agi-uw' + (a.role === "underwrite" ? " on" : "") + '" data-aguw="' + a.id + '" title="' + (a.role === "underwrite" ? "This week's underwrite" : "Make this the week's underwrite") + '">' + (a.role === "underwrite" ? "Underwrite" : "Discuss") + "</button>"
       + '<div class="agi-main">' + open + '<span class="agi-sub">' + esc(agSub(a)) + "</span>"
       + '<input class="agi-note" data-agnote="' + a.id + '" value="' + esc(a.note || "") + '" placeholder="What do we want to answer?"></div>'
       + '<select class="agi-st" data-agst="' + a.id + '" aria-label="Status">' + Object.entries(AG_STATUS).map(([k, l]) => '<option value="' + k + '"' + (k === a.status ? " selected" : "") + ">" + l + "</option>").join("") + "</select>"
-      + '<button type="button" class="agi-x" data-agdel="' + a.id + '" title="Remove from the agenda">×</button></div>';
+      + '<span class="agi-ctl"><button type="button" class="agi-mv" data-agmv="-1" data-agid="' + a.id + '" title="Move up"' + (n === 0 ? " disabled" : "") + '>↑</button><button type="button" class="agi-mv" data-agmv="1" data-agid="' + a.id + '" title="Move down"' + (n === items.length - 1 ? " disabled" : "") + '>↓</button>'
+      + '<button type="button" class="agi-x" data-agdel="' + a.id + '" title="Remove from the agenda">×</button></span></div>';
   };
-  return '<section class="agd"><div class="agd-h"><h3>Thursday agenda · ' + esc(fShort(agWeek)) + "</h3><span>" + nav + "</span></div>"
+  const dl = agPick(m).map(p => '<option value="' + esc(p.name) + '">' + esc("Radar · " + (TRACK_LABEL[p.track] || "") + (m ? "" : " · " + MKT[p.market_id])) + "</option>").join("")
+    + oldDeals(m).map(d => '<option value="' + esc(d.name) + '">' + esc("Old deal · " + (d.kind === "asset" ? "Investment" : "Development") + " · " + d.stage) + "</option>").join("");
+  return '<section class="agd"><div class="agd-h"><h3>Thursday agenda · ' + esc(fShort(agWeek)) + (m ? " · " + esc(MKT[m]) : "") + "</h3><span>" + nav + "</span></div>"
     + (items.length ? (uw ? "" : '<p class="meta agd-tip">Pick one item as the week\'s underwrite.</p>') + items.map(row).join("")
-      : '<p class="meta agd-tip">Nothing on this meeting\'s agenda yet. Add stalled sites with “+ Agenda” below, or an old deal here. Aim for one underwrite a week, an old deal or a stalled site.</p>')
-    + '<div class="agd-add"><input list="agDeals" id="agDealIn" placeholder="Add an old deal…" autocomplete="off"><datalist id="agDeals">'
-    + oldDeals(m).map(d => '<option value="' + esc(d.name) + '" data-id="' + d.id + '">' + esc((d.kind === "asset" ? "Investment" : "Development") + " · " + d.stage) + "</option>").join("") + "</datalist>"
-    + (carry.length ? '<button type="button" class="lnk" data-agcarry>Bring forward ' + plural(carry.length, "open item") + " from " + esc(fShort(addDays(agWeek, -7))) + "</button>" : "")
+      : '<p class="meta agd-tip">Nothing on this meeting\'s agenda yet. Add a Radar project, an old deal or a topic below.</p>')
+    + '<div class="agd-add"><input list="agOpts" id="agIn" data-m="' + esc(m || "") + '" placeholder="Add a Radar project or old deal, or type a topic and press Enter" autocomplete="off"><datalist id="agOpts">' + dl + "</datalist>"
+    + (carry.length ? '<button type="button" class="lnk" data-agcarry>Bring forward ' + plural(carry.length, "open item") + " from the last meeting</button>" : "")
     + (items.length ? '<button type="button" class="lnk" data-agcopy>Copy agenda</button>' : "") + "</div></section>";
 }
 
 /* ---------- shell: band with Map / Data log, the track toggle and the market toggle ---------- */
 const band = WB.band({title: "Radar", tabs: '<button type="button" class="on" data-t="map" role="tab">Map</button><button type="button" data-t="list" role="tab">Data log</button>'});
 const trk = document.createElement("div"); trk.className = "trk"; trk.setAttribute("role", "group"); trk.setAttribute("aria-label", "Report");
-trk.innerHTML = '<button type="button" data-k="week">This week</button><button type="button" data-k="all">All</button><button type="button" data-k="construction">Under construction</button><button type="button" data-k="entitlement">Entitlements</button><button type="button" data-k="stalled">Stalled</button>';
+trk.innerHTML = '<button type="button" data-k="week">Agenda</button><button type="button" data-k="all">All</button><button type="button" data-k="construction">Under construction</button><button type="button" data-k="entitlement">Entitlements</button><button type="button" data-k="stalled">Stalled</button>';
 band.querySelector(".acts").prepend(trk);
-{ const sz = document.createElement("button"); sz.type = "button"; sz.className = "b";
+{ const sz = document.createElement("button"); sz.type = "button"; sz.className = "szt";
   sz.title = allSizes ? "Showing every project, including " + outOfScope + " outside the institutional scope" : outOfScope + " projects hidden: rentals under 100 units, for-sale under 200, all-affordable";
-  sz.textContent = allSizes ? "All projects" : "Institutional only"; sz.setAttribute("aria-pressed", String(!allSizes));
+  sz.textContent = allSizes ? "All sizes" : "Institutional only"; sz.setAttribute("aria-pressed", String(!allSizes));
   sz.onclick = () => { try { localStorage.setItem("wbv2:dev:allSizes", allSizes ? "0" : "1"); } catch(e){} location.reload(); };
   band.querySelector(".acts").prepend(sz); }
+band.querySelectorAll("select.wb-mkt option").forEach(o => { if(HIDE_MKTS.has(o.value)) o.remove(); });
 const paintTrk = () => trk.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === track));
 paintTrk();
 trk.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if(!b || b.dataset.k === track) return; setTrack(b.dataset.k); });
@@ -741,8 +768,9 @@ function renderWeekCover(m, nav){
     [n("stalled"), "project stalled", "projects stalled"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
   const inv = items.filter(i => i.cat === "sale"), vol = inv.reduce((t, i) => t + (+i.c.sale_price || 0), 0);
   const dec = items.filter(i => i.cat === "approved" || i.cat === "denied").length;
-  return eyebrow(null, m) + nav + '<p class="meta wknav">' + weekNav() + '<button type="button" class="lnk" data-curate>Edit the list</button></p>'
-    + '<div class="hd"><h1>' + (week === curWeek ? "This week in " : "Week of " + fShort(addDays(week, -7)) + " in ") + esc(MKT[m]) + "</h1><h2>"
+  return eyebrow(null, m) + nav + '<p class="meta wknav">' + weekNav() + '<button type="button" class="lnk" data-curate>Edit the news</button><button type="button" class="lnk" data-hist>History</button></p>'
+    + agendaHtml(m)
+    + '<div class="hd"><h1>' + (week === curWeek ? "News since the last meeting" : "News, week of " + fShort(addDays(week, -7))) + "</h1><h2>"
     + (sum ? esc(sum) + "." : "A quiet week: no decisions, sales or starts logged yet.") + "</h2></div>"
     + '<div class="figs3"><div><b>' + (vol ? fMoney(vol) : "–") + "</b><span>Investment sales · " + inv.length + "</span></div><div><b>" + dec + "</b><span>Approvals and denials</span></div><div><b>" + up.length + "</b><span>Hearings in the next two weeks</span></div></div>"
     + (shown.length ? '<div class="hl-list">' + shown.map(hlRowHtml).join("") + "</div>" : "")
@@ -881,7 +909,7 @@ function renderCase(p, top){
     if(p.affordable) tags.push("<span>" + esc(p.affordable) + "</span>");
   }
   if(p.review === "new") tags.push('<span class="t-new">New</span>');
-  const agl = p.track === "stalled" ? '<a data-agadd="' + p.id + '">' + (agHas(agWeek, p.id) ? "On the " + esc(fShort(agWeek)) + " agenda ✓" : "+ Thursday agenda") + "</a>" : "";
+  const agl = '<a data-agadd="' + p.id + '">' + (agHas(agWeek, p.id) ? "On the " + esc(fShort(agWeek)) + " agenda ✓" : "+ Thursday agenda") + "</a>";
   const head = eyebrow(p) + '<div class="hd"><div class="top"><h1>' + esc(p.name) + '</h1><span class="tacts">' + agl + '<a data-edit="' + p.id + '">Edit</a></span></div><h2>' + esc([p.place, p.address && p.address !== p.name ? p.address : ""].filter(Boolean).join(" · ")) + '</h2><div class="tags">' + tags.join("") + "</div></div>";
   const srcs = (p.sources || []).filter(s => s && s.url).map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label || "Source") + "</a>").join(" · ");
   if(p.track !== "construction"){
@@ -1062,11 +1090,13 @@ $("#slide").addEventListener("click", e => {
   const aa = e.target.closest("[data-agadd]"); if(aa){ e.stopPropagation(); agAddProject(aa.dataset.agadd); return; }
   const uw = e.target.closest("[data-aguw]"); if(uw){ agUnderwrite(uw.dataset.aguw); return; }
   const ad = e.target.closest("[data-agdel]"); if(ad){ agWrite(t => t.delete().eq("id", ad.dataset.agdel)); return; }
-  const aw = e.target.closest("[data-agwk]"); if(aw){ agWeek = +aw.dataset.agwk ? addDays(agWeek, +aw.dataset.agwk) : curWeek; rerender(); return; }
+  const aw = e.target.closest("[data-agwk]"); if(aw){ const w = +aw.dataset.agwk ? addDays(agWeek, +aw.dataset.agwk) : curWeek; if(track === "week") setWeek(w); else { agWeek = w; rerender(); } return; }
+  const mv = e.target.closest("[data-agmv]"); if(mv){ agMove(mv.dataset.agid, +mv.dataset.agmv); return; }
   if(e.target.closest("[data-agcarry]")){ const s = curSlide(); agCarryForward(s && s.m); return; }
   if(e.target.closest("[data-agcopy]")){ const s = curSlide(), txt = agText(s && s.m); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => WB.toast("Agenda copied."), () => WB.toast("Couldn't copy.")); return; }
   const wk = e.target.closest("[data-wk]"); if(wk){ setWeek(+wk.dataset.wk ? addDays(week, +wk.dataset.wk) : curWeek); return; }
-  if(e.target.closest("[data-curate]")){ setList(true); return; }
+  if(e.target.closest("[data-curate]")){ lper = "week"; setList(true); return; }
+  if(e.target.closest("[data-hist]")){ lper = "month"; histMonth = week.slice(0, 7); setList(true); return; }
   const op = e.target.closest("[data-open]"); if(op){ const p = P.find(x => x.id === op.dataset.open); if(p) openCase(p); return; }
   const g = e.target.closest("[data-go]"); if(g){ extra = null; go(+g.dataset.go); return; }
   const ed = e.target.closest("[data-edit]"); if(ed){ openEditor(P.find(p => p.id === ed.dataset.edit)); return; }
@@ -1076,9 +1106,13 @@ $("#slide").addEventListener("click", e => {
 $("#slide").addEventListener("change", e => {
   const st = e.target.closest("[data-agst]"); if(st){ agWrite(t => t.update({status: st.value}).eq("id", st.dataset.agst)); return; }
   const nt = e.target.closest("[data-agnote]"); if(nt){ const a = AG.find(x => x.id === nt.dataset.agnote); if(a && (a.note || "") !== nt.value.trim()) agWrite(t => t.update({note: nt.value.trim() || null}).eq("id", a.id)); return; }
-  if(e.target.id === "agDealIn"){ const v = e.target.value.trim(), s = curSlide(), d = oldDeals(s && s.m).find(x => x.name === v) || DEALS.find(x => x.name === v); if(d){ e.target.value = ""; agAddDeal(d.id); } }
+  if(e.target.id === "agIn"){ const v = e.target.value.trim(), m = e.target.dataset.m || null, p = agPick(m).find(x => x.name === v), d = p ? null : oldDeals(m).find(x => x.name === v); if(p){ e.target.value = ""; agAddProject(p.id); } else if(d){ e.target.value = ""; agAddDeal(d.id); } }
 });
-$("#slide").addEventListener("keydown", e => { if(e.key === "Enter" && e.target.closest("[data-agnote]")) e.target.blur(); });
+$("#slide").addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target.closest("[data-agnote]")) e.target.blur();
+  if(e.key === "Enter" && e.target.id === "agIn"){ const v = e.target.value.trim(), m = e.target.dataset.m || null;
+    if(v && !agPick(m).some(x => x.name === v) && !oldDeals(m).some(x => x.name === v)){ e.preventDefault(); e.target.value = ""; agAddTopic(v, m); } }
+});
 addEventListener("resize", () => { if(ready) camera(curSlide()); });
 
 /* ---------- fix parcel: click county parcels to set the outline; saved on the project ---------- */
@@ -1182,12 +1216,40 @@ function rowsNow(){
   return P.filter(p => inTrack(p) && inMkt(p) && st[2](p) && (!q || [p.name, p.place, p.address, p.developer, p.applicant, p.owner, p.case_no, p.request, p.note, p.evidence].some(v => v && String(v).toLowerCase().includes(q))));
 }
 /* This week in the data log: tick what goes on the slides, set the order, edit the one-liners */
-let wstat = "all";
+let wstat = "all", lper = "week", histMonth = week.slice(0, 7);
+const perPills = () => '<button type="button" data-lper="week" aria-pressed="' + (lper === "week") + '">Week</button><button type="button" data-lper="month" aria-pressed="' + (lper === "month") + '">Month</button><span class="lsep"></span>';
+const addMonths = (ym, n) => { const [y, m] = ym.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)); return t.toISOString().slice(0, 7); };
+/* History: every meeting in a month, what was on the agenda and what made the news slides */
+function renderHistList(){
+  $("#ladd").textContent = "Add an item"; $("#lmap").textContent = "Present";
+  const ms = mkt === "all" ? MORDER() : [mkt], [y, mo] = histMonth.split("-").map(Number);
+  const first = thuOnOrAfter(histMonth + "-01"), weeks = [];
+  for(let w = first; w.slice(0, 7) === histMonth; w = addDays(w, 7)) if(w <= curWeek) weeks.unshift(w);
+  const label = MONTHS[mo - 1] + " " + y;
+  $("#lstat").innerHTML = perPills() + '<button type="button" data-hm="-1">‹ ' + esc(MONTHS[(mo + 10) % 12]) + "</button>"
+    + (histMonth < curWeek.slice(0, 7) ? '<button type="button" data-hm="1">' + esc(MONTHS[mo % 12]) + " ›</button>" : "");
+  const cols = [["Meeting", 1], ["Market", .8], ["", .8], ["Item", 2.6], ["Notes", 3.6], ["Status", .9]];
+  const wsum = cols.reduce((t, c) => t + c[1], 0);
+  $("#lcg").innerHTML = cols.map(c => '<col style="width:' + (c[1] / wsum * 100).toFixed(2) + '%">').join("");
+  $("#lth").innerHTML = "<tr>" + cols.map(c => '<th style="cursor:default">' + c[0] + "</th>").join("") + "</tr>";
+  const q = lq.toLowerCase(), hit = (...v) => !q || v.some(x => x && String(x).toLowerCase().includes(q));
+  let n = 0;
+  $("#ltb").innerHTML = weeks.map(w => {
+    const rows = ms.flatMap(m => agFor(w, m).filter(a => hit(agName(a), a.note)).map(a => '<tr data-hw="' + w + '"><td></td><td>' + esc(MKT[m]) + "</td><td>Agenda" + (a.role === "underwrite" ? " · <b>Underwrite</b>" : "") + "</td><td><b>" + esc(agName(a)) + "</b><small>" + esc(agSub(a)) + "</small></td><td>" + esc(a.note || "") + "</td><td>" + esc(AG_STATUS[a.status] || "") + "</td></tr>")
+      .concat(weekItems(m, w).shown.filter(i => hit(i.title, i.line)).map(i => '<tr data-hw="' + w + '"><td></td><td>' + esc(MKT[m]) + '</td><td><span class="' + HCAT[i.cat][1] + '">' + esc(i.label || HCAT[i.cat][0]) + "</span></td><td><b>" + esc(i.title) + "</b></td><td>" + esc(i.line || "") + "</td><td></td></tr>")));
+    n += rows.length;
+    return '<tr class="grp"><td colspan="' + cols.length + '">Thursday, ' + esc(fDate(w)) + '<span><button type="button" class="lnk" data-openwk="' + w + '">Open this meeting</button></span></td></tr>'
+      + (rows.join("") || '<tr><td colspan="' + cols.length + '" class="empty">Nothing logged.</td></tr>');
+  }).join("") || '<tr><td colspan="' + cols.length + '" class="empty">No meetings this month.</td></tr>';
+  $("#ltitle").textContent = "Meeting history, " + label;
+  $("#lcount").textContent = plural(weeks.length, "meeting") + ", " + plural(n, "item") + ". Agenda items and the news that made the slides, week by week.";
+}
 function renderWeekList(){
+  if(lper === "month"){ renderHistList(); return; }
   $("#ladd").textContent = "Add an item"; $("#lmap").textContent = "Present";
   const ms = mkt === "all" ? MORDER() : [mkt], data = ms.map(m => [m, weekItems(m)]), all = data.flatMap(([, d]) => d.items);
   const F = {all: () => true, shown: i => i.shown, hidden: i => i.hidden};
-  $("#lstat").innerHTML = [["all", "All candidates"], ["shown", "On the slides"], ["hidden", "Hidden"]].map(([k, l]) => '<button type="button" data-ws="' + k + '" aria-pressed="' + (wstat === k) + '">' + l + "<i>" + all.filter(F[k]).length + "</i></button>").join("")
+  $("#lstat").innerHTML = perPills() + [["all", "All candidates"], ["shown", "On the slides"], ["hidden", "Hidden"]].map(([k, l]) => '<button type="button" data-ws="' + k + '" aria-pressed="' + (wstat === k) + '">' + l + "<i>" + all.filter(F[k]).length + "</i></button>").join("")
     + '<span class="lsep"></span>' + weekNav().replace(/class="lnk"/g, "");
   const cols = [["", .35], ["", .35], ["Item", 2.3], ["What happened", 1.3], ["Size / price", .9], ["Why it matters (shows on the slide)", 3.6], ["Date", .65], ["", .75]];
   const wsum = cols.reduce((t, c) => t + c[1], 0);
@@ -1213,7 +1275,7 @@ function renderWeekList(){
     return '<tr class="grp"><td colspan="' + cols.length + '">' + esc(MKT[m]) + "<span>" + plural(d.shown.length, "item") + " on the slides" + (d.curated ? "" : ", picked automatically until you change something") + "</span></td></tr>"
       + (rows.map(i => rowHtml(i, d)).join("") || '<tr><td colspan="' + cols.length + '" class="empty">Nothing logged for this week.</td></tr>');
   }).join("");
-  $("#ltitle").textContent = week === curWeek ? "This week" : "Week of " + fShort(addDays(week, -7));
+  $("#ltitle").textContent = week === curWeek ? "News since the last meeting" : "News, week of " + fShort(addDays(week, -7));
   $("#lcount").textContent = weekLabel() + ". Tick what goes on the slides, set the order and edit the one-liners. Upcoming hearings are added to each cover automatically.";
 }
 function openAddItem(){
@@ -1276,6 +1338,8 @@ function setList(open){
   if(open){ if(picking) setPick(false); renderList(); }
 }
 $("#lstat").addEventListener("click", e => {
+  const lp = e.target.closest("[data-lper]"); if(lp){ lper = lp.dataset.lper; if(lper === "month") histMonth = week.slice(0, 7); renderList(); return; }
+  const hm = e.target.closest("[data-hm]"); if(hm){ histMonth = addMonths(histMonth, +hm.dataset.hm); renderList(); return; }
   const ws = e.target.closest("[data-ws]"); if(ws){ wstat = ws.dataset.ws; renderList(); return; }
   const wk = e.target.closest("[data-wk]"); if(wk){ setWeek(+wk.dataset.wk ? addDays(week, +wk.dataset.wk) : curWeek); return; }
   const b = e.target.closest("button[data-s]"); if(b){ lstat = b.dataset.s; renderList(); }
@@ -1287,7 +1351,8 @@ $("#ltb").addEventListener("change", async e => {
 });
 $("#ltb").addEventListener("keydown", e => { if(track === "week" && e.key === "Enter" && e.target.matches("[data-line]")){ e.preventDefault(); e.target.blur(); } });
 $("#ltb").addEventListener("click", async e => {
-  if(track !== "week") return; const tr = e.target.closest("tr[data-k]"); if(!tr) return;
+  if(track !== "week") return;
+  const ow = e.target.closest("[data-openwk]"); if(ow){ lper = "week"; setWeek(ow.dataset.openwk); setList(false); return; } const tr = e.target.closest("tr[data-k]"); if(!tr) return;
   const mv = e.target.closest("[data-mv]"); if(mv){ await moveItem(tr.dataset.m, tr.dataset.k, +mv.dataset.mv); return; }
   if(e.target.closest("[data-delman]")) await delManual(tr.dataset.k);
 });
