@@ -384,7 +384,7 @@
     };
     const go = (p) => {
       if (!p) return; list.hidden = true; inp.value = p.name || ''; inp.blur();
-      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: map.getPitch(), bearing: map.getBearing(), duration: 2200, essential: true, offset: [0, -Math.round(map.getContainer().clientHeight * 0.3)] });   // pin in the upper part so its card fits below
+      map.flyTo({ center: [+p.lng, +p.lat], zoom: 16.2, pitch: map.getPitch(), bearing: map.getBearing(), speed: 1.8, curve: 1.3, maxDuration: 1600, essential: true, offset: [0, -Math.round(map.getContainer().clientHeight * 0.3)] });   // pin in the upper part so its card fits below
       map.once('moveend', () => { if (byId.has(String(p.id))) openCard(byId.get(String(p.id)), [+p.lng, +p.lat]); });
     };
     inp.addEventListener('input', show); inp.addEventListener('focus', show);

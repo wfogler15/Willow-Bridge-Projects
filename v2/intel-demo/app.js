@@ -18669,6 +18669,35 @@ window.openMarketReportConfigModal = openMarketReportConfigModal;
   });
 })();
 
+// Market Map fills the screen under the filter line (no scrolling to see it); its title row is gone and the
+// legend doubles as the Existing / UC / Proposed switch, with the plotted count on top (Dec 3)
+function wbFitMarketMap() {
+  const el = document.getElementById('property-map');
+  if (!el || !el.offsetParent || el.closest('.panel.map-fullscreen')) return;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  const h = Math.max(460, Math.round(window.innerHeight - top - 18));
+  if (Math.abs(el.offsetHeight - h) < 4) return;
+  el.style.height = h + 'px';
+  try { if (window.__mmGL) window.__mmGL.resize(); } catch (e) {}
+  try { if (typeof propertyMap !== 'undefined' && propertyMap && propertyMap.invalidateSize) propertyMap.invalidateSize(); } catch (e) {}
+}
+(function () {
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(wbFitMarketMap, 120); });
+  // the map tab can open at any time: fit whenever the map becomes visible
+  const el = document.getElementById('property-map');
+  if (el && 'IntersectionObserver' in window) new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setTimeout(wbFitMarketMap, 30); }).observe(el);
+  const legend = document.querySelector('.map-class-legend'), chips = document.getElementById('market-map-status-toggle');
+  if (!legend || !chips) return;
+  const cnt = document.createElement('div'); cnt.className = 'map-legend-count'; legend.prepend(cnt);
+  const sync = () => {
+    legend.querySelectorAll('[data-st]').forEach((b) => { const c = chips.querySelector(`[data-status="${b.dataset.st}"]`); b.classList.toggle('off', !(c && c.classList.contains('active'))); b.title = (c && c.classList.contains('active') ? 'Hide ' : 'Show ') + b.textContent.trim().toLowerCase(); });
+    const n = document.querySelector('#map-prop-count strong'); cnt.textContent = n ? n.textContent + ' plotted' : '';
+  };
+  legend.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (!b) return; const c = chips.querySelector(`[data-status="${b.dataset.st}"]`); if (c) c.click(); setTimeout(sync, 0); });
+  const pc = document.getElementById('map-prop-count'); if (pc) new MutationObserver(sync).observe(pc, { childList: true, subtree: true, characterData: true });
+  chips.addEventListener('click', () => setTimeout(sync, 0)); sync();
+})();
+
 // Map fullscreen toggle — wires every .map-expand-btn so the user can press it
 // to pin the map panel to the entire viewport. Esc exits. Leaflet needs an
 // invalidateSize() nudge after the container resize so tiles re-paint correctly.

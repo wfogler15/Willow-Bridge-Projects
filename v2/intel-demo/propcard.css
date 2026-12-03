@@ -475,3 +475,13 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 .scx-edit .scx-picklist span { display: block; font: 400 12.5px Aptos, Inter, sans-serif; color: #6B6880; margin-top: 2px; }
 .scx-edit .scx-none { padding: 10px; font: 400 13px Aptos, Inter, sans-serif; color: #6B6880; }
 .scx-edit .scx-picked { font: 400 13.5px Aptos, Inter, sans-serif; color: #6B6880; }
+
+/* Market Map: no title row (the band above names the tab); legend is the status switch */
+.panel-header:has(#market-map-status-toggle) { display: none !important; }
+.panel.map-fullscreen .panel-header:has(#market-map-status-toggle) { display: none !important; }
+.map-class-legend .map-legend-count { font: 600 12px Aptos, Inter, sans-serif; color: #1f1650; margin: 0 0 6px; }
+.map-class-legend .map-legend-count:empty { display: none; }
+.map-class-legend button.map-class-legend-row { border: 0; background: none; padding: 2px 4px; margin: 0 -4px; border-radius: 6px; cursor: pointer; text-align: left; font: inherit; color: inherit; display: flex; align-items: center; gap: 6px; }
+.map-class-legend button.map-class-legend-row:hover { background: rgba(67,40,144,.07); }
+.map-class-legend button.map-class-legend-row.off { opacity: .4; }
+.map-class-legend button.map-class-legend-row.off .map-class-legend-dot { background: transparent !important; box-shadow: inset 0 0 0 1.5px #8a849e; }
