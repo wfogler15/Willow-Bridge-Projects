@@ -414,7 +414,7 @@ const HCAT = {
   denied: ["Denied", "c-warn", 90], approved: ["Approved", "c-ok", 85], rec: ["Recommended", "", 55], continued: ["Continued", "c-mut", 30], hearing: ["Hearing", "c-mut", 25],
   sale: ["Sale", "c-up", 70], land: ["Land sale", "c-up", 60],
   start: ["Started", "c-ok", 60], delivered: ["Delivered", "", 45], stalled: ["Stalled", "c-warn", 50], confirmed: ["Under construction", "c-mut", 15],
-  new: ["New case", "", 35], note: ["Note", "", 40],
+  new: ["New case", "", 35], note: ["Note", "", 40], agenda: ["Discuss", "", 45],
 };
 const TAG = {"c-ok": "t-ok", "c-warn": "t-warn", "c-up": "t-up"};
 const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/[\s,;:.]+\S*$/, "") + "…" : s; };
@@ -469,6 +469,18 @@ function buildCands(){
       auto: auto.filter(Boolean).join(" · "), url: c.source_url, score: inv ? 70 + Math.min(price / 1e7, 20) : 60 + Math.min(price / 5e6, 15)});
   });
   /* items added by hand on the page (or by the weekly search) for news that isn't in the data */
+  /* Thursday agenda rows (pipeline.meeting_agenda) join the same list; a project already in the week's news isn't listed twice */
+  AG.forEach(a => {
+    if(a.status === "dropped") return;
+    const p = a.item_type === "stalled" ? byId.get(a.project_id) || null : null;
+    if(a.item_type === "stalled" && !p) return;
+    if(p && out.some(i => i.week === a.meeting_on && i.p && i.p.id === p.id)) return;
+    if(p && HLROWS.some(r => r.week_of === a.meeting_on && r.project_id === p.id && String(r.item_key).startsWith("man:"))) return;
+    const d = a.item_type === "deal" ? DEALS.find(x => x.id === a.deal_id) || null : null;
+    out.push({key: "ag:" + a.id, agId: a.id, week: a.meeting_on, date: null, market: a.market_id, cat: "agenda", p,
+      label: a.role === "underwrite" ? "Underwrite" : a.item_type === "deal" ? "Old deal" : a.item_type === "topic" ? "Topic" : "Discuss",
+      title: agName(a), fig: p && p.units ? fNum(p.units) + " units" : d && d.units ? fNum(d.units) + " units" : "", auto: a.note || agSub(a), url: p ? src(p) : null, score: 45, ag: true});
+  });
   HLROWS.filter(r => String(r.item_key).startsWith("man:")).forEach(r => {
     const c = r.comp_id ? SALES.find(x => x.id === r.comp_id) : null;
     out.push({key: r.item_key, week: r.week_of, date: null, market: r.market_id, cat: HCAT[r.category] ? r.category : "note", p: r.project_id ? byId.get(r.project_id) || null : null, c,
@@ -485,7 +497,7 @@ function weekItems(m, w = week){
     return Object.assign({}, i, {title: r.title || i.title, line: r.line || i.auto || "", rank: r.rank == null ? null : r.rank, hidden: !!r.hidden, shown: false, pos: null});
   });
   const curated = items.some(i => i.rank != null);
-  const shown = curated ? items.filter(i => i.rank != null && !i.hidden).sort((a, b) => a.rank - b.rank)
+  const shown = curated ? items.filter(i => (i.rank != null || i.ag) && !i.hidden).sort((a, b) => (a.rank == null ? 999 : a.rank) - (b.rank == null ? 999 : b.rank))
     : autoPick(items.filter(i => !i.hidden && i.cat !== "confirmed" && i.cat !== "hearing").sort((a, b) => b.score - a.score));
   shown.forEach((i, n) => { i.shown = true; i.pos = n + 1; i.of = shown.length; });
   return {items, shown, curated};
@@ -523,7 +535,6 @@ async function delManual(k){
   if(error){ WB.toast("Couldn't delete: " + error.message, 5000); return; }
   await loadHL(); buildCands(); rebuild(); if(!$("#list").hidden) renderList(); WB.toast("Deleted.");
 }
-afterLoad = buildCands; buildCands();
 
 /* ---------- period filter (All / Under construction / Entitlements / Stalled): only projects with activity in the window ----------
    Activity = any dated step on the project: a logged event, a hearing, approval, verification, construction start, or the day it was found.
@@ -564,7 +575,7 @@ const agSub = a => {
 async function agWrite(fn, okMsg){
   const { error } = await fn(PDB().from("meeting_agenda"));
   if(error){ WB.toast("Couldn't save: " + error.message, 5000); return false; }
-  await loadAG(); rerender(); if(okMsg) WB.toast(okMsg); return true;
+  await loadAG(); buildCands(); if(track === "week"){ const k = idx; rebuild(); go(Math.min(k, SLIDES.length - 1)); } else rerender(); if(okMsg) WB.toast(okMsg); return true;
 }
 const rerender = () => { if(extra){ const el = $("#slide"); el.innerHTML = renderCase(extra.p); } else if(SLIDES[idx]){ const s = SLIDES[idx], el = $("#slide");
   el.innerHTML = s.t === "cover" ? renderCover(s.m) : s.t === "sale" ? renderSale(s) : s.t === "note" ? renderNote(s) : renderCase(s.p, s.h ? hlBlock(s.h) : ""); } };
@@ -596,7 +607,7 @@ async function agMove(id, dir){
   if(i < 0 || j < 0 || j >= list.length) return;
   [list[i], list[j]] = [list[j], list[i]];
   for(let n = 0; n < list.length; n++){ if(list[n].rank !== n + 1){ const { error } = await PDB().from("meeting_agenda").update({rank: n + 1}).eq("id", list[n].id); if(error){ WB.toast("Couldn't save: " + error.message, 5000); return; } } }
-  await loadAG(); rerender();
+  await loadAG(); buildCands(); rerender();
 }
 const agPick = m => P.filter(p => live(p) && (m ? p.market_id === m : !HIDE_MKTS.has(p.market_id))).sort((a, b) => a.name.localeCompare(b.name));
 /* open items from the previous meeting that weren't discussed */
@@ -636,6 +647,8 @@ function agendaHtml(m){
     + (carry.length ? '<button type="button" class="lnk" data-agcarry>Bring forward ' + plural(carry.length, "open item") + " from the last meeting</button>" : "")
     + (items.length ? '<button type="button" class="lnk" data-agcopy>Copy agenda</button>' : "") + "</div></section>";
 }
+
+afterLoad = buildCands; buildCands();   /* after the agenda helpers: the list includes agenda rows */
 
 /* ---------- shell: band with Map / Data log, the track toggle and the market toggle ---------- */
 const band = WB.band({title: "Radar", tabs: '<button type="button" class="on" data-t="map" role="tab">Map</button><button type="button" data-t="list" role="tab">Data log</button>'});
@@ -763,14 +776,13 @@ const hlBlock = h => '<section class="sec"><h3>This week · ' + h.pos + " of " +
   + (h.url ? '<p class="srcs"><a href="' + esc(h.url) + '" target="_blank" rel="noopener">Source</a></p>' : "") + "</section>";
 function renderWeekCover(m, nav){
   const {items, shown} = weekItems(m), up = upcoming(m);
-  const n = (...ks) => shown.filter(i => ks.includes(i.cat)).length;
+  const n = (...ks) => shown.filter(i => ks.includes(i.cat)).length;   /* agenda rows aren't counted as news */
   const sum = [[n("approved"), "approval"], [n("denied"), "denial"], [n("rec"), "recommendation"], [n("sale", "land"), "sale"], [n("start"), "start"], [n("delivered"), "delivery", "deliveries"],
     [n("stalled"), "project stalled", "projects stalled"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
   const inv = items.filter(i => i.cat === "sale"), vol = inv.reduce((t, i) => t + (+i.c.sale_price || 0), 0);
   const dec = items.filter(i => i.cat === "approved" || i.cat === "denied").length;
-  return eyebrow(null, m) + nav + '<p class="meta wknav">' + weekNav() + '<button type="button" class="lnk" data-curate>Edit the news</button><button type="button" class="lnk" data-hist>History</button></p>'
-    + agendaHtml(m)
-    + '<div class="hd"><h1>' + (week === curWeek ? "News since the last meeting" : "News, week of " + fShort(addDays(week, -7))) + "</h1><h2>"
+  return eyebrow(null, m) + nav + '<p class="meta wknav">' + weekNav() + '<button type="button" class="lnk" data-curate>Edit the agenda</button><button type="button" class="lnk" data-additem>Add an item</button><button type="button" class="lnk" data-hist>History</button></p>'
+    + '<div class="hd"><h1>' + (week === curWeek ? "Agenda" : "Agenda, " + fShort(week)) + "</h1><h2>"
     + (sum ? esc(sum) + "." : "A quiet week: no decisions, sales or starts logged yet.") + "</h2></div>"
     + '<div class="figs3"><div><b>' + (vol ? fMoney(vol) : "–") + "</b><span>Investment sales · " + inv.length + "</span></div><div><b>" + dec + "</b><span>Approvals and denials</span></div><div><b>" + up.length + "</b><span>Hearings in the next two weeks</span></div></div>"
     + (shown.length ? '<div class="hl-list">' + shown.map(hlRowHtml).join("") + "</div>" : "")
@@ -836,7 +848,7 @@ function renderCover(m){
       + '<span class="ag-num">' + (p.units ? fNum(p.units) : "–") + '</span><span class="ag-num">' + (p.hearing_date ? fMonth(p.hearing_date) : "–") + "</span>"
       + '<button type="button" class="ag-add' + (on ? " on" : "") + '" data-agadd="' + p.id + '" title="' + (on ? "On the " + fShort(agWeek) + " agenda; click to remove" : "Add to the " + fShort(agWeek) + " agenda") + '">' + (on ? "On agenda" : "+ Agenda") + "</button></div>"; };
     const list = vis.length ? '<div class="agenda"><div class="ag-row ag4 ag-head"><span>Stalled sites (' + vis.length + ")</span><span>Units</span><span>Last action</span><span></span></div>" + vis.map(stRow).join("") + "</div>" : "";
-    return eyebrow(null, m) + nav + pr + agendaHtml(m) + '<div class="hd"><h1>Stalled</h1><h2>Sites that were entitled or started and then went quiet: approvals aging out, paused construction, owners who may sell. Possible acquisitions, and supply that may never show up.</h2></div>'
+    return eyebrow(null, m) + nav + pr + '<div class="hd"><h1>Stalled</h1><h2>Sites that were entitled or started and then went quiet: approvals aging out, paused construction, owners who may sell. Possible acquisitions, and supply that may never show up.</h2></div>'
       + '<div class="figs3"><div><b>' + vis.length + "</b><span>Stalled sites</span></div><div><b>" + fNum(units) + "</b><span>Approved units</span></div><div><b>" + (avgYrs == null ? "–" : avgYrs.toFixed(1)) + "</b><span>Years since last action, on average</span></div></div>"
       + perNote + list + (vis.length ? "" : '<p class="lead">' + (per === "all" ? "No stalled sites in this market yet." : "No stalled sites with activity " + PERIODS[per].toLowerCase() + ".") + "</p>")
       + '<p class="meta">Sand points with a red ring are stalled sites. Choose a row or a point to open it.</p>';
@@ -1096,6 +1108,7 @@ $("#slide").addEventListener("click", e => {
   if(e.target.closest("[data-agcopy]")){ const s = curSlide(), txt = agText(s && s.m); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => WB.toast("Agenda copied."), () => WB.toast("Couldn't copy.")); return; }
   const wk = e.target.closest("[data-wk]"); if(wk){ setWeek(+wk.dataset.wk ? addDays(week, +wk.dataset.wk) : curWeek); return; }
   if(e.target.closest("[data-curate]")){ lper = "week"; setList(true); return; }
+  if(e.target.closest("[data-additem]")){ openAddItem(); return; }
   if(e.target.closest("[data-hist]")){ lper = "month"; histMonth = week.slice(0, 7); setList(true); return; }
   const op = e.target.closest("[data-open]"); if(op){ const p = P.find(x => x.id === op.dataset.open); if(p) openCase(p); return; }
   const g = e.target.closest("[data-go]"); if(g){ extra = null; go(+g.dataset.go); return; }
@@ -1267,7 +1280,7 @@ function renderWeekList(){
       + '<td><input class="wline" data-line value="' + esc(i.line) + '" placeholder="One line on why it matters" aria-label="Why it matters"></td>'
       + "<td>" + (i.date ? fShort(i.date) : "") + "</td>"
       + '<td style="white-space:nowrap;text-align:right">' + (i.shown ? '<button type="button" class="mv" data-mv="-1" title="Move up"' + (i.pos === 1 ? " disabled" : "") + '>↑</button><button type="button" class="mv" data-mv="1" title="Move down"' + (i.pos === d.shown.length ? " disabled" : "") + ">↓</button>" : "")
-      + (i.url ? '<a class="mv" href="' + esc(i.url) + '" target="_blank" rel="noopener" title="Source">↗</a>' : "") + (i.manual ? '<button type="button" class="mv" data-delman title="Delete this item">×</button>' : "") + "</td></tr>";
+      + (i.url ? '<a class="mv" href="' + esc(i.url) + '" target="_blank" rel="noopener" title="Source">↗</a>' : "") + (i.manual || i.ag ? '<button type="button" class="mv" data-delman title="Remove this item">×</button>' : "") + "</td></tr>";
   };
   $("#ltb").innerHTML = data.map(([m, d]) => {
     const rows = d.shown.concat(d.items.filter(i => !i.shown).sort((a, b) => b.score - a.score)).filter(F[wstat])
@@ -1275,16 +1288,19 @@ function renderWeekList(){
     return '<tr class="grp"><td colspan="' + cols.length + '">' + esc(MKT[m]) + "<span>" + plural(d.shown.length, "item") + " on the slides" + (d.curated ? "" : ", picked automatically until you change something") + "</span></td></tr>"
       + (rows.map(i => rowHtml(i, d)).join("") || '<tr><td colspan="' + cols.length + '" class="empty">Nothing logged for this week.</td></tr>');
   }).join("");
-  $("#ltitle").textContent = week === curWeek ? "News since the last meeting" : "News, week of " + fShort(addDays(week, -7));
+  $("#ltitle").textContent = week === curWeek ? "Agenda" : "Agenda, " + fShort(week);
   $("#lcount").textContent = weekLabel() + ". Tick what goes on the slides, set the order and edit the one-liners. Upcoming hearings are added to each cover automatically.";
 }
 function openAddItem(){
   const d = $("#dlg"), m0 = mkt === "all" ? MORDER()[0] : mkt;
-  d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgt" style="width:min(640px,100%)"><header><div><h2 id="dlgt">Add an item</h2><p>' + esc(weekLabel()) + '. For news that isn\'t in Radar or Sale Comps: a big lease, a policy change, a deal you heard about.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></header>'
+  d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgt" style="width:min(640px,100%)"><header><div><h2 id="dlgt">Add to the agenda</h2><p>' + esc(weekLabel()) + '. Pick a Radar project or old deal, or write a note for anything else: a big lease, a policy change, a deal you heard about.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></header>'
     + '<div class="body"><fieldset><div class="grid">'
     + '<label><span>Market</span><select id="h_m">' + WB.markets.map(x => '<option value="' + esc(x.id) + '"' + (x.id === m0 ? " selected" : "") + ">" + esc(x.short) + "</option>").join("") + "</select></label>"
     + '<label><span>Kind</span><select id="h_c">' + ["note", "approved", "denied", "sale", "land", "start", "delivered"].map(k => '<option value="' + k + '">' + HCAT[k][0] + "</option>").join("") + "</select></label><span></span>"
-    + '<label class="full"><span>Headline</span><input id="h_t" placeholder="e.g. Greystar buys 12 acres at Arapahoe and Yosemite"></label>'
+    + '<label class="full"><span>Radar project or old deal (optional)</span><input id="h_p" list="h_pl" placeholder="Start typing a name" autocomplete="off"><datalist id="h_pl">'
+    + agPick(null).map(p => '<option value="' + esc(p.name) + '">' + esc("Radar · " + (TRACK_LABEL[p.track] || "") + " · " + MKT[p.market_id]) + "</option>").join("")
+    + oldDeals(null).map(d => '<option value="' + esc(d.name) + '">' + esc("Old deal · " + MKT[d.market_id]) + "</option>").join("") + "</datalist></label>"
+    + '<label class="full"><span>Headline</span><input id="h_t" placeholder="Leave blank to use the project name"></label>'
     + '<label class="full"><span>Why it matters</span><textarea id="h_l" rows="2"></textarea></label>'
     + '<label class="full"><span>Link</span><input id="h_u" placeholder="https://"></label></div></fieldset></div>'
     + '<footer><span class="msg" id="dmsg"></span><span style="flex:1"></span><button type="button" class="btn ghost" data-close>Cancel</button><button type="button" class="btn primary" data-addhl>Add</button></footer></div>';
@@ -1293,8 +1309,15 @@ function openAddItem(){
   d.onclick = async e => {
     if(e.target === d || e.target.closest("[data-close]")){ d.hidden = true; return; }
     if(!e.target.closest("[data-addhl]")) return;
-    const m = $("#h_m").value, t = $("#h_t").value.trim();
-    if(!t){ $("#dmsg").textContent = "Give it a headline."; return; }
+    const m = $("#h_m").value, t = $("#h_t").value.trim(), pv = $("#h_p").value.trim();
+    const pp = pv && agPick(null).find(x => x.name === pv), dd = pv && !pp && oldDeals(null).find(x => x.name === pv);
+    if(pp || dd){
+      const row = {meeting_on: week, market_id: pp ? pp.market_id : dd.market_id, item_type: pp ? "stalled" : "deal", project_id: pp ? pp.id : null, deal_id: dd ? dd.id : null, note: $("#h_l").value.trim() || null, rank: agFor(week).length + 1};
+      const { error } = await PDB().from("meeting_agenda").insert(row);
+      if(error){ $("#dmsg").textContent = "Couldn't add: " + error.message; return; }
+      d.hidden = true; await loadAG(); buildCands(); rebuild(); if(!$("#list").hidden) renderList(); WB.toast("Added."); return;
+    }
+    if(!t){ $("#dmsg").textContent = "Pick a project or deal, or give it a headline."; return; }
     const key = "man:" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
     const s = curState(m);
     const { error } = await DB().from("weekly_highlights").insert({week_of: week, item_key: key, market_id: m, category: $("#h_c").value, title: t, line: $("#h_l").value.trim() || null, url: $("#h_u").value.trim() || null});
@@ -1354,7 +1377,7 @@ $("#ltb").addEventListener("click", async e => {
   if(track !== "week") return;
   const ow = e.target.closest("[data-openwk]"); if(ow){ lper = "week"; setWeek(ow.dataset.openwk); setList(false); return; } const tr = e.target.closest("tr[data-k]"); if(!tr) return;
   const mv = e.target.closest("[data-mv]"); if(mv){ await moveItem(tr.dataset.m, tr.dataset.k, +mv.dataset.mv); return; }
-  if(e.target.closest("[data-delman]")) await delManual(tr.dataset.k);
+  if(e.target.closest("[data-delman]")){ const k = tr.dataset.k; if(k.startsWith("ag:")){ await agWrite(t => t.delete().eq("id", k.slice(3)), "Removed."); renderList(); } else await delManual(k); }
 });
 $("#lq").addEventListener("input", e => { lq = e.target.value; renderList(); });
 const sortBy = th => { if(!th || track === "week") return; const k = th.dataset.k, c = COLS[track].find(x => x[0] === k); lsort = {k, d: lsort.k === k ? -lsort.d : (c[4] || k === "date" ? -1 : 1)}; renderList(); };
