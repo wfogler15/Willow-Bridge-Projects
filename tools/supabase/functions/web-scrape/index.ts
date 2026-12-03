@@ -1,5 +1,6 @@
 // web-scrape: reads tracked property websites and saves a snapshot per run (market.web_snapshots).
 // Runs daily from pg_cron (6:15am Mountain, with the scheduler key); the property card can also ask for one run of a single track (editors only).
+// The browser reader (GitHub Actions, tools/browser-reader) sends rendered pages here for sites whose units load after the page opens.
 // No Claude or third-party service involved: plain fetch + a reader per website platform.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -109,6 +110,34 @@ function readGeneric(html: string): Unit[] {
   const units = Object.values(out);
   return units.length >= 3 ? units : [];
 }
+// Rendered pages (from the browser reader, or sites that print units into the HTML): read the visible text.
+// Each "Unit 0308 … $1,595 … 745 sq ft" stretch becomes a unit; bedrooms come from the stretch or the floor plan heading above it.
+function readRendered(html: string): Unit[] {
+  const txt = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/gi, ' ').replace(/<[^>]+>/g, ' | ')
+    .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#36;/g, '$').replace(/\s+/g, ' ').replace(/(\s*\|\s*)+/g, ' | ');
+  const marks = [...txt.matchAll(/\b(?:Unit|Apt\.?|Apartment|Residence|Home)\s*(?:#|No\.?)?\s*:?\s*([A-Z]{0,2}-?\d{2,5}[A-Z]?(?:-\d{1,4})?)\b/g)];
+  const out: Record<string, Unit> = {};
+  for (let i = 0; i < marks.length; i++) {
+    const at = marks[i].index!, end = Math.min(marks[i + 1] ? marks[i + 1].index! : txt.length, at + 700);
+    const seg = txt.slice(at, end);
+    const pm = seg.match(/\$\s?(\d{1,2},?\d{3})(?:\.\d{2})?(?!\d)/); if (!pm) continue;
+    const rent = +pm[1].replace(/,/g, ''); if (rent < 500 || rent > 25000) continue;
+    // size and bedrooms: this unit's own text near its price, else the floor plan heading above it (not the next plan's heading)
+    const core = seg.slice(0, pm.index! + pm[0].length + 30), before = seg.slice(0, pm.index!), back = txt.slice(Math.max(0, at - 700), at);
+    const SF = /(\d,\d{3}|\d{3,4})\s*(?:sq\.?\s*ft\.?|sf\b|sqft|square\s+feet)/gi, BD = /\bstudio\b|\b(\d)\s*(?:bed(?:room)?s?|br|bd)\b/gi;
+    const last = (t: string, re: RegExp) => { const a = [...t.matchAll(re)]; return a.length ? a[a.length - 1] : null; };
+    const sm = core.match(new RegExp(SF.source, 'i')) || last(back, SF);
+    const sf = sm ? +sm[1].replace(/,/g, '') : null;
+    const bm = before.match(new RegExp(BD.source, 'i')) || last(back, BD);
+    const beds = bm ? (bm[1] ? +bm[1] : 0) : null;
+    const dm = core.match(/\b(?:avail(?:able)?\.?\s*(?:on|date)?:?\s*)?(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/i);
+    const available = dm ? `${dm[3].length === 2 ? '20' + dm[3] : dm[3]}-${dm[1].padStart(2, '0')}-${dm[2].padStart(2, '0')}` : (/\bavailable\s+now\b|\bnow\b/i.test(core) ? new Date().toISOString().slice(0, 10) : null);
+    const key = marks[i][1];
+    if (!out[key]) out[key] = { unit: key, beds, sf: sf && sf >= 250 && sf <= 6000 ? sf : null, rent, available };
+  }
+  const units = Object.values(out);
+  return units.length >= 3 ? units : [];
+}
 function platformOf(url: string, html: string): string | null {
   if (/greystar\.com/i.test(url)) return 'greystar';
   if (/sightmap\.com\/embed\/(?!api\.js)[a-z0-9]{6,}|["']?sightmap_?id["']?\s*[:=]\s*["'][a-z0-9]{6,}|data-sightmap(?:-embed)?-id=/i.test(html)) return 'sightmap';
@@ -121,7 +150,7 @@ async function readBy(platform: string, html: string): Promise<Unit[]> {
   if (platform === 'sightmap') { const u = await readSightMap(html).catch(() => []); return u.length ? u : readJonah(html).length ? readJonah(html) : readGeneric(html); }
   if (platform === 'jonah') return readJonah(html);
   if (platform === 'unit-rows') return readUnitRows(html);
-  return readGeneric(html);
+  const g = readGeneric(html); return g.length ? g : readRendered(html);
 }
 // the tracked link is often the home page: look for the floor plans / availability page it links to
 function unitPages(url: string, html: string): string[] {
@@ -179,7 +208,7 @@ function hintsOf(html: string): string[] {
 async function readSite(url: string, hint: string | null) {
   let html = await get(url), platform = hint;
   let units: Unit[] = [];
-  if (hint && hint !== 'generic') { units = await readBy(hint, html).catch(() => []); }
+  if (hint && hint !== 'generic' && hint !== 'browser') { units = await readBy(hint, html).catch(() => []); }
   if (!units.length) { platform = platformOf(url, html)!; units = await readBy(platform, html).catch(() => []); }
   let page = url;
   if (!units.length) {
@@ -198,7 +227,7 @@ async function runTrack(t: any) {
     const r = await readSite(t.url, t.platform);
     platform = r.platform;
     const units = r.units, html = r.html;
-    if (!units.length) throw new Error(platform === 'generic' ? 'Couldn’t find unit prices on this site. Try the page that lists available units.' : 'Read the page but found no units listed');
+    if (!units.length) throw new Error(platform === 'generic' ? 'Couldn’t find unit prices on this site. The browser reader will try it on its next run.' : 'Read the page but found no units listed. The browser reader will try it on its next run.');
     let sp = readSpecial(html);
     if (!sp.text) {   // many sites put the promotion only on the home page
       try { const home = await get(new URL('/', t.url).toString()); const h = readSpecial(home); if (h.text) sp = h; } catch (_) { /* optional */ }
@@ -207,7 +236,7 @@ async function runTrack(t: any) {
     await M.from('web_tracks').update({ platform, last_run_at: now, last_ok_at: now, last_error: null }).eq('id', t.id);
   } catch (e) {
     snap.error = String((e as Error).message || e).slice(0, 300);
-    await M.from('web_tracks').update({ platform, last_run_at: now, last_error: snap.error }).eq('id', t.id);
+    await M.from('web_tracks').update({ platform: t.platform === 'browser' ? 'browser' : platform, last_run_at: now, last_error: snap.error }).eq('id', t.id);
   }
   const { error } = await M.from('web_snapshots').insert(snap);
   if (error) throw error;
@@ -241,8 +270,8 @@ async function canEdit(req: Request, marketId: string): Promise<boolean> {
 async function isScheduler(req: Request): Promise<boolean> {
   const k = req.headers.get('x-cron-key') || '';
   if (!k) return false;
-  const { data } = await sb.schema('core').from('app_secrets').select('value').eq('name', 'web_scrape_cron_key').maybeSingle();
-  return !!data && data.value === k;
+  const { data } = await sb.schema('core').from('app_secrets').select('name, value').in('name', ['web_scrape_cron_key', 'browser_reader_key']);
+  return (data || []).some((d: any) => d.value === k);
 }
 
 Deno.serve(async (req) => {
@@ -264,6 +293,33 @@ Deno.serve(async (req) => {
     let i = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (i < urls.length) { const k = i++; out[k] = await testUrl(urls[k]); } }));
     return J({ results: out });
   }
+  // browser reader (GitHub Actions): which sites need a real browser, and saving what it saw
+  if (body.browser_list) {
+    const { data: ts } = await M.from('web_tracks').select('id, url, frequency, last_ok_at, last_error, last_run_at, platform, enabled').eq('enabled', true);
+    const want = (ts || []).filter((t: any) => t.platform === 'browser' || (t.last_error && !/^Stopped:/.test(t.last_error)) || (!t.last_ok_at && t.last_run_at))
+      .filter((t: any) => t.frequency !== 'once' || !t.last_ok_at);
+    return J({ tracks: want.map((t: any) => ({ id: t.id, url: t.url })) });
+  }
+  if (body.browser_ingest) {
+    const b = body.browser_ingest, now = new Date().toISOString();
+    const { data: t } = await M.from('web_tracks').select('*').eq('id', b.track_id).maybeSingle();
+    if (!t) return J({ error: 'unknown track' }, 404);
+    const html = String(b.html || ''), extras: string[] = Array.isArray(b.extras) ? b.extras.map(String) : [];
+    let units: Unit[] = [], how = 'browser';
+    for (const p of [platformOf(t.url, html) || 'generic', 'generic']) { units = await readBy(p, html).catch(() => []); if (units.length) { how = 'browser:' + p; break; } }
+    if (!units.length) for (const x of extras) { const u = readGeneric(x); const v = u.length ? u : readRendered(x); if (v.length > units.length) { units = v; how = 'browser:feed'; } }
+    let snap: any = { track_id: t.id, property_id: t.property_id, market_id: t.market_id, ok: units.length > 0 };
+    if (units.length) {
+      let sp = readSpecial(html); for (const x of extras) { if (sp.text) break; sp = readSpecial(x); }
+      snap = { ...snap, units, specials: sp.text, weeks_free: sp.weeks, summary: summarize(units) };
+      await M.from('web_tracks').update({ platform: 'browser', last_run_at: now, last_ok_at: now, last_error: null }).eq('id', t.id);
+    } else {
+      snap.error = b.error ? String(b.error).slice(0, 300) : 'The browser opened the page but found no unit prices';
+      await M.from('web_tracks').update({ last_run_at: now, last_error: snap.error }).eq('id', t.id);
+    }
+    const { error } = await M.from('web_snapshots').insert(snap); if (error) throw error;
+    return J({ id: t.id, ok: snap.ok, units: units.length, how, error: snap.error || null });
+  }
   if (Array.isArray(body.track_ids)) {   // maintenance: read specific tracks now (scheduler key only)
     const { data: ts } = await M.from('web_tracks').select('*').in('id', body.track_ids.slice(0, 10));
     for (const t of ts || []) { try { results.push(await runTrack(t)); } catch (e) { results.push({ id: t.id, error: String(e) }); } }
@@ -274,6 +330,7 @@ Deno.serve(async (req) => {
   for (const t of tracks || []) {
     const gapH = t.last_run_at ? (Date.now() - Date.parse(t.last_run_at)) / 36e5 : 1e9;
     if (t.frequency === 'once') continue;   // read-once tracks only run on "Read now"
+    if (t.platform === 'browser') continue;   // read by the browser reader (GitHub Actions) instead
     if (gapH < (t.frequency === 'weekly' ? 6.5 * 24 : 12)) continue;   // daily: anything not read in the last 12 hours
     if (t.until && today > t.until) { await M.from('web_tracks').update({ enabled: false, last_error: 'Stopped: reached its end date' }).eq('id', t.id); continue; }
     const occ = t.stop_at_occ != null ? await occupancyOf(t.property_id) : null;

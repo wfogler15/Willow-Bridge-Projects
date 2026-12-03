@@ -1,0 +1,76 @@
+// Browser reader: opens the tracked websites the plain reader can't (units load after the page opens) in a real
+// browser, the way a person would, and sends what it sees to the web-scrape function, which reads it with the same
+// code-based readers (no AI). Runs on GitHub Actions (.github/workflows/web-read.yml); needs the WB_READER_KEY and WB_ANON_KEY secrets.
+import pw from 'playwright';
+const { chromium } = pw;
+
+const FN = 'https://wmydniiakotcliraajaa.supabase.co/functions/v1/web-scrape';
+const PUB = 'sb_publishable_FWrjAmI9VJZpXWJ5Q7AmFg_2zluUmIL';   // the dashboard's public key (already in the site's code)
+const KEY = process.env.WB_READER_KEY, ANON = process.env.WB_ANON_KEY;   // both GitHub secrets
+if (!KEY || !ANON) { console.error('Missing the WB_READER_KEY or WB_ANON_KEY secret'); process.exit(1); }
+
+const call = async (body) => {
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUB, Authorization: 'Bearer ' + ANON, 'x-cron-key': KEY }, body: JSON.stringify(body) });
+  const t = await r.text();
+  try { return JSON.parse(t); } catch (_) { return { error: `HTTP ${r.status}: ${t.slice(0, 200)}` }; }
+};
+
+const only = (process.env.WB_ONLY || '').trim();   // optional: one track id, from a manual run
+const list = await call({ browser_list: true });
+if (list.error) { console.error('Could not get the list:', list.error); process.exit(1); }
+const tracks = (list.tracks || []).filter((t) => !only || t.id === only);
+console.log(`${tracks.length} site(s) to read`);
+
+const NOISE = /google|doubleclick|facebook|clarity\.ms|audioeye|hotjar|hubspot|sierra\.chat|termly|cdn-website|analytics|gstatic|fonts\./i;
+const browser = await chromium.launch();
+const ctx = await browser.newContext({
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  viewport: { width: 1440, height: 900 }, locale: 'en-US', timezoneId: 'America/Denver',
+});
+
+let ok = 0;
+for (const t of tracks) {
+  const page = await ctx.newPage();
+  const extras = []; let extraBytes = 0;
+  // keep the data the page fetched for itself (unit lists usually arrive this way)
+  page.on('response', async (r) => {
+    try {
+      const u = r.url(), ct = r.headers()['content-type'] || '';
+      if (NOISE.test(u) || r.request().resourceType() === 'document' || !/json|html|text\/plain/i.test(ct)) return;
+      const b = await r.text();
+      if (b.length < 200 || b.length > 1.5e6 || !/\$|rent|price|unit/i.test(b) || extraBytes > 3e6) return;
+      extras.push(b); extraBytes += b.length;
+    } catch (_) { /* response gone */ }
+  });
+  let res;
+  try {
+    await page.goto(t.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+    // a home page: go to the floor plans / availability page when no prices show
+    const hasPrices = async () => /\$\s?\d,\d{3}/.test(await page.innerText('body').catch(() => ''));
+    if (!(await hasPrices())) {
+      const link = await page.$('a[href*="floor" i], a[href*="availab" i]');
+      if (link) {
+        const href = await link.getAttribute('href');
+        if (href) { await page.goto(new URL(href, page.url()).toString(), { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}); await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); }
+      }
+    }
+    // scroll so lazy-loaded unit lists appear, then let them settle
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 200)); } }).catch(() => {});
+    await page.waitForTimeout(2500);
+    const html = await page.evaluate(() => {
+      const c = document.documentElement.cloneNode(true);
+      c.querySelectorAll('script:not([type*="json"]):not(#__NEXT_DATA__), style, svg, noscript, link, meta, iframe').forEach((e) => e.remove());
+      return c.outerHTML;
+    });
+    res = await call({ browser_ingest: { track_id: t.id, html: html.slice(0, 2.5e6), extras } });
+  } catch (e) {
+    res = await call({ browser_ingest: { track_id: t.id, html: '', extras: [], error: 'The browser couldn’t open the page: ' + String(e.message || e).slice(0, 150) } });
+  }
+  if (res && res.ok) ok++;
+  console.log(`${res && res.ok ? 'OK ' : 'NO '} ${t.url} ${res && res.ok ? `${res.units} units (${res.how})` : (res && res.error) || ''}`);
+  await page.close();
+  await new Promise((r) => setTimeout(r, 3000));   // gentle: one site at a time
+}
+await browser.close();
+console.log(`Done: ${ok} of ${tracks.length} read`);

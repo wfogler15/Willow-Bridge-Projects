@@ -1,0 +1,40 @@
+# Browser reader for tracked property websites (see tools/browser-reader/read.mjs).
+# Daily after the regular 6:15am reader; can also be run by hand from the Actions tab.
+name: Website browser reader
+on:
+  schedule:
+    - cron: '47 13 * * *'   # 6:47am Mountain (standard time)
+  workflow_dispatch:
+    inputs:
+      track_id:
+        description: 'Only this track id (optional)'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: web-read
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/browser-reader
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install browser
+        working-directory: tools/browser-reader
+        run: |
+          npm init -y >/dev/null
+          npm install playwright@1.49.1 --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Read websites
+        working-directory: tools/browser-reader
+        env:
+          WB_READER_KEY: ${{ secrets.WB_READER_KEY }}
+          WB_ANON_KEY: ${{ secrets.WB_ANON_KEY }}
+          WB_ONLY: ${{ github.event.inputs.track_id }}
+        run: node read.mjs
