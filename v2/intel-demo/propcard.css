@@ -674,3 +674,8 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .lu-wrap > .luc { padding: 0; align-self: end; }
 #modal-content .lu-wrap .luc-plot { height: 118px; margin-top: 34px; }
 #modal-content .lu-wrap .luc-axis { height: 18px; }
+#modal-content .lu-wrap { grid-template-columns: 200px minmax(0, 1fr); }
+#modal-content .lu-wrap > .pcg { grid-template-columns: 1fr !important; gap: 12px; }
+#modal-content .lu-wrap > .pcg .pcg-c { border-left: 0 !important; border-right: 0 !important; padding-left: 0 !important; }
+#modal-content .lu-wrap > .pcg .pcg-c:nth-child(3) { display: none !important; }   /* "leased today" is the chart's Today point */
+#modal-content .lu-wrap > .pcg .pcg-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
