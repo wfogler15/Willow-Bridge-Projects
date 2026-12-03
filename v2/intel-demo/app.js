@@ -9697,6 +9697,8 @@ function mmPopupHtml(p) {
           <tr><td style="padding:3px 0;color:#7a7468;">Asking PSF</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.money2(p.avgAskingSF)}</td></tr>
           <tr><td style="padding:3px 0;color:#7a7468;">Occupancy</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;">${fmt.pct(occ)}</td></tr>
           <tr><td style="padding:3px 0;color:#7a7468;">Submarket</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;font-size:12.5px;">${escapeHTML(p.submarket || '—')}</td></tr>
+          ${p.owner ? `<tr><td style="padding:3px 0;color:#7a7468;vertical-align:top;">Owner</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;font-size:12.5px;max-width:190px;">${escapeHTML(p.owner)}</td></tr>` : ''}
+          ${p.developer ? `<tr><td style="padding:3px 0;color:#7a7468;vertical-align:top;">Developer</td><td style="text-align:right;font-family:'Inter Tight',sans-serif;color:#1a1a1a;font-size:12.5px;max-width:190px;">${escapeHTML(p.developer)}</td></tr>` : ''}
         </table>
         <div style="margin-top:10px;text-align:center;">
           <button onclick="closeMapPopupAndOpenDetail('${p.id}')" style="background:#432890;color:#fff;border:none;padding:6px 14px;font-family:'Inter Tight',sans-serif;font-size:12.5px;letter-spacing:0.12em;font-weight:600;border-radius:2px;cursor:pointer;">FULL DETAIL →</button>
