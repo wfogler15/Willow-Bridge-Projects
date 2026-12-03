@@ -438,3 +438,40 @@ tr.pc-sc-link:hover td { background: #f6f4fb; }
 
 /* page maps sit flush in their card (Mapbox host has no Leaflet class, so it needs the same exemption) */
 #prop-modal-map, #sc-modal-map { width: auto !important; border-radius: 0 0 var(--r, 14px) var(--r, 14px); }
+
+/* ---- Sale comp add / edit: same layout as the property and sale comp pages ---- */
+#sc-modal-content .scx-edit .scx-title, #sc-modal-content.scx-edit .scx-title { width: 100%; max-width: 640px; height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font: 600 26px/1 Aptos, Inter, sans-serif; outline: none; }
+.scx-edit .scx-title::placeholder { color: rgba(255,255,255,.55); }
+.scx-edit .scx-title:focus { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.12); }
+.scx-edit .pcx-head .modal-actions { align-self: flex-start; display: flex; gap: 8px; }
+/* figure strip: the big numbers become inputs */
+.scx-edit .scx-fv { display: flex; align-items: baseline; gap: 4px; }
+.scx-edit .scx-fv input { width: 100%; min-width: 0; border: 0; border-bottom: 1.5px solid #E3E0EC; background: transparent; padding: 2px 0 4px; font: 500 22px/1.2 Aptos, Inter, sans-serif; color: #1f1650; outline: none; }
+.scx-edit .scx-fv input:focus { border-bottom-color: #432890; }
+.scx-edit .scx-fv input::placeholder { color: #B9B4C9; font-size: 15px; }
+.scx-edit .scx-fv input[type=date] { font-size: 17px; }
+.scx-edit .scx-fv i { font-style: normal; font-size: 13px; color: #6B6880; }
+/* label | input rows */
+.scx-edit .scx-erow { display: flex; align-items: center; gap: 12px; cursor: text; }
+.scx-edit .scx-erow > span { flex: 0 0 120px; }
+.scx-edit .scx-erow input, .scx-edit .scx-erow select { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid #E3E0EC; border-radius: 8px; background: #fff; font: 500 14px Aptos, Inter, sans-serif; color: #1f1650; text-align: right; outline: none; }
+.scx-edit .scx-erow input:focus, .scx-edit .scx-erow select:focus { border-color: #432890; }
+.scx-edit .scx-erow input::placeholder { color: #B9B4C9; }
+.scx-edit .scx-notes-in { width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 10px 12px; border: 1px solid #E3E0EC; border-radius: 8px; font: 400 14px/1.45 Aptos, Inter, sans-serif; color: #1f1650; resize: vertical; outline: none; }
+.scx-edit .scx-notes-in:focus { border-color: #432890; }
+.scx-edit .scx-pinbar { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; font: 400 13px Aptos, Inter, sans-serif; color: #6B6880; }
+.scx-edit .scx-pinbar #sc-pin-status { color: #1f1650; font-weight: 600; }
+.scx-edit .scx-link { margin-left: auto; border: 0; background: none; color: #432890; font: 600 13px Aptos, Inter, sans-serif; cursor: pointer; }
+/* property picker */
+.scx-edit .scx-pickrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.scx-edit .scx-pickbox { position: relative; flex: 0 1 460px; min-width: 260px; }
+.scx-edit .scx-pickbox input { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px 0 34px; border: 1px solid #D8D3E6; border-radius: 10px; font: 500 14.5px Aptos, Inter, sans-serif; color: #1f1650; outline: none;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236B6880' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E") no-repeat 11px center; }
+.scx-edit .scx-pickbox input:focus { border-color: #432890; box-shadow: 0 0 0 3px rgba(67,40,144,.12); }
+.scx-edit .scx-picklist { position: absolute; z-index: 30; top: 44px; left: 0; right: 0; background: #fff; border: 1px solid #E3E0EC; border-radius: 10px; box-shadow: 0 12px 30px rgba(31,22,80,.16); padding: 4px; max-height: 320px; overflow: auto; }
+.scx-edit .scx-picklist button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.scx-edit .scx-picklist button.on, .scx-edit .scx-picklist button:hover { background: #F2F0F7; }
+.scx-edit .scx-picklist b { display: block; font: 600 14px Aptos, Inter, sans-serif; color: #1f1650; }
+.scx-edit .scx-picklist span { display: block; font: 400 12.5px Aptos, Inter, sans-serif; color: #6B6880; margin-top: 2px; }
+.scx-edit .scx-none { padding: 10px; font: 400 13px Aptos, Inter, sans-serif; color: #6B6880; }
+.scx-edit .scx-picked { font: 400 13.5px Aptos, Inter, sans-serif; color: #6B6880; }

@@ -10492,49 +10492,80 @@ function renderSaleCompModal() {
 
   const scBox = document.getElementById('sc-modal-content');
   if (!editing && !isNew) { scBox.classList.add('pcx', 'scx'); scBox.innerHTML = scViewHtml(r, type, headerButtons); return; }
-  scBox.classList.remove('pcx', 'scx');
-  document.getElementById('sc-modal-content').innerHTML = `
-    <div class="modal-header">
+  // Add / edit: same layout as the property and sale comp pages (dark header, figure strip, two columns)
+  scBox.classList.add('pcx', 'scx', 'scx-edit');
+  const inp = (f, v, t = 'text', ph = '') => `<input class="edit-input" type="${t}" data-field="${f}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${escapeHTML(v == null ? '' : String(v))}" placeholder="${escapeHTML(ph)}">`;
+  const sel = (f, v, opts) => `<select class="edit-input" data-field="${f}"><option value="">—</option>${opts.map((o) => `<option value="${escapeHTML(o)}" ${o === v ? 'selected' : ''}>${escapeHTML(o)}</option>`).join('')}</select>`;
+  const fig = (k, field, unit) => `<div class="pcg-c"><div class="pcg-k">${k}</div><div class="pcg-v scx-fv">${field}${unit ? `<i>${unit}</i>` : ''}</div></div>`;
+  const erow = (k, field) => `<label class="scx-row scx-erow"><span>${k}</span>${field}</label>`;
+  const brk = wbBrokerRows(r.broker), bL = (brk.find(([k]) => k === 'Listing broker') || [])[1] || '', bB = (brk.find(([k]) => k === "Buyer's broker") || [])[1] || '';
+  const figs = isInv
+    ? fig('Sale price', inp('salePrice', r.salePrice, 'number', '$'), '') + fig('Sale date', inp('saleDate', r.saleDate, 'date'), '')
+      + fig('Per unit', inp('pricePerUnit', r.pricePerUnit != null ? Math.round(r.pricePerUnit) : null, 'number', 'auto'), '') + fig('Per SF', inp('pricePerSF', r.pricePerSF, 'number', 'building'), '/SF')
+      + fig('Cap rate', inp('capRate', r.capRate, 'number', '%'), '%')
+    : fig('Sale price', inp('salePrice', r.salePrice, 'number', '$'), '') + fig('Sale date', inp('saleDate', r.saleDate, 'date'), '')
+      + fig('Per proposed unit', inp('pricePerUnit', r.pricePerUnit != null ? Math.round(r.pricePerUnit) : null, 'number', 'auto'), '') + fig('Per land SF', inp('pricePerSF', r.pricePerSF, 'number', 'auto'), '/SF')
+      + fig('Acres', inp('acreage', r.acreage, 'number'), '');
+  const hasPin = r.lat != null && r.lng != null && !isNaN(parseFloat(r.lat)) && !isNaN(parseFloat(r.lng));
+  scBox.innerHTML = `
+    <div class="modal-header pcx-head">
       <div style="flex:1;min-width:0;">
-        <div class="modal-title">${titleHtml}</div>
-        <div class="modal-addr">${editing || isNew ? (isNew ? 'NEW COMP · Fill in fields below and save' : 'EDIT MODE · Make changes and save') : subtitle}</div>
-        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
-          <span class="badge ${isInv ? 'badge-classA' : 'badge-classB'}">${isInv ? 'Investment Sale' : 'Land Sale'}</span>
-          ${!editing && !isNew && r.saleDate ? `<span class="badge badge-existing">Closed ${fmtSaleDate(r.saleDate)}</span>` : ''}
+        <input class="edit-input scx-title" type="text" data-field="name" value="${escapeHTML(r.name || '')}" placeholder="Property name">
+        <div class="modal-addr">${isNew ? 'New ' + (isInv ? 'investment' : 'land') + ' sale · saves for the whole team' : 'Editing · saves for the whole team'}</div>
+        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"><span class="badge">${isInv ? 'Investment sale' : 'Land sale'}</span></div>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn" data-sc-action="${isNew ? 'close' : 'cancel'}">Cancel</button>
+        <button class="modal-btn modal-btn-primary" data-sc-action="save">${isNew ? 'Save comp' : 'Save'}</button>
+      </div>
+    </div>
+    <div class="modal-body pcx-body">
+      <div class="pc-sec scx-pick"><div class="detail-section-title">Property</div>
+        <div class="scx-pickrow">
+          <div class="scx-pickbox"><input type="search" id="scx-prop-q" placeholder="Search the dashboard's properties to fill in the details…" autocomplete="off"><div class="scx-picklist" hidden></div></div>
+          <span class="scx-picked" id="scx-picked">${r.propertyRef ? 'Linked to a dashboard property' : 'Or type the details in by hand below'}</span>
+        </div>
+        <input type="hidden" class="edit-input" data-field="propertyRef" value="${escapeHTML(r.propertyRef || '')}">
+      </div>
+      <div class="pc-sec" data-sec="top"><div class="pcg">${figs}</div></div>
+      <div class="pc-grid">
+        <div class="pc-col">
+          <div class="pc-sec"><div class="detail-section-title">Location</div>
+            <div class="scx-rows">
+              ${erow('Address', inp('address', r.address, 'text', 'Street address'))}
+              ${isInv ? erow('City', inp('city', r.city)) : ''}
+              ${erow('Submarket', sel('submarket', r.submarket, WB_SUBMARKETS))}
+            </div>
+            <div class="scx-pinbar">Click the map to place the pin · <span id="sc-pin-status">${hasPin ? `${parseFloat(r.lat).toFixed(5)}, ${parseFloat(r.lng).toFixed(5)}` : 'not placed yet'}</span>
+              <button type="button" id="sc-clear-pin" class="scx-link" ${hasPin ? '' : 'style="opacity:.4;pointer-events:none"'}>Clear pin</button></div>
+            <div id="sc-modal-map" style="height:320px;width:100%;position:relative;cursor:crosshair;">
+              <div id="sc-modal-map-status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#6B6880;pointer-events:none;">Loading map…</div>
+            </div>
+            <input type="hidden" class="edit-input" data-field="lat" value="${r.lat != null ? r.lat : ''}">
+            <input type="hidden" class="edit-input" data-field="lng" value="${r.lng != null ? r.lng : ''}">
+          </div>
+        </div>
+        <div class="pc-col">
+          <div class="pc-sec"><div class="detail-section-title">Parties</div><div class="scx-rows">
+            ${erow('Buyer', inp('buyer', r.buyer))}
+            ${erow('Seller', inp('seller', r.seller))}
+            ${erow('Listing broker', `<input type="text" id="scx-bl" value="${escapeHTML(bL)}" placeholder="Firm">`)}
+            ${erow('Buyer’s broker', `<input type="text" id="scx-bb" value="${escapeHTML(bB)}" placeholder="Firm, if any">`)}
+            <input type="hidden" class="edit-input" data-field="broker" value="${escapeHTML(r.broker || '')}">
+          </div></div>
+          <div class="pc-sec"><div class="detail-section-title">Details</div><div class="scx-rows">
+            ${isInv
+              ? erow('Units', inp('units', r.units, 'number')) + erow('Year built', inp('yearBuilt', r.yearBuilt, 'number')) + erow('Acres', inp('acreage', r.acreage, 'number')) + erow('Per land SF', inp('pricePerLandSF', r.pricePerLandSF, 'number', 'auto')) + erow('Product type', inp('productType', r.productType, 'text', 'Garden, Mid-Rise…'))
+              : erow('Proposed units', inp('proposedUnits', r.proposedUnits, 'number')) + erow('Construction', inp('constructionType', r.constructionType, 'text', 'Wrap, podium…'))}
+          </div></div>
+          <div class="pc-sec"><div class="detail-section-title">Notes</div><textarea class="edit-input scx-notes-in" data-field="notes" rows="3" placeholder="Anything worth remembering about this deal">${escapeHTML(r.notes || '')}</textarea></div>
         </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-        ${headerButtons}
-      </div>
-    </div>
-    <div class="modal-body">
-      ${(editing || isNew) ? '<div class="edit-notice">' + (isNew ? 'New comp · saves to the cloud and syncs to every teammate in seconds.' : 'Edit mode · changes save to the cloud, override the CSV-imported values, and sync to every teammate.') + '</div>' : ''}
-
-      ${addressHtml}
-
-      <div class="detail-section-title" style="${editing || isNew ? '' : 'margin-top:0;'}">Deal Vitals</div>
-      <div class="detail-grid">${vitalsHtml}</div>
-
-      <div class="detail-section-title">Pricing</div>
-      <div class="detail-grid">${pricingHtml}</div>
-
-      ${mapHtml}
-
-      <div class="detail-section-title">Parties</div>
-      <div class="detail-grid">
-        ${cell('Buyer', r.buyer, 'buyer', 'text', { span: 2, smallText: true })}
-        ${cell('Seller', r.seller, 'seller', 'text', { span: 2, smallText: true })}
-        ${cell('Broker', r.broker, 'broker', 'text', { span: 4, smallText: true })}
-      </div>
-
-      ${(editing || isNew || r.notes) ? `
-        <div class="detail-section-title">Notes</div>
-        ${(editing || isNew)
-          ? `<textarea class="edit-input" data-field="notes" rows="3" style="resize:vertical;width:100%;">${escapeHTML(r.notes || '')}</textarea>`
-          : `<div style="font-size:13px;color:var(--ink-2);line-height:1.5;padding:0 4px;">${escapeHTML(r.notes)}</div>`}
-      ` : ''}
-    </div>
-  `;
+    </div>`;
+  // the two broker boxes save as one "Listing: … / Buyer's: …" value
+  const syncBroker = () => { const l = scBox.querySelector('#scx-bl').value.trim(), b = scBox.querySelector('#scx-bb').value.trim(); scBox.querySelector('[data-field="broker"]').value = [l && 'Listing: ' + l, b && "Buyer's: " + b].filter(Boolean).join(' / '); };
+  scBox.querySelectorAll('#scx-bl, #scx-bb').forEach((x) => x.addEventListener('input', syncBroker));
+  wbScPicker(scBox, isInv);
 
   // Wire live auto-calc: when in edit/new mode, watch the input fields that
   // feed derived metrics and update the derived fields in real time. Only
@@ -10547,6 +10578,47 @@ function renderSaleCompModal() {
   if (editing || isNew) {
     attachSaleCompLiveCalc();
   }
+}
+
+// Property picker on the add / edit sale comp form: choose a building on the dashboard and its details fill in,
+// so only the sale itself (price, date, buyer…) needs typing. Fills blanks only, except name/address which follow the pick.
+function wbScPicker(box, isInv) {
+  const q = box.querySelector('#scx-prop-q'), list = box.querySelector('.scx-picklist'), note = box.querySelector('#scx-picked');
+  if (!q) return;
+  const field = (f) => box.querySelector(`.edit-input[data-field="${f}"]`);
+  const put = (f, v, force) => { const el = field(f); if (!el || v == null || v === '') return; if (force || !el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+  let hits = [], sel = 0, nrsf = null;
+  const show = () => {
+    const t = q.value.trim().toLowerCase(); if (t.length < 2) { list.hidden = true; return; }
+    const sc = (p) => { const n = String(p.name || '').toLowerCase(), a = String(p.address || '').toLowerCase(); return n.startsWith(t) ? 0 : n.includes(t) ? 1 : a.includes(t) ? 2 : 9; };
+    hits = RAW_DATA.map(applyUserEdits).map((p) => [sc(p), p]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || String(a[1].name).localeCompare(String(b[1].name))).slice(0, 8).map(([, p]) => p);
+    sel = 0;
+    list.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" class="${i === sel ? 'on' : ''}" data-i="${i}"><b>${escapeHTML(p.name || '')}</b><span>${escapeHTML([p.address, p.city].filter(Boolean).join(', '))}${p.units ? ' · ' + p.units + ' units' : ''}${p.yearBuilt ? ' · ' + p.yearBuilt : ''}</span></button>`).join('') : '<div class="scx-none">No property by that name. Type the details below instead.</div>';
+    list.hidden = false;
+  };
+  // $/SF from the building's rentable area (units × average unit size) when a property is linked
+  const calc = () => { const sp = field('salePrice'), ps = field('pricePerSF'); if (isInv && nrsf && sp && sp.value && ps && !_userTouchedDerivedFields.has('pricePerSF') && document.activeElement !== ps) ps.value = Math.round(+sp.value / nrsf); };
+  const pick = (p) => {
+    if (!p) return; list.hidden = true; q.value = p.name || '';
+    put('name', p.name, true); put('address', p.address, true); put('city', p.city, true); put('submarket', p.submarket, true);
+    if (isInv) { put('units', p.units); put('yearBuilt', p.yearBuilt); put('productType', p.style); }
+    field('propertyRef').value = String(p.id);
+    nrsf = p.units && p.avgUnitSF ? p.units * p.avgUnitSF : null;
+    if (p.lat != null && p.lng != null && scModalState.setPin) scModalState.setPin(+p.lat, +p.lng);
+    note.textContent = `Linked to ${p.name}${p.units ? ' · ' + p.units + ' units' : ''}${p.yearBuilt ? ' · built ' + p.yearBuilt : ''}. Add the price, date and buyer.`;
+    calc();
+    const sp = field('salePrice'); if (sp && !sp.value) sp.focus();
+  };
+  const sp0 = field('salePrice'); if (sp0) sp0.addEventListener('input', calc);
+  q.addEventListener('input', show); q.addEventListener('focus', show);
+  q.addEventListener('keydown', (e) => {
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(1, hits.length); list.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sel)); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(hits[sel]); }
+    else if (e.key === 'Escape') list.hidden = true;
+  });
+  list.addEventListener('mousedown', (e) => { const b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); pick(hits[+b.dataset.i]); } });
+  q.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
 }
 
 // Read all current edit-input values into a flat object (numbers parsed)
@@ -11259,6 +11331,7 @@ function initPinDropMap(rec, type) {
   if (rec.lat != null && rec.lng != null) {
     setPin(rec.lat, rec.lng);
   }
+  scModalState.setPin = (lat, lng) => { setPin(lat, lng); map.setView([lat, lng], 17); };   // used by the property picker
 
   // Click anywhere on the map to drop / move the pin
   map.on('click', e => {

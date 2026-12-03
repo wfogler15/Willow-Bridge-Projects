@@ -85,6 +85,8 @@
     },
     async custom_comps_upsert(row) {
       const c = ctx(), patch = legacyToCompRow(row.comp_type, row.data || {}, c.market);
+      // a comp added from a dashboard property keeps the link (opens that property's page)
+      if (row.data && row.data.propertyRef) { try { patch.property_id = await propUuid(row.data.propertyRef); } catch (_) { /* unlinked */ } }
       const found = await findComp(row.id);
       // never move an existing comp to the market this page happens to show (the database sets market from location)
       if (found) { delete patch.market_id; const { error } = await S('comps').from('sale_comps').update(patch).eq('id', found.id); if (error) throw error; }
