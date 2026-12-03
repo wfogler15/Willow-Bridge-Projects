@@ -4,6 +4,9 @@ name: Website browser reader
 on:
   schedule:
     - cron: '47 13 * * *'   # 6:47am Mountain (standard time)
+  push:                     # editing tools/browser-reader/run-now.txt starts a run (lets the dashboard team trigger one without the Actions tab)
+    branches: [main]
+    paths: ['tools/browser-reader/run-now.txt']
   workflow_dispatch:
     inputs:
       track_id:
