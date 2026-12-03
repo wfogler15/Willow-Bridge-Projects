@@ -163,6 +163,19 @@
     return { sum: f, mix };
   }
 
+  function mixProblem(mix, total) {
+    const ks = Object.keys(mix); if (!ks.length) return null;
+    for (const k of ks) {
+      const m = mix[k];
+      if (m.u != null && (m.u !== Math.round(m.u) || m.u < 1)) return `${k}: ${m.u} units isn't a whole count`;
+      if (m.sf != null && (m.sf < 250 || m.sf > 4000)) return `${k}: ${m.sf} SF average size`;
+      if (m.rent != null && (m.rent < 300 || m.rent > 30000)) return `${k}: $${m.rent}/mo rent`;
+    }
+    const sumU = ks.reduce((a, k) => a + (mix[k].u || 0), 0);
+    if (total && sumU && (sumU > total * 1.15 || sumU < total * 0.5)) return `unit types add to ${sumU.toLocaleString('en-US')} units vs ${(+total).toLocaleString('en-US')} at the property`;
+    return null;
+  }
+
   // ---------- filling the edit form ----------
   function setInput(el, v) {
     if (!el || v == null) return false;
@@ -238,10 +251,11 @@
     if (sum.stories != null) found.push(['Stories', sum.stories]);
     if (sum.year != null) found.push(['Delivered', (sum.month ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][sum.month - 1] + ' ' : '') + sum.year]);
     const mk = Object.keys(mix);
-    const miss = ['Units', 'Occupancy', 'Asking'].filter((k) => !found.some((f) => f[0] === k)).concat(mk.length ? [] : ['Unit mix']);
+    const miss = ['Units', 'Occupancy', 'Asking'].filter((k) => !found.some((f) => f[0] === k)).concat(mk.length || state.mixBad ? [] : ['Unit mix']);
     host.innerHTML = `<div class="cpx cpx-done">
       <div class="cpx-h"><b>Filled from CoStar</b><button type="button" class="cpx-again">Paste more</button><span>${out.got.length ? `Changed: ${out.got.map(esc).join(', ')}. Highlighted below. Check them, then Save.` : 'Everything matched what’s already here; nothing changed.'}</span></div>
       <div class="cpx-found">${found.map(([k, v]) => `<span><em>${esc(k)}</em>${esc(v)}</span>`).join('')}${mk.length ? `<span><em>Unit mix</em>${mk.map((k) => `${esc(k)}: ${mix[k].u != null ? mix[k].u.toLocaleString('en-US') : '—'} units · ${mix[k].sf != null ? mix[k].sf.toLocaleString('en-US') : '—'} SF · ${money(mix[k].rent)}`).join(' · ')}</span>` : ''}</div>
+      ${state.mixBad ? `<div class="cpx-miss cpx-bad">The unit mix in that paste didn’t line up (${esc(state.mixBad)}), so I left the current mix alone. Units, occupancy, rents and concessions from the paste still went in.</div>` : ''}
       ${miss.length ? `<div class="cpx-miss">Not found yet: ${miss.map(esc).join(', ')}. ${miss.includes('Unit mix') ? 'Open the property’s Unit Mix tab in CoStar, copy the page and press Paste more.' : 'Paste the property’s overview page too.'}</div>` : ''}
       ${sum.conc != null ? '<div class="cpx-miss">CoStar’s concessions are saved as CoStar’s figure. Your checked weeks free, if entered, still win everywhere.</div>' : ''}
     </div>`;
@@ -259,7 +273,12 @@
       const cs = readCoStar(txt), gen = readSummary(txt);
       const sum = { ...gen, ...Object.fromEntries(Object.entries(cs.sum).filter(([, v]) => v != null)) };
       if (cs.sum.units == null && gen.units != null && gen.year != null && gen.units === gen.year) sum.units = null;   // never take the year for the unit count
-      const mix = Object.keys(cs.mix).length ? cs.mix : readMix(txt);
+      let mix = Object.keys(cs.mix).length ? cs.mix : readMix(txt);
+      // Dec 3: a unit mix that doesn't add up is dropped rather than filled in (an Echo Biltmore paste came through
+      // with columns shifted: 1,950 one-beds at 25 SF and $1/mo). The summary figures still go in.
+      const bad = mixProblem(mix, sum.units != null ? sum.units : p.units);
+      state.mixBad = bad || null;
+      if (bad) { mix = {}; try { window.__wbLastBadPaste = txt; } catch (e) { /* none */ } }
       const prev = state.res || { sum: {}, mix: {}, out: { got: [], same: [] } };
       const keep = Object.fromEntries(Object.entries(sum).filter(([, v]) => v != null));
       const allSum = { ...prev.sum, ...keep }, allMix = { ...prev.mix, ...mix };
