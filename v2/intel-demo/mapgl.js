@@ -256,11 +256,11 @@
   const SAT_STYLE = {
     version: 8, glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
     sources: {
-      img: { type: 'raster', tileSize: HD ? 128 : 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+      img: { type: 'raster', tileSize: 128, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
       st: { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' },
     },
     layers: [
-      { id: 'img', type: 'raster', source: 'img', paint: { 'raster-contrast': 0.08, 'raster-saturation': 0.06, 'raster-fade-duration': 150 } },
+      { id: 'img', type: 'raster', source: 'img', paint: { 'raster-contrast': 0.16, 'raster-saturation': 0.18, 'raster-brightness-max': 0.96, 'raster-resampling': 'linear', 'raster-fade-duration': 150 } },
       // main roads traced faintly so the grid reads at a glance
       { id: 'sat-roads', type: 'line', source: 'st', 'source-layer': 'road', filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
         paint: { 'line-color': 'rgba(255,255,255,.42)', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 1.4, 16, 3] } },
@@ -439,16 +439,34 @@
     if (!mp.getSource('wb-streets')) mp.addSource('wb-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
     if (!mp.getLayer('wb-3d')) { const b = bldg(m.base, false); mp.addLayer(std ? b : (({ slot, ...x }) => x)(b)); }
     mp.setLayoutProperty('wb-3d', 'visibility', m.three ? 'visible' : 'none');
+    // the property's building outline (found under the pin once the map has drawn)
+    const sat = m.base === 'satellite';
+    const HL = [
+      { id: 'wb-bldg-hit', type: 'fill', source: 'wb-streets', 'source-layer': 'building', paint: { 'fill-opacity': 0 } },
+      { id: 'wb-bldg-sel-f', type: 'fill', source: 'wb-streets', 'source-layer': 'building', filter: ['in', ['id'], ['literal', []]], paint: { 'fill-color': sat ? '#ffd54a' : '#432890', 'fill-opacity': sat ? 0.16 : 0.12 } },
+      { id: 'wb-bldg-sel', type: 'line', source: 'wb-streets', 'source-layer': 'building', filter: ['in', ['id'], ['literal', []]], paint: { 'line-color': sat ? '#ffd54a' : '#432890', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 1.2, 17, 2.6], 'line-blur': 0.3 } },
+    ];
+    HL.forEach((l) => { if (!mp.getLayer(l.id)) mp.addLayer(std ? { slot: 'middle', ...l } : l); });
+    mp.once('idle', () => miniOutline(m));
     const L1 = { id: 'wb-pin-halo', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 22, 'circle-color': ['get', 'color'], 'circle-opacity': 0.18, 'circle-emissive-strength': 1, 'circle-pitch-alignment': 'map' } };
     const L2 = { id: 'wb-pin', type: 'circle', source: 'wb-pin', paint: { 'circle-radius': 10, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 } };
     [L1, L2].forEach((l) => { if (!mp.getLayer(l.id)) mp.addLayer(std ? { slot: 'top', ...l } : l); });
     if (m.pin) mp.getSource('wb-pin').setData(m.pin);
     m.ready = true;
   }
+  function miniOutline(m) {
+    const mp = m.map; if (!m.at || m.at.approx || !mp.getLayer('wb-bldg-hit')) return;
+    const p = mp.project([m.at.lng, m.at.lat]);
+    let fs = mp.queryRenderedFeatures([[p.x - 3, p.y - 3], [p.x + 3, p.y + 3]], { layers: ['wb-bldg-hit'] });
+    if (!fs.length) fs = mp.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ['wb-bldg-hit'] }).slice(0, 1);
+    const ids = [...new Set(fs.map((f) => f.id).filter((x) => x != null))];
+    ['wb-bldg-sel', 'wb-bldg-sel-f'].forEach((id) => mp.setFilter(id, ['in', ['id'], ['literal', ids]]));
+  }
   function miniBaseSet(m, k) {
     if (k === m.base) return; m.base = k; m.ready = false;
     m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: true, showTransitLabels: false, show3dObjects: false } } });
     m.box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((b) => b.classList.toggle('on', b.dataset.b === k));
+    if (m.at && !m.at.approx) m.map.easeTo({ center: [m.at.lng, m.at.lat], zoom: k === 'satellite' ? 17.2 : 16.3, duration: 700 });
   }
   function miniThree(m, on) {
     m.three = on; m.box.querySelector('[data-b3]').classList.toggle('on', on);
@@ -485,7 +503,8 @@
       m.pin = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { color: o.color || '#432890' } }] };
       if (m.ready && m.map.getSource('wb-pin')) m.map.getSource('wb-pin').setData(m.pin);
       m.box.querySelector('.mmgl-mini-hint').hidden = !o.approx;
-      requestAnimationFrame(() => { m.map.resize(); m.map.jumpTo({ center: [o.lng, o.lat], zoom: o.approx ? 12 : 16.3, pitch: m.three && !o.approx ? 55 : 0, bearing: m.three && !o.approx ? -15 : 0 }); });
+      m.at = { lng: o.lng, lat: o.lat, approx: !!o.approx };
+      requestAnimationFrame(() => { m.map.resize(); m.map.once('idle', () => miniOutline(m)); m.map.jumpTo({ center: [o.lng, o.lat], zoom: o.approx ? 12 : 16.3, pitch: m.three && !o.approx ? 55 : 0, bearing: m.three && !o.approx ? -15 : 0 }); });
       return true;
     } catch (e) { console.warn('[map] page map unavailable', e); return false; }
   };
