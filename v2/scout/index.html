@@ -428,6 +428,40 @@ input[type=range]{accent-color:var(--wb-purple);width:110px}
 .ring-sets button{border:none;background:none;color:var(--text-muted);border-radius:5px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:'Inter Tight',sans-serif}
 .ring-sets button.on{background:var(--wb-purple);color:#fff}
 #ringClear{background:var(--bg-panel);color:var(--negative);border:1px solid var(--border)}
+/* Owner overlap results */
+#ownerScan{position:absolute;top:66px;left:56px;z-index:850;width:340px;max-height:calc(100% - 200px);display:flex;flex-direction:column;
+  background:var(--glass-solid);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border:1px solid var(--glass-border);border-radius:var(--radius);box-shadow:var(--shadow-glass);font-size:12px;color:var(--text)}
+#ownerScan .ow-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px}
+#ownerScan .ow-title{font-family:'Inter Tight',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--wb-purple)}
+#ownerScan .ow-x{border:none;background:none;font-size:17px;line-height:1;color:var(--text-faint);cursor:pointer;padding:0 2px}
+#ownerScan .ow-x:hover{color:var(--negative)}
+#ownerScan .ow-msg{padding:6px 12px 12px;color:var(--text-muted)}
+#ownerScan .ow-sum{padding:2px 12px 8px;color:var(--text-muted);line-height:1.5}
+#ownerScan .ow-sum b{color:var(--wb-midnight)}
+#ownerScan .ow-sub{font-size:11px;color:var(--text-faint)}
+#ownerScan .ow-warn{color:var(--warn)}
+#ownerScan .ow-opts{display:flex;flex-direction:column;gap:3px;padding:0 12px 8px;border-bottom:1px solid var(--line-hair);font-size:11.5px;color:var(--text-muted)}
+#ownerScan .ow-opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#owList{overflow-y:auto;flex:1;min-height:0}
+#ownerScan .ow-g{border-bottom:1px solid var(--line-hair)}
+#ownerScan .ow-gh{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer}
+#ownerScan .ow-gh:hover{background:rgba(29,18,71,.04)}
+#ownerScan .ow-g.open .ow-gh{background:rgba(67,40,144,.07)}
+#ownerScan .ow-sw{width:10px;height:10px;border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+#ownerScan .ow-gn{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ownerScan .ow-gc{flex:none;font-weight:600;color:var(--wb-midnight)}
+#ownerScan .ow-gc small{font-weight:400;color:var(--text-faint)}
+#ownerScan .ow-ents{padding:0 12px 6px 30px;margin-top:-3px;font-size:11px;color:var(--text-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ownerScan .ow-parcels{padding:0 0 6px}
+#ownerScan .ow-p{display:grid;grid-template-columns:1fr auto;column-gap:8px;padding:4px 12px 4px 30px;cursor:pointer;font-size:11.5px}
+#ownerScan .ow-p:hover{background:rgba(29,18,71,.05)}
+#ownerScan .ow-pa{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ownerScan .ow-p .num{color:var(--text-muted)}
+#ownerScan .ow-pe{grid-column:1/-1;font-size:10.5px;color:var(--text-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ownerScan .ow-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line-hair)}
+#ownerScan .ow-hint{font-size:11px;color:var(--text-faint)}
+
 .tool-x:hover{background:var(--wb-purple-hover)}
 .ring-lbl{font-family:'Inter Tight',sans-serif;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;pointer-events:none}
 
@@ -2092,6 +2126,7 @@ select.cp-f:focus{border-color:var(--wb-purple);box-shadow:0 0 0 2px rgba(67,40,
       <div id="mapTools" role="group" aria-label="Map tools">
         <button data-tool="measure" title="Measure distance & area"><svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 10 10 2l4 4-8 8-4-4Zm2.8 0 .9.9.9-.9-.9-.9-.9.9Zm2-2 .9.9L9 7 8 6l-1.2 2Zm2-2 .9.9.9-.9-.9-.9-.9.9Z"/></svg><span>Measure</span></button>
         <button data-tool="rings" title="Radius rings (¼ / ½ / 1 mi)"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="8" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/></svg><span>Rings</span></button>
+        <button data-tool="owners" title="Drag a circle: highlight owners holding 2+ parcels inside it"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 1.6"/><rect x="4.2" y="5" width="3.2" height="3.2" fill="currentColor"/><rect x="8.6" y="7.8" width="3.2" height="3.2" fill="currentColor"/></svg><span>Owner overlap</span></button>
         <button data-tool="streetview" title="Street View at a point"><svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 1a4 4 0 0 0-4 4c0 2.8 4 8 4 8s4-5.2 4-8a4 4 0 0 0-4-4Zm0 2.2A1.8 1.8 0 1 1 8 6.8 1.8 1.8 0 0 1 8 3.2Z"/></svg><span>Street View</span></button>
         <button id="snapTrigger" title="Deck snapshot for investment decks"><svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M5 2 4 3.5H2.2A1.2 1.2 0 0 0 1 4.7v7.1A1.2 1.2 0 0 0 2.2 13h11.6A1.2 1.2 0 0 0 15 11.8V4.7a1.2 1.2 0 0 0-1.2-1.2H12L11 2H5Zm3 3.2A3 3 0 1 1 8 11.2 3 3 0 0 1 8 5.2Z"/></svg><span>Snapshot</span></button>
         <button id="compsTrigger" title="Edit, add & relocate comps"><svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 1a4 4 0 0 0-4 4c0 2.8 4 8 4 8s4-5.2 4-8a4 4 0 0 0-4-4Zm0 2.4A1.6 1.6 0 1 1 8 6.6 1.6 1.6 0 0 1 8 3.4Z"/></svg><span>Edit comps</span></button>
@@ -2133,11 +2168,11 @@ select.cp-f:focus{border-color:var(--wb-purple);box-shadow:0 0 0 2px rgba(67,40,
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://unpkg.com/shpjs@6.1.0/dist/shp.min.js"></script>
-<link rel="stylesheet" href="wb-theme.css?v=202611192200">
-<script src="../shared/wb.js?v=202611192200"></script>
-<script src="../shared/scout-db.js?v=202611192200"></script>
-<script>window.WB_BUILD = '202611192200';</script>
-<script src="loader.js?v=202611192200"></script>
+<link rel="stylesheet" href="wb-theme.css?v=202612040026">
+<script src="../shared/wb.js?v=202612040026"></script>
+<script src="../shared/scout-db.js?v=202612040026"></script>
+<script>window.WB_BUILD = '202612040026';</script>
+<script src="loader.js?v=202612040026"></script>
 
 </body>
 </html>

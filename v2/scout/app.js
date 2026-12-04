@@ -461,6 +461,7 @@ async function arcgisQuery(layerUrl, params, signal){
         if(j.error){ serverErr = (j.error.message || ('code '+j.error.code)) + ' [' + fmt + ']'; continue; }
         const fc = j.type === 'FeatureCollection' ? j : (j.features ? esriToGeoJSON(j, keepNoGeom) : null);
         if(fc){
+          fc._exceeded = !!(j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit));
           if(fc.features.length) return fc;
           emptyResult = fc;
         }
@@ -478,7 +479,8 @@ async function arcgisQuery(layerUrl, params, signal){
   try{
     const j = await jsonp(url, params);
     if(j.error) throw new Error(j.error.message || 'ArcGIS error');
-    return esriToGeoJSON(j, keepNoGeom);
+    const fc = esriToGeoJSON(j, keepNoGeom); fc._exceeded = !!j.exceededTransferLimit;
+    return fc;
   }catch(e){
     throw new Error(serverErr ? (serverErr + ' / jsonp ' + e.message) : ('jsonp ' + e.message));
   }
@@ -1199,6 +1201,7 @@ let parcelLayer = L.geoJSON(null, {
     lyr.on('click', () => {
       featureClickGuard = true;
       setTimeout(()=>{ featureClickGuard = false; }, 0);
+      if(_activeTool === 'owners') return;
       if(assembly.active) addParcelToActiveSite(f); else openParcel(f);
     });
     lyr.bindTooltip(
@@ -2181,6 +2184,16 @@ function setTool(tool){
     const done=$('toolDone'); if(done) done.onclick=()=> setTool('rings');
     return;
   }
+  if(tool==='owners'){
+    bar.innerHTML = 'Owner overlap: drag a circle on the map \u00b7 <span id="owReadout">up to 1 mi radius</span>'
+      + ' <button class="tool-x" id="owBarClear">Clear</button> <button class="tool-x" id="toolDone">Done</button>';
+    bar.classList.add('show');
+    map.getContainer().style.cursor = 'crosshair';
+    owAttach();
+    $('owBarClear').onclick = () => owClear(true);
+    $('toolDone').onclick = () => setTool('owners');
+    return;
+  }
   const hint = tool==='measure' ? 'Click points to measure · double-click to finish · <span id="toolReadout">0 ft</span>'
     : 'Click a point to open Street View there';
   bar.innerHTML = hint + ' <button class="tool-x" id="toolDone">Done</button>';
@@ -2189,6 +2202,7 @@ function setTool(tool){
   const done = $('toolDone'); if(done) done.onclick = ()=> setTool(tool);
 }
 function clearActiveTool(){
+  if(_activeTool === 'owners') owDetach();
   toolLayer.clearLayers(); _measurePts = [];
   $('toolBar').classList.remove('show'); $('toolBar').innerHTML='';
   map.getContainer().style.cursor = '';
@@ -2216,6 +2230,305 @@ function handleToolClick(latlng){
     window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latlng.lat},${latlng.lng}`, '_blank');
     setTool('streetview');
   }
+}
+
+// ---- Owner overlap: drag a circle, highlight every parcel whose owner holds 2+ parcels inside it ----
+// Pulls parcels live from the market's searchable assessor source (Maricopa in Phoenix, the statewide
+// composite in Denver — one schema across counties, so an owner matches across a county line).
+// The circle's bounding box is queried in cells that split until each comes back under the service's
+// record cap, then trimmed to the circle. Owners match on a cleaned-up name (L.L.C. = LLC, punctuation,
+// spacing) and, optionally, on a shared mailing address, which ties sibling SPVs together.
+const OW_MAX_M = 1609.34;            // 1 mi radius cap: this is a block-level tool, not a submarket scan
+const OW_MIN_M = 25;
+const OW_MAX_PARCELS = 12000;
+const OW_MAILBOX_CAP = 8;            // a mailing address shared by more owners than this is a manager/agent, not an owner
+const OW_COLORS = ['#FF5A5F','#3DA5FF','#B76CFF','#FF9F1C','#2ECC71','#FF4FA3','#00C2C7','#E2E85C','#8C7BFF','#FF7A45','#7FD6FF','#F25CFF'];
+const OW_PUBLIC_RE = /\b(CITY OF|COUNTY OF|STATE OF|TOWN OF|CITY AND COUNTY|MARICOPA COUNTY|UNITED STATES|USA|SCHOOL DIST|SCHOOL DISTRICT|UNIFIED DISTRICT|HOMEOWNERS?|HOME OWNERS|HOA|OWNERS ASSOCIATION|OWNERS ASSN|CONDOMINIUM ASSOCIATION|CONDO ASSOCIATION|COMMUNITY ASSOCIATION|COMMUNITY ASSN|MASTER ASSOCIATION|MAINTENANCE ASSOCIATION|METROPOLITAN DISTRICT|METRO DISTRICT|METRO DIST|WATER AND SANITATION|SANITATION DISTRICT|WATER DISTRICT|REGIONAL TRANSPORTATION|FLOOD CONTROL|DEPARTMENT OF TRANSPORTATION|STATE LAND|HOUSING AUTHORITY|SALT RIVER PROJECT|PUBLIC SERVICE CO|UNION PACIFIC|BNSF|RAILROAD|RAILWAY)\b/;
+
+function owNameKey(name){
+  return String(name||'').toUpperCase()
+    .replace(/&/g,' AND ').replace(/[.,'"`]/g,'').replace(/[\/\\-]/g,' ')
+    .replace(/\bL\s+L\s+C\b/g,'LLC').replace(/\bL\s+L\s+L\s+P\b/g,'LLLP').replace(/\bL\s+P\b/g,'LP')
+    .replace(/\bINCORPORATED\b/g,'INC').replace(/\bCORPORATION\b/g,'CORP').replace(/\bCOMPANY\b/g,'CO').replace(/\bLIMITED\b/g,'LTD')
+    .replace(/\bTRUSTEES?\b/g,'TR').replace(/\bTRUST\b/g,'TR')
+    .replace(/\s+/g,' ').trim();
+}
+function owMailKey(p){
+  const a = String(p.MAIL_ADDR1||'').toUpperCase().replace(/[.,#'"]/g,' ')
+    .replace(/\bSTREET\b/g,'ST').replace(/\bAVENUE\b/g,'AVE').replace(/\bBOULEVARD\b/g,'BLVD').replace(/\bROAD\b/g,'RD')
+    .replace(/\bDRIVE\b/g,'DR').replace(/\bSUITE\b/g,'STE').replace(/\bPOST OFFICE BOX\b|\bP O BOX\b/g,'PO BOX')
+    .replace(/\s+/g,' ').trim();
+  if(a.length < 5) return '';
+  const tail = String(p.MAIL_ZIP||'').replace(/[^0-9]/g,'').slice(0,5) || String(p.MAIL_CITY||'').toUpperCase().trim();
+  return a + '|' + tail;
+}
+// Pure grouping step (kept free of map state so it can be tested on its own).
+// feats: GeoJSON features with normalized properties. Returns groups of 2+ parcels, largest first.
+function owBuildGroups(feats, opts){
+  opts = opts || {};
+  const keep = feats.filter(f => {
+    const n = owNameKey(f.properties && f.properties.OWNER_NAME);
+    if(!n || n === 'UNKNOWN' || n === 'NA') return false;
+    return !(opts.hidePublic && OW_PUBLIC_RE.test(n));
+  });
+  const par = keep.map((_, i) => i);
+  const find = i => { while(par[i] !== i){ par[i] = par[par[i]]; i = par[i]; } return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if(a !== b) par[b] = a; };
+  const byName = new Map();
+  keep.forEach((f, i) => { const k = owNameKey(f.properties.OWNER_NAME); if(byName.has(k)) join(byName.get(k), i); else byName.set(k, i); });
+  if(opts.byMail){
+    const byMail = new Map();   // mail key -> { idx:[...], names:Set }
+    keep.forEach((f, i) => { const k = owMailKey(f.properties); if(!k) return;
+      let m = byMail.get(k); if(!m){ m = { idx:[], names:new Set() }; byMail.set(k, m); }
+      m.idx.push(i); m.names.add(owNameKey(f.properties.OWNER_NAME)); });
+    byMail.forEach(m => { if(m.names.size <= OW_MAILBOX_CAP) m.idx.forEach(i => join(m.idx[0], i)); });
+  }
+  const buckets = new Map();
+  keep.forEach((f, i) => { const r = find(i); if(!buckets.has(r)) buckets.set(r, []); buckets.get(r).push(f); });
+  const groups = [];
+  buckets.forEach(list => {
+    if(list.length < 2) return;
+    const tally = new Map();
+    list.forEach(f => { const n = String(f.properties.OWNER_NAME).trim(); tally.set(n, (tally.get(n)||0) + 1); });
+    const names = [...tally.entries()].sort((a,b) => b[1]-a[1]).map(x => x[0]);
+    // distinct entities = distinct cleaned names (raw spelling variants of one entity count once)
+    const entities = [...new Set(names.map(owNameKey))].length;
+    const acres = list.reduce((a, f) => a + (f._acres || 0), 0);
+    groups.push({ name:names[0], names, entities, parcels:list, acres });
+  });
+  groups.sort((a,b) => b.parcels.length - a.parcels.length || b.acres - a.acres);
+  return groups;
+}
+
+const _ow = { state:'idle', center:null, r:0, downPt:null, feats:[], groups:[], focus:-1, seq:0, abort:null,
+  byMail:true, hidePublic:true, partial:false, scanned:0 };
+let owDrawLayer = null, owResultLayer = null;
+function owLayers(){
+  if(!owDrawLayer){ owDrawLayer = L.layerGroup().addTo(map); owResultLayer = L.layerGroup().addTo(map); }
+}
+function owReadout(t){ const el = $('owReadout'); if(el) el.textContent = t; }
+function owFmtR(m){ const mi = m / 1609.34; return mi < 0.1 ? Math.round(m * 3.28084).toLocaleString() + ' ft' : mi.toFixed(2) + ' mi'; }
+
+function owAttach(){
+  owLayers();
+  map.dragging.disable(); map.doubleClickZoom.disable();
+  map.on('mousedown', owMouseDown); map.on('mousemove', owMouseMove); map.on('mouseup', owMouseUp);
+}
+function owDetach(){
+  map.off('mousedown', owMouseDown); map.off('mousemove', owMouseMove); map.off('mouseup', owMouseUp);
+  if(map.dragging) map.dragging.enable(); if(map.doubleClickZoom) map.doubleClickZoom.enable();
+  if(_ow.state !== 'idle' && !_ow.feats.length && owDrawLayer) owDrawLayer.clearLayers();   // abandoned mid-draw
+  _ow.state = 'idle';
+}
+function owMouseDown(e){
+  if(_activeTool !== 'owners' || (e.originalEvent && e.originalEvent.button !== 0)) return;
+  if(_ow.state === 'sizing'){ owFinish(); return; }
+  owClear(true);
+  _ow.center = e.latlng; _ow.r = 0; _ow.downPt = e.containerPoint; _ow.state = 'dragging';
+  L.circle(e.latlng, { radius:1, color:'#1D1247', weight:5, opacity:.35, fill:false, interactive:false }).addTo(owDrawLayer);
+  L.circle(e.latlng, { radius:1, color:'#fff', weight:2, dashArray:'6,5', fillColor:'#fff', fillOpacity:.06, interactive:false }).addTo(owDrawLayer);
+  L.circleMarker(e.latlng, { radius:3.5, color:'#fff', weight:1.5, fillColor:'#1D1247', fillOpacity:1, interactive:false }).addTo(owDrawLayer);
+}
+function owMouseMove(e){
+  if(_ow.state !== 'dragging' && _ow.state !== 'sizing') return;
+  let r = map.distance(_ow.center, e.latlng);
+  const capped = r > OW_MAX_M; if(capped) r = OW_MAX_M;
+  _ow.r = r;
+  owDrawLayer.eachLayer(l => { if(l instanceof L.Circle) l.setRadius(Math.max(r, 1)); });
+  owReadout(owFmtR(r) + ' radius' + (capped ? ' (1 mi max)' : ''));
+}
+function owMouseUp(e){
+  if(_ow.state !== 'dragging') return;
+  if(_ow.downPt && e.containerPoint.distanceTo(_ow.downPt) < 6){ _ow.state = 'sizing'; owReadout('move to size · click to scan'); return; }
+  owFinish();
+}
+function owFinish(){
+  _ow.state = 'idle';
+  if(_ow.r < OW_MIN_M){ owDrawLayer.clearLayers(); owReadout('drag a circle on the map'); return; }
+  owScan(_ow.center, _ow.r);
+}
+
+function owSvc(){ const m = mkt(); return m.counties ? (m.fallbackSvc || null) : (m.parcelSvc || null); }
+function owInCircle(f, c, r){
+  const k = Math.cos(c.lat * Math.PI / 180);
+  const near = (lng, lat) => { const dx = (lng - c.lng) * 111320 * k, dy = (lat - c.lat) * 110574; return dx*dx + dy*dy <= r*r; };
+  const g = f.geometry; if(!g) return false;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+  let sx = 0, sy = 0, n = 0;
+  for(const poly of polys){ const ring = poly[0] || []; for(const p of ring){ if(near(p[0], p[1])) return true; sx += p[0]; sy += p[1]; n++; } }
+  return n ? near(sx/n, sy/n) : false;
+}
+function owCellTouches(b, c, r){
+  const lat = Math.max(b.getSouth(), Math.min(c.lat, b.getNorth())), lng = Math.max(b.getWest(), Math.min(c.lng, b.getEast()));
+  return map.distance(c, L.latLng(lat, lng)) <= r;
+}
+async function owScan(center, r){
+  const svc = owSvc();
+  if(!marketReady() || !svc){ owRenderCard({ msg:'No searchable parcel source for this market yet.' }); return; }
+  if(_ow.abort) try{ _ow.abort.abort(); }catch(e){}
+  const seq = ++_ow.seq, ctrl = new AbortController(); _ow.abort = ctrl;
+  _ow.feats = []; _ow.groups = []; _ow.focus = -1; _ow.partial = false; _ow.scanned = 0;
+  owResultLayer.clearLayers();
+  owRenderCard({ loading:true, n:0 });
+  owReadout('scanning ' + owFmtR(r) + ' radius…');
+
+  const dLat = r / 110574, dLng = r / (111320 * Math.cos(center.lat * Math.PI / 180));
+  const box = L.latLngBounds([center.lat - dLat, center.lng - dLng], [center.lat + dLat, center.lng + dLng]);
+  const grid = r <= 450 ? 1 : r <= 900 ? 2 : 4;   // start smaller in dense areas; cells still split on demand
+  let cells = [];
+  for(let i = 0; i < grid; i++) for(let j = 0; j < grid; j++){
+    const s = box.getSouth() + (box.getNorth() - box.getSouth()) * i / grid, n = box.getSouth() + (box.getNorth() - box.getSouth()) * (i+1) / grid;
+    const w = box.getWest() + (box.getEast() - box.getWest()) * j / grid, e = box.getWest() + (box.getEast() - box.getWest()) * (j+1) / grid;
+    cells.push({ b:L.latLngBounds([s, w], [n, e]), depth:0 });
+  }
+  cells = cells.filter(c => owCellTouches(c.b, center, r));
+  const CAP = 1000, byKey = new Map();
+  let failed = 0;
+  const queue = cells.slice();
+  const worker = async () => {
+    while(queue.length && seq === _ow.seq){
+      if(byKey.size >= OW_MAX_PARCELS){ _ow.partial = true; return; }
+      const cell = queue.shift();
+      let gj;
+      try{
+        gj = await arcgisQuery(svc, {
+          where:'1=1', geometry:parcelEnv(cell.b), geometryType:'esriGeometryEnvelope',
+          inSR:4326, outSR:4326, spatialRel:'esriSpatialRelIntersects',
+          outFields:mkt().parcelFieldsFull, returnGeometry:true, resultRecordCount:CAP, geometryPrecision:6,
+        }, ctrl.signal);
+      }catch(e){ if(e.name === 'AbortError') return; failed++; continue; }
+      if(seq !== _ow.seq) return;
+      const feats = gj.features || [];
+      if((gj._exceeded || feats.length >= CAP) && cell.depth < 5){
+        split4(cell.b).filter(b => owCellTouches(b, center, r)).forEach(b => queue.push({ b, depth:cell.depth + 1 }));
+        continue;
+      }
+      if(gj._exceeded || feats.length >= CAP) _ow.partial = true;
+      for(const f of feats){
+        f.properties = mkt().normalize(f.properties || {});
+        if(!owInCircle(f, center, r)) continue;
+        const p = f.properties, key = p.APN || p.APN_DASH || JSON.stringify(f.geometry).slice(0, 120);
+        if(byKey.has(key)) continue;
+        f._acres = geomAcres(f.geometry) || p._acresAttr || null;
+        byKey.set(key, f);
+      }
+      _ow.scanned = byKey.size;
+      owRenderCard({ loading:true, n:byKey.size });
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if(seq !== _ow.seq) return;
+  if(failed) _ow.partial = true;
+  _ow.feats = [...byKey.values()];
+  if(!_ow.feats.length){
+    owRenderCard({ msg: failed ? 'The county parcel service didn’t answer. Try again in a moment.' : 'No parcels inside that circle.' });
+    owReadout(owFmtR(r) + ' radius'); return;
+  }
+  owRegroup();
+  owReadout(owFmtR(r) + ' radius · ' + _ow.feats.length.toLocaleString() + ' parcels');
+}
+function owRegroup(){
+  _ow.groups = owBuildGroups(_ow.feats, { byMail:_ow.byMail, hidePublic:_ow.hidePublic });
+  _ow.focus = -1;
+  owDrawResults();
+  owRenderCard({});
+}
+function owDrawResults(){
+  owResultLayer.clearLayers();
+  _ow.groups.forEach((g, gi) => {
+    const col = OW_COLORS[gi % OW_COLORS.length];
+    g.color = col;
+    g.layer = L.geoJSON({ type:'FeatureCollection', features:g.parcels }, {
+      pane:'selected', style:() => owStyle(gi),
+      onEachFeature:(f, lyr) => {
+        lyr.bindTooltip(() => `<b>${esc(f.properties.OWNER_NAME || '')}</b><br>${esc(f.properties.PHYSICAL_ADDRESS || f.properties.APN_DASH || f.properties.APN || '')}`
+          + `<br>${g.parcels.length} parcels in circle`, { sticky:true, className:'parcel-tip' });
+        lyr.on('click', () => {
+          featureClickGuard = true; setTimeout(() => { featureClickGuard = false; }, 0);
+          if(_ow.state !== 'idle') return;
+          if(_ow.focus !== gi) owFocus(gi, false);
+          else { f._full = true; openParcel(f); }
+        });
+      }
+    }).addTo(owResultLayer);
+  });
+}
+function owStyle(gi){
+  const col = OW_COLORS[gi % OW_COLORS.length], f = _ow.focus;
+  if(f < 0) return { color:col, weight:2.2, opacity:1, fillColor:col, fillOpacity:.3 };
+  return gi === f ? { color:col, weight:3, opacity:1, fillColor:col, fillOpacity:.45 }
+                  : { color:col, weight:1, opacity:.3, fillColor:col, fillOpacity:.05 };
+}
+function owFocus(gi, zoom){
+  _ow.focus = (_ow.focus === gi) ? -1 : gi;
+  _ow.groups.forEach((g, i) => g.layer && g.layer.setStyle(owStyle(i)));
+  if(_ow.focus >= 0){
+    const g = _ow.groups[_ow.focus];
+    try{ g.layer.bringToFront(); if(zoom) map.fitBounds(g.layer.getBounds().pad(0.35), { maxZoom:18 }); }catch(e){}
+  }
+  owRenderCard({});
+  const row = document.querySelector('#owList .ow-g.open'); if(row) row.scrollIntoView({ block:'nearest' });
+}
+function owClear(keepTool){
+  _ow.seq++; if(_ow.abort) try{ _ow.abort.abort(); }catch(e){}
+  _ow.feats = []; _ow.groups = []; _ow.focus = -1; _ow.state = 'idle';
+  if(owDrawLayer){ owDrawLayer.clearLayers(); owResultLayer.clearLayers(); }
+  const card = $('ownerScan'); if(card) card.remove();
+  if(!keepTool) owReadout('drag a circle on the map');
+}
+function owCsv(){
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const rows = [['Group','Group owner','Parcels in group','Owner of record','APN','Address','City','Acres','Mailing address','Mail city','Mail state','Mail zip','Sale date','Sale price','Assessor value']];
+  _ow.groups.forEach((g, gi) => g.parcels.forEach(f => { const p = f.properties;
+    rows.push([gi + 1, g.name, g.parcels.length, p.OWNER_NAME, p.APN_DASH || p.APN, p.PHYSICAL_ADDRESS, p.PHYSICAL_CITY,
+      f._acres ? f._acres.toFixed(3) : '', p.MAIL_ADDR1, p.MAIL_CITY, p.MAIL_STATE, p.MAIL_ZIP, p.SALE_DATE ? fmtDateMs(msOf(p.SALE_DATE)) : '', p.SALE_PRICE, p.FCV_CUR]); }));
+  const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\n')], { type:'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'owner-overlap-' + currentMarket + '-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+}
+function owRenderCard(st){
+  let card = $('ownerScan');
+  if(!card){ card = document.createElement('div'); card.id = 'ownerScan'; $('mapWrap').appendChild(card); L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card); }
+  const head = `<div class="ow-head"><span class="ow-title">Owner overlap</span><button class="ow-x" id="owClose" title="Clear">×</button></div>`;
+  if(st.loading || st.msg){
+    card.innerHTML = head + `<div class="ow-msg">${st.msg ? esc(st.msg) : 'Scanning parcels… <b class="num">' + (st.n||0).toLocaleString() + '</b> found'}</div>`;
+    $('owClose').onclick = () => owClear(_activeTool === 'owners');
+    return;
+  }
+  const G = _ow.groups, inGroups = G.reduce((a, g) => a + g.parcels.length, 0), ac = G.reduce((a, g) => a + g.acres, 0);
+  let h = head + `<div class="ow-sum"><b class="num">${G.length.toLocaleString()}</b> owner${G.length === 1 ? '' : 's'} hold 2+ parcels`
+    + ` · <b class="num">${inGroups.toLocaleString()}</b> parcels` + (ac ? ` · <b class="num">${ac.toFixed(1)}</b> ac` : '')
+    + `<div class="ow-sub">of ${_ow.feats.length.toLocaleString()} parcels in a ${owFmtR(_ow.r)} radius${_ow.partial ? ' · <span class="ow-warn">partial: the service capped part of the area</span>' : ''}</div></div>`
+    + `<div class="ow-opts"><label><input type="checkbox" id="owMail" ${_ow.byMail ? 'checked' : ''}> Match on mailing address too</label>`
+    + `<label><input type="checkbox" id="owPub" ${_ow.hidePublic ? 'checked' : ''}> Hide public &amp; HOA owners</label></div>`;
+  if(!G.length) h += `<div class="ow-msg">No owner holds more than one parcel in this circle.</div>`;
+  h += `<div id="owList">` + G.slice(0, 150).map((g, gi) => {
+    const open = gi === _ow.focus;
+    const others = g.entities > 1 ? `<div class="ow-ents">${g.entities} entities: ${esc(g.names.slice(1, 4).join('; '))}${g.names.length > 4 ? '…' : ''}</div>` : '';
+    let rows = '';
+    if(open) rows = `<div class="ow-parcels">` + g.parcels.slice().sort((a,b) => (b._acres||0) - (a._acres||0)).map(f => {
+      const p = f.properties, addr = [p.PHYSICAL_ADDRESS, p.PHYSICAL_CITY].filter(Boolean).join(', ') || (p.APN_DASH || p.APN || '—');
+      return `<div class="ow-p" data-k="${esc(p.APN || p.APN_DASH || '')}"><span class="ow-pa">${esc(addr)}</span><span class="num">${f._acres ? f._acres.toFixed(2) + ' ac' : ''}</span>`
+        + (g.entities > 1 ? `<span class="ow-pe">${esc(p.OWNER_NAME || '')}</span>` : '') + `</div>`;
+    }).join('') + `</div>`;
+    return `<div class="ow-g${open ? ' open' : ''}" data-g="${gi}"><div class="ow-gh"><span class="ow-sw" style="background:${g.color}"></span>`
+      + `<span class="ow-gn">${esc(g.name)}</span><span class="ow-gc num">${g.parcels.length}<small>${g.acres ? ' · ' + g.acres.toFixed(1) + ' ac' : ''}</small></span></div>${others}${rows}</div>`;
+  }).join('') + (G.length > 150 ? `<div class="ow-msg">Showing the largest 150 of ${G.length}. Export for all.</div>` : '') + `</div>`;
+  if(G.length) h += `<div class="ow-foot"><button class="mini-btn" id="owExport">Export CSV</button><span class="ow-hint">Click an owner to isolate it</span></div>`;
+  card.innerHTML = h;
+  $('owClose').onclick = () => owClear(_activeTool === 'owners');
+  $('owMail').onchange = e => { _ow.byMail = e.target.checked; owRegroup(); };
+  $('owPub').onchange = e => { _ow.hidePublic = e.target.checked; owRegroup(); };
+  const ex = $('owExport'); if(ex) ex.onclick = owCsv;
+  card.querySelectorAll('.ow-gh').forEach(el => el.addEventListener('click', () => owFocus(+el.parentElement.dataset.g, true)));
+  card.querySelectorAll('.ow-p').forEach(el => el.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const g = _ow.groups[_ow.focus]; if(!g) return;
+    const f = g.parcels.find(x => (x.properties.APN || x.properties.APN_DASH || '') === el.dataset.k); if(!f) return;
+    try{ map.fitBounds(L.geoJSON(f).getBounds().pad(1.2), { maxZoom:19 }); }catch(e){}
+    window._lastParcelClick = null; f._full = true; openParcel(f);
+  }));
 }
 
 // ---- Boundary editing: draw a fresh polygon to reshape a parcel ----
@@ -3578,7 +3891,7 @@ async function snapCapture(){
   const _bx = $('snapBox').getBoundingClientRect();
   const scale = Math.max(2, Math.min(3.4, 4300 / Math.max(1, _bx.width)));
   const h2c = html2canvas($('mapWrap'), { useCORS:true, allowTaint:false, backgroundColor:'#0d0920', scale, logging:false, imageTimeout:15000, removeContainer:true,
-    ignoreElements:(el)=> el.id==='mapControls'||el.id==='snapPanel'||el.id==='poiMoveBar'||el.id==='legend'||el.id==='toolBar'||(el.classList&&(el.classList.contains('leaflet-control-zoom')||el.classList.contains('leaflet-control-attribution')||el.classList.contains('snc-resize'))) });
+    ignoreElements:(el)=> el.id==='mapControls'||el.id==='ownerScan'||el.id==='snapPanel'||el.id==='poiMoveBar'||el.id==='legend'||el.id==='toolBar'||(el.classList&&(el.classList.contains('leaflet-control-zoom')||el.classList.contains('leaflet-control-attribution')||el.classList.contains('snc-resize'))) });
   const timeout = new Promise((_,rej)=>setTimeout(()=>rej(new Error('capture-timeout')), 25000));
   let canvas;
   try{ canvas = await Promise.race([h2c, timeout]); }
@@ -5432,6 +5745,7 @@ function setMarket(mkt){
   }
   if(!MARKETS[mkt] || mkt === currentMarket) return;
   currentMarket = mkt;
+  owClear(_activeTool === 'owners');
   const m = MARKETS[mkt];
   if($('brandSub')) $('brandSub').innerHTML = m.sub;
   document.querySelectorAll('#marketSeg button, #marketSegModal button')
