@@ -94,6 +94,12 @@
         owner: p.owner, propertyManager: p.manager, style: p.style, acreage: p.acres, landAreaSF: p.land_sf,
         market: (p.attrs && p.attrs.market) || mrow.data.label,
       });
+      // The dashboard's convention (from the original Phoenix data): pipeline rows carry status 'Under Construction' and
+      // pipelineStage 'UC' or 'Planned'. Uploaded markets (Denver, Fort Lauderdale…) keep CoStar's own status, so
+      // Proposed / Final Planning rows need the same tag, or they count as under construction and show on the map.
+      const last = RAW_DATA[RAW_DATA.length - 1];
+      if (!last.pipelineStage && /propos|plann/i.test(p.status || '')) { last.status = 'Under Construction'; last.pipelineStage = 'Planned'; last.costarStatus = p.status; }
+      else if (!last.pipelineStage && /under/i.test(p.status || '')) last.pipelineStage = 'UC';
     }
     // per-property lifecycle, keyed by core.properties id: last recorded sale
     const history = {};
