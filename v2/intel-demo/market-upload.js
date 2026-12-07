@@ -463,8 +463,14 @@
       const byComp = new Set(have.map((h) => h.legacy && h.legacy.costar_comp_id).filter(Boolean));
       const byAddr = new Set(have.map((h) => `${normAddr(h.address)}|${h.sale_date}`));
       const inserts = [], dupes = [];
-      for (const r of parsed.costar_sales.rows) {
-        if ((r.legacy.costar_comp_id && byComp.has(r.legacy.costar_comp_id)) || byAddr.has(`${normAddr(r.address)}|${r.sale_date}`)) dupes.push(r); else inserts.push(r);
+      // a broker's date can be a few days off CoStar's: same address within 60 days counts as the same sale
+      const datesAt = new Map(); const addDate = (a, d) => { const k = normAddr(a); if (!k) return; if (!datesAt.has(k)) datesAt.set(k, []); datesAt.get(k).push(Date.parse(d)); };
+      have.forEach((h) => addDate(h.address, h.sale_date));
+      const near = (r) => (datesAt.get(normAddr(r.address)) || []).some((t) => Math.abs(t - Date.parse(r.sale_date)) <= 60 * 864e5);
+      const rows = parsed.costar_sales.rows.slice().sort((a, b) => (a.source === 'broker') - (b.source === 'broker'));   // CoStar rows first, so a broker row matching one is the duplicate
+      for (const r of rows) {
+        const dup = (r.legacy.costar_comp_id && byComp.has(r.legacy.costar_comp_id)) || (normAddr(r.address) && byAddr.has(`${normAddr(r.address)}|${r.sale_date}`)) || (r.source === 'broker' && r.address && near(r));
+        if (dup) dupes.push(r); else { inserts.push(r); if (normAddr(r.address)) { byAddr.add(`${normAddr(r.address)}|${r.sale_date}`); addDate(r.address, r.sale_date); } }
       }
       P.sales = { inserts, dupes, skipped: parsed.costar_sales.skipped };
     }

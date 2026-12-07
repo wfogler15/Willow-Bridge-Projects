@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upload market data · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612040026">
+<link rel="stylesheet" href="shared/wb.css?v=202612071644">
 <style>
   .page{max-width:1100px}
   h1.t{font:600 26px/1.2 var(--font-display);color:var(--ink);margin:8px 0 4px}
@@ -59,6 +59,23 @@
   body.welcome .step:not(#sPreview)>h2{display:none}
   body.welcome #drop{padding:56px 20px;font-size:15px;border-width:2px}
   @media (max-width:900px){.wb-cards{grid-template-columns:1fr}}
+  #mapper{margin-top:18px;border-top:1px solid var(--ink);padding-top:14px}
+  #mapper[hidden]{display:none}
+  #mapper .mh{display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
+  #mapper .mh h3{margin:0;font:600 15px/1.3 var(--font-display);color:var(--ink)}
+  #mapper .sub{color:var(--muted);font-size:var(--fs-sm);margin:0 0 14px}
+  .mkind{display:flex;gap:18px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--ink)}
+  .mkind label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 22px}
+  .mgrid label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);color:var(--muted)}
+  .mgrid label b{color:var(--ink);font-weight:500}
+  .mgrid label.req b::after{content:" *";color:#9A2B2B}
+  .mgrid select{width:100%}
+  .mgrid label.set select{border-color:var(--ink-2)}
+  .mprev{margin-top:16px}
+  .mprev .tbl{width:100%}
+  .linkbtn{background:none;border:0;padding:0;color:var(--purple);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:2px}
+  @media (max-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
   .loaded{display:flex;align-items:center;gap:18px;border:1px solid #CFE6CD;background:#F3FAF2;border-radius:10px;padding:16px 20px;margin:16px 0 0}
   .loaded>div{flex:1;font-size:14px;color:var(--ink);line-height:1.5}
   .loaded b{display:block;font-size:15px}
@@ -66,9 +83,10 @@
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="shared/wb.js?v=202612040026"></script>
-<script src="market-setup.js?v=202612040026"></script>
-<script src="market-upload.js?v=202612040026"></script>
+<script src="broker-map.js?v=202612071644"></script>
+<script src="shared/wb.js?v=202612071644"></script>
+<script src="market-setup.js?v=202612071644"></script>
+<script src="market-upload.js?v=202612071644"></script>
 </head>
 <body>
 <main class="page">
@@ -80,8 +98,8 @@
       <p>Let's get <b id="wMkt"></b> loaded. It takes a few minutes, and the dashboard opens on your market from then on.</p>
     </div>
     <div class="wb-cards">
-      <div class="wb-card"><div class="n">1</div><h3>Pull four exports</h3><p>From CoStar: properties and sale comps. From RealPage: the monthly property time series and annual market performance.</p><a class="wb-cta" href="docs/market-data-pull-manual.pdf" target="_blank" rel="noopener">Open the step-by-step guide</a></div>
-      <div class="wb-card"><div class="n">2</div><h3>Drop them below</h3><p>All four at once is fine. Each file is recognised automatically, and CoStar exports split into slices are stitched together.</p></div>
+      <div class="wb-card"><div class="n">1</div><h3>Pull the exports</h3><p>From CoStar: properties. From RealPage: the monthly property time series and annual market performance. Sale comps from CoStar or your brokers' spreadsheets.</p><a class="wb-cta" href="docs/market-data-pull-manual.pdf" target="_blank" rel="noopener">Open the step-by-step guide</a></div>
+      <div class="wb-card"><div class="n">2</div><h3>Drop them below</h3><p>All at once is fine. Each file is recognised automatically, and CoStar exports split into slices are stitched together. Sale comps from a broker's spreadsheet work too: you match its columns once.</p></div>
       <div class="wb-card"><div class="n">3</div><h3>Check, then Load</h3><p>You'll see exactly what will be added before anything is saved. Running it again later updates your market in place.</p></div>
     </div>
     <p class="wb-after">Afterwards you can view every Willow Bridge market and edit only yours.</p>
@@ -109,9 +127,10 @@
 
   <section class="step">
     <h2><b>2</b>Files</h2>
-    <div id="drop" tabindex="0" role="button" aria-label="Choose files"><strong>Drop files here</strong> or click to choose · CoStar properties (any number of slices), CoStar sale comps, RealPage monthly property time series, RealPage annual market performance</div>
+    <div id="drop" tabindex="0" role="button" aria-label="Choose files"><strong>Drop files here</strong> or click to choose · CoStar properties (any number of slices), CoStar sale comps, RealPage monthly property time series, RealPage annual market performance, or sale comps in any spreadsheet (a broker's list)</div>
     <input id="pick" type="file" multiple accept=".csv,.xlsx,.xls" hidden>
     <div class="files" id="files"></div>
+    <div id="mapper" hidden></div>
     <div class="acts"><button class="btn primary" id="bCheck" disabled>Check files</button><span class="muted" id="checkMsg"></span></div>
   </section>
 
@@ -129,7 +148,8 @@
   const n = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US'));
   const { sb, user } = await WB.ready('intel', { marketMode: 'single', present: true, brand: 'Willow Bridge Market Intel · Demo' });
   const U = window.WBUpload;
-  const TYPE_LABEL = { costar_props: 'CoStar properties', costar_sales: 'CoStar sale comps', rp_monthly: 'RealPage monthly property time series', rp_annual: 'RealPage annual market performance' };
+  const TYPE_LABEL = { costar_props: 'CoStar properties', costar_sales: 'CoStar sale comps', rp_monthly: 'RealPage monthly property time series', rp_annual: 'RealPage annual market performance', broker_sales: 'Sale comps (your columns)', needs_map: 'Not CoStar or RealPage' };
+  const B = window.WBBroker;
 
   // markets
   const { data: markets, error: mErr } = await sb.schema('core').from('markets').select('id,label,config').order('label');
@@ -192,9 +212,16 @@
       try {
         rec.wb = U.readWorkbook(await f.arrayBuffer(), f.name);
         rec.type = U.detect(rec.wb);
-        if (!rec.type) rec.error = 'Not recognised: expected a CoStar property or sale comp export, or a RealPage monthly / annual workbook';
-        else rec.parsed = parseOne(rec);
-        rec.summary = rec.error || summarize(rec);
+        if (!rec.type) {
+          rec.sheet = B.readSheet(rec.wb);
+          if (!rec.sheet) rec.error = 'Couldn\'t find a header row. Expected CoStar or RealPage exports, or a sale comp list with a header row (property, date, price…)';
+          else {
+            const saved = B.loadLayout(rec.sheet.head);
+            if (saved) { rec.layout = Object.assign({}, saved, { file: f.name }); applyLayout(rec); }
+            else { rec.type = 'needs_map'; rec.summary = `${n(rec.sheet.body.length)} rows · <button class="linkbtn" data-map="${files.indexOf(rec)}">Match its columns</button> to load them as sale comps`; }
+          }
+        } else rec.parsed = parseOne(rec);
+        if (rec.type !== 'needs_map') rec.summary = rec.error || summarize(rec);
       } catch (e) { rec.error = e.message; rec.summary = e.message; }
       renderFiles();
     }
@@ -221,10 +248,59 @@
     if (rec.type === 'costar_sales') return `${n(p.rows.length)} sales (${p.rows.filter((r) => r.sale_price).length} with a price)${p.skipped.length ? ` · ${p.skipped.length} left out` : ''}`;
     if (rec.type === 'rp_monthly') return `${n(p.props.length)} properties · ${esc(p.msa || '')} · data as of ${esc(p.asOf || '?')}`;
     if (rec.type === 'rp_annual') return `${Object.keys(p.geos).length} geographies (market + submarkets) · data as of ${esc(p.asOf || '?')}`;
+    if (rec.type === 'broker_sales') { const inv = p.rows.filter((r) => r.comp_type === 'investment').length; return `${n(p.rows.length)} sales (${n(inv)} investment, ${n(p.rows.length - inv)} land; ${n(p.rows.filter((r) => r.sale_price).length)} with a price)${p.skipped.length ? ` · ${p.skipped.length} left out` : ''} · <button class="linkbtn" data-map="${files.indexOf(rec)}">Edit columns</button>`; }
+  }
+  function applyLayout(rec) {
+    if (rec.layout.sheet && rec.layout.sheet !== rec.sheet.sheet) rec.sheet = B.readSheet(rec.wb, rec.layout.sheet) || rec.sheet;
+    rec.parsed = B.toRows(rec.sheet, rec.layout, { asOf: new Date().toISOString().slice(0, 10) });
+    rec.type = 'broker_sales'; rec.error = null;
+  }
+
+  // ---- match a spreadsheet's columns to ours ----
+  function openMapper(i) {
+    const rec = files[i]; if (!rec || !rec.sheet) return;
+    const box = $('#mapper'); box.hidden = false;
+    let lay = rec.layout ? JSON.parse(JSON.stringify(rec.layout)) : { map: B.guess(rec.sheet.head), kind: 'column', sheet: rec.sheet.sheet, file: rec.name };
+    if (rec.layout == null && lay.map.type == null) lay.kind = 'investment';
+    const sample = (j) => { const v = rec.sheet.body.map((r) => r[j]).find((x) => x != null && String(x).trim() !== ''); if (v == null) return ''; const t = v instanceof Date ? v.toISOString().slice(0, 10) : String(v); return t.length > 24 ? t.slice(0, 24) + '…' : t; };
+    const opts = (k) => `<option value="">Not in this file</option>` + rec.sheet.head.map((h, j) => `<option value="${j}"${String(lay.map[k]) === String(j) ? ' selected' : ''}>${esc(h)}${sample(j) ? ` (e.g. ${esc(sample(j))})` : ''}</option>`).join('');
+    const sheets = rec.wb.SheetNames.length > 1 ? `<label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm);color:var(--muted)">Sheet <select class="input" id="mSheet">${rec.wb.SheetNames.map((s) => `<option${s === rec.sheet.sheet ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : '';
+    box.innerHTML = `<div class="mh"><h3>Match columns: ${esc(rec.name)}</h3>${sheets}</div>
+      <p class="sub">Pick which of the file's columns holds each of ours. Sale date and a property name or address are required; the rest fill in what they can. The layout is remembered, so the next file in this format loads without this step.</p>
+      <div class="mkind">These sales are
+        <label><input type="radio" name="mKind" value="investment"${lay.kind === 'investment' ? ' checked' : ''}> All investment</label>
+        <label><input type="radio" name="mKind" value="land"${lay.kind === 'land' ? ' checked' : ''}> All land</label>
+        <label><input type="radio" name="mKind" value="column"${lay.kind === 'column' ? ' checked' : ''}> A mix: use the "Investment or land" column</label></div>
+      <div class="mgrid">${B.FIELDS.map((f) => `<label class="${f.need ? 'req' : ''}${lay.map[f.k] != null ? ' set' : ''}"><b>${esc(f.label)}</b><select class="input" data-f="${f.k}">${opts(f.k)}</select></label>`).join('')}</div>
+      <div class="mprev" id="mPrev"></div>
+      <div class="acts"><button class="btn primary" id="mUse">Use these columns</button><button class="btn ghost" id="mCancel">Cancel</button><span class="muted" id="mMsg"></span></div>`;
+    const preview = () => {
+      box.querySelectorAll('select[data-f]').forEach((sel) => { const v = sel.value; if (v === '') delete lay.map[sel.dataset.f]; else lay.map[sel.dataset.f] = +v; sel.parentElement.classList.toggle('set', v !== ''); });
+      lay.kind = (box.querySelector('input[name=mKind]:checked') || {}).value || 'investment';
+      const ok = lay.map.sale_date != null && (lay.map.name != null || lay.map.address != null);
+      const t = B.toRows(rec.sheet, lay);
+      const rows = t.rows.slice(0, 6);
+      $('#mPrev').innerHTML = `<p class="muted" style="margin:0 0 6px">${ok ? `${n(t.rows.length)} sales read, ${n(t.skipped.length)} left out${t.skipped.length ? ` (${esc([...new Set(t.skipped.map((x) => x.reason.replace(/ \(.*$/, '')))].slice(0, 3).join('; '))})` : ''}. First few:` : '<span class="bad">Match the sale date, and a property name or address.</span>'}</p>`
+        + (ok && rows.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Property</th><th>Address</th><th>Date</th><th>Price</th><th>Units</th><th>$/unit</th><th>Cap</th><th>Type</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.address || '')}</td><td>${esc(r.sale_date)}</td><td>${r.sale_price ? '$' + n(Math.round(r.sale_price)) : ''}</td><td>${r.units != null ? n(r.units) : ''}</td><td>${r.price_per_unit ? '$' + n(r.price_per_unit) : ''}</td><td>${r.cap_rate != null ? r.cap_rate.toFixed(2) + '%' : ''}</td><td>${r.comp_type === 'land' ? 'Land' : 'Investment'}</td></tr>`).join('')}</tbody></table></div>` : '');
+      $('#mUse').disabled = !ok || !t.rows.length;
+    };
+    box.querySelectorAll('select[data-f], input[name=mKind]').forEach((el) => el.addEventListener('change', preview));
+    const ms = document.getElementById('mSheet');
+    if (ms) ms.onchange = () => { const sh = B.readSheet(rec.wb, ms.value); if (!sh) { $('#mMsg').textContent = 'No header row found on that sheet'; return; } rec.sheet = sh; lay = { map: B.guess(sh.head), kind: lay.kind, sheet: sh.sheet, file: rec.name }; openMapper(i); };
+    $('#mCancel').onclick = () => { box.hidden = true; box.innerHTML = ''; };
+    $('#mUse').onclick = () => {
+      lay.sheet = rec.sheet.sheet; lay.file = rec.name;
+      B.saveLayout(rec.sheet.head, { map: lay.map, kind: lay.kind, sheet: lay.sheet });
+      rec.layout = lay; applyLayout(rec); rec.summary = summarize(rec);
+      box.hidden = true; box.innerHTML = ''; renderFiles(); invalidate();
+    };
+    preview();
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderFiles() {
     $('#files').innerHTML = files.length ? `<table class="tbl"><thead><tr><th>File</th><th>Recognised as</th><th>Contents</th><th></th></tr></thead><tbody>${files.map((f, i) => `<tr><td>${esc(f.name)}</td><td class="${f.error ? 'bad' : ''}">${f.type ? TYPE_LABEL[f.type] : f.error ? 'Unknown' : '…'}</td><td class="${f.error ? 'bad' : ''}">${f.summary || ''}</td><td><button class="btn ghost sm" data-rm="${i}" aria-label="Remove ${esc(f.name)}">Remove</button></td></tr>`).join('')}</tbody></table>` : '';
-    $('#files').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { files.splice(+b.dataset.rm, 1); renderFiles(); invalidate(); }));
+    $('#files').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { files.splice(+b.dataset.rm, 1); $('#mapper').hidden = true; renderFiles(); invalidate(); }));
+    $('#files').querySelectorAll('[data-map]').forEach((b) => (b.onclick = () => openMapper(+b.dataset.map)));
   }
 
   // several CoStar slices = one property set
@@ -236,7 +312,7 @@
       cps.forEach((f) => { f.parsed.skipped.forEach((s) => skipped.push(s)); f.parsed.rows.forEach((r) => { if (seen.has(r.costar_id)) return; seen.add(r.costar_id); rows.push(r); }); });
       out.costar_props = { rows, skipped, marketName: cps[0].parsed.marketName };
     }
-    const sales = ok.filter((f) => f.type === 'costar_sales');
+    const sales = ok.filter((f) => f.type === 'costar_sales' || f.type === 'broker_sales');
     if (sales.length) out.costar_sales = { rows: sales.flatMap((f) => f.parsed.rows), skipped: sales.flatMap((f) => f.parsed.skipped) };
     const mon = ok.filter((f) => f.type === 'rp_monthly'); if (mon.length > 1) throw new Error('Two RealPage monthly files: upload one per market'); if (mon[0]) out.rp_monthly = mon[0].parsed;
     const ann = ok.filter((f) => f.type === 'rp_annual'); if (ann.length > 1) throw new Error('Two RealPage annual files: upload one per market'); if (ann[0]) out.rp_annual = ann[0].parsed;
@@ -268,7 +344,19 @@
         newMarket.config.region = same || region;
         marketId = id;
       }
+      const loose = parsed.costar_sales ? parsed.costar_sales.rows.filter((r) => r.source === 'broker' && (r.lat == null || r.lng == null)) : [];
+      if (loose.length) {
+        const m = markets.find((x) => x.id === marketId);
+        let props = [];
+        if (m) { const { data } = await sb.schema('core').from('properties').select('name,address,city,lat,lng').eq('market_id', marketId).limit(20000); props = data || []; }
+        const st = (newMarket && newMarket.state) || (m && m.config && m.config.state) || $('#nmState').value || '';
+        const say = (t) => { $('#checkMsg').textContent = t; };
+        const g = await B.locate(loose, { props, state: st, onStep: say });
+        say('Checking against the database…');
+        parsed.located = g;
+      }
       P = await U.plan(sb, { marketId, newMarket, parsed });
+      P.located = parsed.located || null;
       renderPreview(P);
       $('#checkMsg').textContent = '';
     } catch (e) { $('#checkMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
@@ -321,7 +409,10 @@
     if (P.rp) h.push(`<p><b>RealPage:</b> ${n(P.rp.props.length)} properties, ${n(P.rp.matched)} matched to a CoStar property, ${n(P.rp.unmatched)} RealPage-only (kept for submarket figures). Data as of ${esc(P.rp.asOf || '?')}.</p>`);
     if (P.trends) h.push(`<p><b>RealPage trends:</b> ${n(P.trends.count)} geographies (${esc(Object.keys(P.trends.geos).join(', '))}).</p>`);
     if (P.sales) {
-      h.push(`<p><b>Sale comps:</b> ${n(P.sales.inserts.length)} new, ${n(P.sales.dupes.length)} already on file (skipped), ${n(P.sales.inserts.filter((r) => r.sale_price).length)} of the new ones have a price, ${n(P.sales.inserts.filter((r) => r.portfolio).length)} flagged portfolio.</p>`);
+      const br = P.sales.inserts.filter((r) => r.source === 'broker');
+      h.push(`<p><b>Sale comps:</b> ${n(P.sales.inserts.length)} new${br.length ? ` (${n(br.length)} from your own files)` : ''}, ${n(P.sales.dupes.length)} already on file (skipped), ${n(P.sales.inserts.filter((r) => r.sale_price).length)} of the new ones have a price, ${n(P.sales.inserts.filter((r) => r.portfolio).length)} flagged portfolio.</p>`);
+      const noLoc = P.sales.inserts.filter((r) => r.lat == null || r.lng == null);
+      if (noLoc.length) h.push(`<p class="warn">${n(noLoc.length)} new sale comp${noLoc.length === 1 ? '' : 's'} couldn't be placed on the map from the address. They still load and count in the tables; add a location later from Sale Comps.</p>`);
       if (P.sales.inserts.length) h.push(`<details><summary>New sale comps (${P.sales.inserts.length})</summary>${list(P.sales.inserts, [['Property', (r) => r.name], ['Date', (r) => r.sale_date], ['Price', (r) => (r.sale_price ? '$' + n(r.sale_price) : '')], ['Units', (r) => r.units], ['Built', (r) => r.year_built], ['Buyer', (r) => r.buyer], ['Portfolio', (r) => (r.portfolio ? 'Yes' : '')]])}</details>`);
     }
     $('#preview').innerHTML = h.join('');
