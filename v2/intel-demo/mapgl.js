@@ -508,6 +508,97 @@
     if (m.map.getLayer('wb-3d')) m.map.setLayoutProperty('wb-3d', 'visibility', on ? 'visible' : 'none');
     m.map.easeTo({ pitch: on ? 55 : 0, bearing: on ? -15 : 0, duration: 900 });
   }
+  // ---------- comp set map (Dec 9): same Mapbox map as the Market Map, Map / Satellite, the set's pins and an optional site pin ----------
+  // o: { pts: [{ lat, lng, n, ph, name, tip }], site: {lat,lng,name}|null, canEdit, onSite(v|null), view: {c:[lng,lat], z}|null, onView(v) }
+  let csM = null;
+  const escH = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.wbSetMapGL = async function (host, o) {
+    if (failed || !host) return false;
+    const t = await getToken(); if (!t) return false; TOKEN = t;
+    await new Promise((res) => (window.mapboxgl ? res() : loadLib(res)));
+    if (!window.mapboxgl || failed || !host.isConnected) return false;
+    try {
+      let m = csM;
+      if (!m) {
+        const box = document.createElement('div'); box.className = 'mmgl-mini mmx csgl';
+        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button></div><div class="cs-site-ctl csgl-ctl" hidden></div>';
+        host.appendChild(box);
+        mapboxgl.accessToken = TOKEN;
+        const c0 = o.pts[0] || o.site || { lat: 39.74, lng: -104.99 };
+        m = csM = { box, base: 'day', marks: [] };
+        m.map = new mapboxgl.Map({ container: box.querySelector('.mmgl-mini-map'), style: 'mapbox://styles/mapbox/standard', center: [c0.lng, c0.lat], zoom: 13,
+          config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: false } }, attributionControl: true });
+        m.map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-left');
+        m.map.on('error', (e) => { const st = e && e.error && e.error.status; if ([401, 402, 403, 429].includes(st)) { try { m.map.remove(); } catch (er) {} box.remove(); csM = null; failed = true; } });
+        m.map.on('moveend', () => { if (m.o && m.o.onView && !m.framing) { const c = m.map.getCenter(); m.o.onView({ c: [c.lng, c.lat], z: m.map.getZoom() }); } });
+        box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((b) => {
+          b.onclick = () => {
+            const k = b.dataset.b; if (k === m.base) return; m.base = k;
+            m.map.setStyle(k === 'satellite' ? SAT_STYLE : 'mapbox://styles/mapbox/standard', k === 'satellite' ? {} : { config: { basemap: { lightPreset: 'day', showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: false } } });
+            box.querySelectorAll('.mmgl-mini-base button[data-b]').forEach((x) => x.classList.toggle('on', x.dataset.b === k));
+            box.classList.toggle('sat', k === 'satellite');
+          };
+        });
+        try { new ResizeObserver(() => m.map && m.map.resize()).observe(box); } catch (e) {}
+      } else host.appendChild(m.box);
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.style.overflow = 'hidden';
+      m.o = o;
+      const map = m.map;
+      // pins (HTML markers, so they stay crisp and above the 3D map in either style)
+      m.marks.forEach((mk) => mk.remove()); m.marks = [];
+      o.pts.forEach((p) => {
+        const el = document.createElement('div'); el.className = 'cm-pin csgl-pin ph-' + p.ph;
+        el.innerHTML = `<span>${p.n}</span><b class="csgl-lab">${escH(p.name)}</b>`;
+        const mk = new mapboxgl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat])
+          .setPopup(new mapboxgl.Popup({ offset: 14, closeButton: false, className: 'csgl-pop' }).setHTML(p.tip)).addTo(map);
+        m.marks.push(mk);
+      });
+      const site = o.site && o.site.lat != null ? o.site : null;
+      if (site) {
+        const el = document.createElement('div'); el.className = 'cs-site-pin csgl-site';
+        el.innerHTML = `<span>★</span><b class="csgl-lab">${escH(site.name || 'Site')}</b>`;
+        if (o.canEdit) el.title = 'Drag to move the site';
+        const mk = new mapboxgl.Marker({ element: el, anchor: 'center', draggable: !!o.canEdit }).setLngLat([site.lng, site.lat]).addTo(map);
+        mk.on('dragend', () => { const ll = mk.getLngLat(); o.onSite({ ...site, lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }); });
+        m.marks.push(mk);
+      }
+      // site control, top right under Map / Satellite
+      const ctl = m.box.querySelector('.csgl-ctl');
+      let placing = null;
+      const stopPlacing = () => { if (placing) { map.off('click', placing); placing = null; } map.getCanvas().style.cursor = ''; };
+      const paint = () => {
+        stopPlacing();
+        ctl.innerHTML = site ? `<span class="cs-site-k">★</span><input class="cs-site-name" value="${escH(site.name || 'Site')}" maxlength="40" aria-label="Site name"${o.canEdit ? '' : ' disabled'}>${o.canEdit ? '<button type="button" data-a="rm" title="Remove the site pin">Remove</button>' : ''}`
+          : (o.canEdit ? '<button type="button" data-a="add">★ Pin site</button>' : '');
+        ctl.hidden = !ctl.innerHTML;
+        const nm = ctl.querySelector('.cs-site-name'); if (nm) nm.onchange = () => o.onSite({ ...site, name: nm.value.trim() || 'Site' });
+        const rm = ctl.querySelector('[data-a=rm]'); if (rm) rm.onclick = () => o.onSite(null);
+        const add = ctl.querySelector('[data-a=add]');
+        if (add) add.onclick = (ev) => {
+          ev.stopPropagation();
+          ctl.innerHTML = '<span class="cs-site-hint">Click the map where the site is</span><button type="button" data-a="x">Cancel</button>';
+          ctl.querySelector('[data-a=x]').onclick = (e2) => { e2.stopPropagation(); paint(); };
+          map.getCanvas().style.cursor = 'crosshair';
+          // wait a beat so the click on the button itself can't land on the map
+          setTimeout(() => { placing = (e) => { stopPlacing(); o.onSite({ lat: +e.lngLat.lat.toFixed(6), lng: +e.lngLat.lng.toFixed(6), name: 'Site' }); }; map.once('click', placing); }, 50);
+        };
+      };
+      paint();
+      // frame: the remembered view for this set, else everything on it
+      m.framing = true;
+      requestAnimationFrame(() => {
+        map.resize();
+        const all = o.pts.map((p) => [p.lng, p.lat]).concat(site ? [[site.lng, site.lat]] : []);
+        if (o.view) map.jumpTo({ center: o.view.c, zoom: o.view.z });
+        else if (all.length > 1) { const b = new mapboxgl.LngLatBounds(all[0], all[0]); all.forEach((x) => b.extend(x)); map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 0 }); }
+        else if (all.length) map.jumpTo({ center: all[0], zoom: 14 });
+        setTimeout(() => { m.framing = false; }, 50);
+      });
+      return true;
+    } catch (e) { console.warn('[map] comp set map unavailable', e); return false; }
+  };
+
   // host: the page's map box; o: { lng, lat, color, approx }; key: 'prop' or 'sc'. Resolves true when Mapbox drew it.
   window.wbMiniGL = async function (host, o, key) {
     key = key || 'prop';

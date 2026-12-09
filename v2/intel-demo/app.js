@@ -7490,12 +7490,29 @@ function csWorkspaceMapHtml() {
 }
 function drawCsWorkspaceMap(cs, props) {
   const host = document.getElementById('cs-map');
-  if (!host || typeof L === 'undefined') return;
+  if (!host) return;
   if (csWsSetId !== cs.id) { csWsView = null; csWsSetId = cs.id; }   // a different set opens framed on its own members
+  // Mapbox, same as the Market Map, when it's available; the free Leaflet map below is the fallback
+  if (typeof window.wbSetMapGL === 'function' && !window.__csNoGL) {
+    const phase = p => (typeof window.wbCsPhase === 'function' ? window.wbCsPhase(p) : (p.status === 'Existing' ? 'exist' : isPlannedProposed(p) ? 'proposed' : 'uc'));
+    const extra = typeof window.wbCsMapExtras === 'function' ? window.wbCsMapExtras(cs) : [];
+    const seen = new Set(props.map(p => String(p.id)));
+    const list = props.concat(extra.filter(p => !seen.has(String(p.id)))).filter(p => { const ph = phase(p); return ph !== 'proposed' && ph !== 'stalled'; });
+    const pts = [];
+    list.forEach((p, i) => { if (p.lat == null || p.lng == null) return; pts.push({ lat: +p.lat, lng: +p.lng, n: i + 1, ph: phase(p), name: p.name || '', tip: `<b>${escapeHTML(p.name || '(unnamed)')}</b><br>${fmt.int(p.units)} units${p.yearBuilt ? ' · ' + p.yearBuilt : ''}${p.avgAskingSF != null ? ' · $' + (+p.avgAskingSF).toFixed(2) + '/SF asking' : ''}` }); });
+    const canEd = typeof window.wbCsCanEdit === 'function' ? window.wbCsCanEdit() : true;
+    const onSite = (v) => { cs.settings = { ...(cs.settings || {}) }; if (v) cs.settings.site = v; else delete cs.settings.site; if (typeof window.wbCsTouch === 'function') window.wbCsTouch(cs); drawCsWorkspaceMap(cs, props); };
+    try { if (csWsMap) { csWsMap.remove(); csWsMap = null; } } catch (e) {}
+    window.wbSetMapGL(host, { pts, site: (cs.settings && cs.settings.site) || null, canEdit: canEd, onSite, view: csWsView, onView: (v) => { csWsView = v; } })
+      .then(ok => { if (!ok) { window.__csNoGL = true; csWsView = null; drawCsWorkspaceMap(cs, props); } });
+    return;
+  }
+  if (typeof L === 'undefined') return;
   try { if (csWsMap) csWsMap.remove(); } catch (e) {}
   const map = L.map(host, { zoomControl: true, preferCanvas: true, attributionControl: false });
   csWsMap = map;
-  wbStreetLayer().addTo(map);
+  const street = wbStreetLayer().addTo(map);
+  try { L.control.layers({ Map: street, Satellite: wbSatLayer() }, null, { position: 'bottomright', collapsed: false }).addTo(map); } catch (e) {}
   const props0 = props;
   // the site: a reference pin saved on the set only (not a property, not a deal)
   const canEd = typeof window.wbCsCanEdit === 'function' ? window.wbCsCanEdit() : true;
@@ -7517,7 +7534,7 @@ function drawCsWorkspaceMap(cs, props) {
         d.innerHTML = '<span class="cs-site-hint">Click the map where the site is</span><button type="button" data-a="x">Cancel</button>';
         map.getContainer().classList.add('cs-site-placing');
         const place = (e) => { map.getContainer().classList.remove('cs-site-placing'); saveSite({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), name: 'Site' }); drawCsWorkspaceMap(cs, props0); };
-        map.once('click', place);
+        setTimeout(() => map.once('click', place), 50);   // the click on the button itself must not land on the map
         d.querySelector('[data-a=x]').onclick = () => { map.off('click', place); map.getContainer().classList.remove('cs-site-placing'); paint(); };
       };
     };
