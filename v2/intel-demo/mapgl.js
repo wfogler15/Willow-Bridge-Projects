@@ -512,11 +512,13 @@
   // o: { pts: [{ lat, lng, n, ph, name, tip }], site: {lat,lng,name}|null, canEdit, onSite(v|null), view: {c:[lng,lat], z}|null, onView(v) }
   let csM = null;
   const escH = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.wbMapboxToken = () => getToken();
   window.wbSetMapGL = async function (host, o) {
     if (failed || !host) return false;
     const t = await getToken(); if (!t) return false; TOKEN = t;
     await new Promise((res) => (window.mapboxgl ? res() : loadLib(res)));
-    if (!window.mapboxgl || failed || !host.isConnected) return false;
+    if (!window.mapboxgl || failed) return false;
+    if (!host.isConnected) return 'retry';   // the panel is still being moved into place: not a failure
     try {
       let m = csM;
       if (!m) {

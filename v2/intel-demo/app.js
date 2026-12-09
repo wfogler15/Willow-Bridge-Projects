@@ -7404,10 +7404,10 @@ function renderCompSetIntel() {
     <button class="cs-build-btn" id="cs-manage-btn" title="Add or remove properties, rename the set">
       <span style="font-size:13px;line-height:1;">✎</span> EDIT SET
     </button>
-    <button class="sc-export-btn" id="cs-intel-export" title="Download the full comp set workbook as CSV">
-      <span style="font-size:13px;line-height:1;">↓</span> CSV
+    <button class="sc-export-btn" id="cs-intel-export" title="Download the comp set as a formatted Excel workbook">
+      <span style="font-size:13px;line-height:1;">↓</span> Excel
     </button>
-    <button class="sc-export-btn" id="cs-intel-pdf" title="Deck-ready PDF: map and summary, comp table, rents by unit type (16:9 pages)">
+    <button class="sc-export-btn" id="cs-intel-pdf" title="Deck-ready PDF of the comp set (16:9 pages)">
       <span style="font-size:13px;line-height:1;">↓</span> PDF
     </button>`;
 
@@ -7503,8 +7503,12 @@ function drawCsWorkspaceMap(cs, props) {
     const canEd = typeof window.wbCsCanEdit === 'function' ? window.wbCsCanEdit() : true;
     const onSite = (v) => { cs.settings = { ...(cs.settings || {}) }; if (v) cs.settings.site = v; else delete cs.settings.site; if (typeof window.wbCsTouch === 'function') window.wbCsTouch(cs); drawCsWorkspaceMap(cs, props); };
     try { if (csWsMap) { csWsMap.remove(); csWsMap = null; } } catch (e) {}
-    window.wbSetMapGL(host, { pts, site: (cs.settings && cs.settings.site) || null, canEdit: canEd, onSite, view: csWsView, onView: (v) => { csWsView = v; } })
-      .then(ok => { if (!ok) { window.__csNoGL = true; csWsView = null; drawCsWorkspaceMap(cs, props); } });
+    const go = (tries) => window.wbSetMapGL(document.getElementById('cs-map') || host, { pts, site: (cs.settings && cs.settings.site) || null, canEdit: canEd, onSite, view: csWsView, onView: (v) => { csWsView = v; } })
+      .then(ok => {
+        if (ok === 'retry') { if (tries < 20) setTimeout(() => go(tries + 1), 100); return; }
+        if (!ok) { window.__csNoGL = true; csWsView = null; drawCsWorkspaceMap(cs, props); }
+      });
+    go(0);
     return;
   }
   if (typeof L === 'undefined') return;
@@ -8974,7 +8978,7 @@ function wireCsIntel() {
   });
 
   const exportBtn = document.getElementById('cs-intel-export');
-  if (exportBtn) exportBtn.addEventListener('click', exportCompSetCsv);
+  if (exportBtn) exportBtn.addEventListener('click', () => { const cs = compSets[state.activeCompSetId]; if (cs && window.wbCsExcel) window.wbCsExcel(cs); else exportCompSetCsv(); });
   const pdfBtn = document.getElementById('cs-intel-pdf');
   if (pdfBtn) pdfBtn.addEventListener('click', exportCompSetPdf);
 

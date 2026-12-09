@@ -183,22 +183,41 @@
     const st = document.createElement('style'); st.id = 'cs-report-css'; st.textContent = CSS; document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'cs-report'; el.innerHTML = pages.join(''); document.body.appendChild(el);
     el.style.cssText = 'display:block;position:fixed;left:-20000px;top:0;';
-    // the cover map, drawn at print size so it frames right
+    // the cover map: a Mapbox static image (prints sharp every time); the free tile map is the fallback
     const host = document.getElementById('csr-map');
-    let map = null, tiles = null;
+    let map = null, tiles = null, waitImg = null;
+    const pinsStatic = () => {
+      const o = [];
+      rent.forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-s-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      uc.forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-s-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      if (R.site) o.push(`pin-l-star+432890(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
+      return o;
+    };
     try {
-      map = L.map(host, { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomAnimation: false, zoomSnap: 0.25 });
-      tiles = (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png')).addTo(map);
-      const pts = [];
-      rent.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin', html: `<span>${r.n}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 500 }).addTo(map); });
-      uc.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin uc', html: `<span>${r.L}</span>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 400 }).addTo(map); });
-      if (R.site) { pts.push([R.site.lat, R.site.lng]); L.marker([R.site.lat, R.site.lng], { icon: L.divIcon({ className: 'csr-site', html: '<span>★</span>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 })
-        .bindTooltip(E(R.site.name || 'Site'), { permanent: true, direction: 'right', offset: [14, 0], className: 'csr-lab' }).addTo(map); }
-      map.invalidateSize();
-      if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15, animate: false });
-      else if (pts.length) map.setView(pts[0], 14, { animate: false });
-      else map.setView(W.center || [39.74, -104.99], 11, { animate: false });
-    } catch (e) { console.warn('[report] map', e); }
+      const tok = typeof window.wbMapboxToken === 'function' ? await window.wbMapboxToken() : null;
+      const o = pinsStatic();
+      if (tok && o.length) {
+        const url = `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')')}/auto/1100x1000@2x?padding=90,90,120,90&logo=false&access_token=${tok}`;
+        host.innerHTML = `<img class="csr-static" alt="" src="${url}"><span class="csr-attr">© Mapbox © OpenStreetMap</span>`;
+        const img = host.querySelector('img');
+        waitImg = new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); });
+      }
+    } catch (e) { waitImg = null; }
+    const leafletMap = () => {
+      try {
+        host.innerHTML = '';
+        map = L.map(host, { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomAnimation: false, zoomSnap: 0.25 });
+        tiles = (typeof wbEsriLightGray === 'function' ? wbEsriLightGray() : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}')).addTo(map);   // raster tiles: they print, vector maps don't
+        const pts = [];
+        rent.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin', html: `<span>${r.n}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 500 }).addTo(map); });
+        uc.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin uc', html: `<span>${r.L}</span>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 400 }).addTo(map); });
+        if (R.site) { pts.push([R.site.lat, R.site.lng]); L.marker([R.site.lat, R.site.lng], { icon: L.divIcon({ className: 'csr-site', html: '<span>★</span>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 }).addTo(map); }
+        map.invalidateSize();
+        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15, animate: false });
+        else if (pts.length) map.setView(pts[0], 14, { animate: false });
+        else map.setView(W.center || [39.74, -104.99], 11, { animate: false });
+      } catch (e) { console.warn('[report] map', e); }
+    };
     let done = false;
     const go = () => {
       if (done) return; done = true;
@@ -206,12 +225,13 @@
       const cleanup = () => { try { map && map.remove(); } catch (e) {} el.remove(); st.remove(); window.removeEventListener('afterprint', cleanup); };
       window.addEventListener('afterprint', cleanup);
       const t = document.title; document.title = 'Willow Bridge - ' + cs.name + ' comp set';
-      setTimeout(() => { window.print(); document.title = t; }, 200);
+      setTimeout(() => { window.print(); document.title = t; }, 250);
     };
+    if (waitImg && await Promise.race([waitImg, new Promise((r) => setTimeout(() => r(false), 8000))])) { go(); return; }
+    leafletMap();
     let pending = 0;
-    if (tiles && typeof tiles.eachLayer === 'function') tiles.eachLayer((l) => { pending++; l.once('load', () => { if (--pending <= 0) setTimeout(go, 300); }); });
-    else if (tiles && typeof tiles.getMaplibreMap === 'function' && tiles.getMaplibreMap()) tiles.getMaplibreMap().once('idle', () => setTimeout(go, 300));
-    else if (tiles && tiles.once) tiles.once('load', () => setTimeout(go, 300));
+    if (tiles && typeof tiles.eachLayer === 'function') tiles.eachLayer((l) => { pending++; l.once('load', () => { if (--pending <= 0) setTimeout(go, 400); }); });
+    else if (tiles && tiles.once) tiles.once('load', () => setTimeout(go, 400));
     setTimeout(go, 7000);
   };
 
@@ -279,7 +299,9 @@
   #cs-report .ck .s { margin:0; font-size:8pt; color:#cfc9ea; }
   #cs-report .cv-foot { margin:auto 0 0; padding-top:0.15in; font-size:8.5pt; color:#cfc9ea; display:flex; justify-content:space-between; border-top:1px solid rgba(255,255,255,.22); }
   #cs-report .cv-r { flex:1; position:relative; }
-  #cs-report #csr-map { position:absolute; inset:0; background:#eef0f3; }
+  #cs-report #csr-map { position:absolute; inset:0; background:#eef0f3; overflow:hidden; }
+  #cs-report .csr-static { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #cs-report .csr-attr { position:absolute; right:8px; bottom:6px; font-size:6.5pt; color:#5a5672; background:rgba(255,255,255,.75); padding:1px 4px; }
   #cs-report .cv-key { position:absolute; left:0.3in; bottom:0.3in; z-index:500; display:flex; gap:14px; background:#fff; padding:7px 12px; border-radius:6px; box-shadow:0 1px 6px rgba(0,0,0,.18); font-size:8.5pt; color:#1D1247; }
   #cs-report .cv-key i { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px; font-style:normal; }
   #cs-report .cv-key i.ex { background:#1D1247; } #cs-report .cv-key i.uc { background:#d08a12; border-radius:3px; }

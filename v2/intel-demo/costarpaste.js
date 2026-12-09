@@ -178,8 +178,8 @@
     // CoStar's own Totals row has the property's concessions %; use it over my unit-weighted average
     for (let j = L.length - 2; j >= 0; j--) {
       if (!/^totals$/i.test(L[j]) || !isNum(L[j + 1])) continue;
-      let k = j + 1; while (k < L.length && isNum(L[k])) k++;
-      const last = L[k - 1]; if (/%$/.test(last)) conc = num(last);
+      let k = j + 1; while (k < L.length && (isNum(L[k]) || L[k] === '-')) k++;   // Dec 9: "-" cells (no units available) used to stop this at Mix %, reading 100% as the concession
+      const last = L[k - 1]; if (/%$/.test(last) && num(last) < 50) conc = num(last);
       break;
     }
     if (conc != null) f.conc = conc;

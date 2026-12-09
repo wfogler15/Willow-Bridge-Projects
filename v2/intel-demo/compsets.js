@@ -963,6 +963,11 @@
       stats: stats(ex), O, V: velOf(cs), site, from,
       pipe: { uc: uc.map((p) => ({ p, dl: deliveryOf(p), begun: begunOf(p) })), pr: pr.map((p) => ({ p, dl: deliveryOf(p) })), st: st.length, prU: u(pr), ucU: u(uc), bl, base, in12 },
       sales: sales.map((x) => ({ x, d: from && x.lat != null ? mi(from, x) : null, ppu: perUnit(x), cap: capOf(x) })),
+      ums: (() => { const C = umsCompPlans(ex), U = umsOf(cs), st0 = stats(ex); const wk = U.wks != null && U.wks !== '' ? +U.wks : (st0.wks != null ? +st0.wks.toFixed(1) : 0);
+        return { buckets: UMS_B.map((b) => b[3]), bucketOf: umsBucket, comps: C.plans.map((c) => ({ name: c.p.name, plan: c.plan, fp: c.fp, b: c.b, sf: c.sf, u: c.u, a: c.a, e: c.e })),
+          ours: U.plans.map((pl) => { const r = umsRent(pl, C.plans); const a = pl.anc ? C.plans.find((c) => umsKey(c) === pl.anc) : null; return { n: pl.n, b: +pl.b || 0, sf: +pl.sf || null, u: +pl.u || null, r, note: pl.note || (a ? `${a.p.name} ${Math.round(a.sf)} SF ${+pl.prem >= 0 ? '+' : '-'} $${Math.abs(+pl.prem || 0)}` : '') }; }),
+          name: U.name, wks: wk };
+      })(),
     };
   };
   // Market Map draw tool: a new set from the properties inside the outline, opened on the Comp Sets tab
@@ -1129,13 +1134,12 @@
             <div class="toggle-group csx-addtg"><button type="button" class="toggle-btn csx-addbtn${UI.add === 'near' ? ' active' : ''}" data-a="near">Near a site</button><button type="button" class="toggle-btn csx-addbtn${UI.add === 'map' ? ' active' : ''}" data-a="map">On the map</button></div>
             <span class="csx-hsep" aria-hidden="true"></span>
             <div class="csx-savebox">${saveLabel(cs)}</div>
-            <button type="button" class="yx-btn csx-pdfbtn" title="A deck-ready PDF of this comp set">Export PDF</button>
             <div class="csx-menuwrap">
               <button type="button" class="yx-btn csx-menubtn" aria-haspopup="menu" aria-expanded="${UI.menu ? 'true' : 'false'}">⚙ Actions</button>
               <div class="csx-menu" role="menu" ${UI.menu ? '' : 'hidden'}>
                 ${UI.confirmDel
                   ? `<div class="csx-menuq">Delete “${E(cs.name)}” for everyone in ${E((window.__WBD && window.__WBD.title) || 'this market')}?</div><div class="csx-menurow"><button type="button" class="yx-btn csx-del2">Delete</button><button type="button" class="yx-btn csx-del-no">Keep</button></div>`
-                  : `<button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-csv">Download CSV</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
+                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
               </div>
             </div>
           </div>
@@ -1310,9 +1314,8 @@
     const mb = $('.csx-menubtn'); if (mb) mb.onclick = (e) => { e.stopPropagation(); UI.menu = !UI.menu; UI.confirmDel = false; render(); };
     const menu = $('.csx-menu'); if (menu) menu.onclick = (e) => e.stopPropagation();
     if (UI.menu) setTimeout(() => document.addEventListener('click', function off() { document.removeEventListener('click', off); if (UI.menu) { UI.menu = false; UI.confirmDel = false; render(); } }), 0);
-    const cv = $('.csx-csv'); if (cv) cv.onclick = () => { UI.menu = false; render(); try { exportCompSetCsv(); } catch (e) { console.error(e); } };
+    const xl = $('.csx-xlsx'); if (xl) xl.onclick = () => { UI.menu = false; render(); try { window.wbCsExcel(compSets[UI.open]); } catch (e) { console.error(e); } };
     const pd = $('.csx-pdf'); if (pd) pd.onclick = () => { UI.menu = false; render(); try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
-    const pd2 = $('.csx-pdfbtn'); if (pd2) pd2.onclick = () => { try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
     const del = $('.csx-del'); if (del) del.onclick = () => { UI.confirmDel = true; render(); };
     const no = $('.csx-del-no'); if (no) no.onclick = () => { UI.confirmDel = false; UI.menu = false; render(); };
     const yes = $('.csx-del2'); if (yes) yes.onclick = async () => {
