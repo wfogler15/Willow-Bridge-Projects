@@ -10170,6 +10170,7 @@ function renderSaleComps() {
         <td style="font-size:12.5px;">${escapeHTML(r.buyer || '—')}</td>
         <td style="font-size:12.5px;">${escapeHTML(r.seller || '—')}</td>
         <td style="font-size:12px;color:var(--ink-3);">${escapeHTML(r.broker || '—')}</td>
+        <td class="sc-addcell">${r._uuid && window.wbAddToSet ? `<button type="button" class="sc-addbtn" data-addset="${escapeHTML(r._uuid)}" data-nm="${escapeHTML(r.name || '')}" title="Add to a comp set" aria-label="Add ${escapeHTML(r.name || 'sale')} to a comp set">+</button>` : ''}</td>
       </tr>
     `).join('');
     document.querySelector('#table-invcomps tbody').innerHTML = rows || '<tr><td colspan="14" class="empty">No comps match your search and filters.</td></tr>';
@@ -10191,6 +10192,7 @@ function renderSaleComps() {
         <td style="font-size:12.5px;">${escapeHTML(r.buyer || '—')}</td>
         <td style="font-size:12.5px;">${escapeHTML(r.seller || '—')}</td>
         <td style="font-size:12px;color:var(--ink-3);">${escapeHTML(r.broker || '—')}</td>
+        <td class="sc-addcell">${r._uuid && window.wbAddToSet ? `<button type="button" class="sc-addbtn" data-addset="${escapeHTML(r._uuid)}" data-nm="${escapeHTML(r.name || '')}" title="Add to a comp set" aria-label="Add ${escapeHTML(r.name || 'sale')} to a comp set">+</button>` : ''}</td>
       </tr>
     `).join('');
     document.querySelector('#table-landcomps tbody').innerHTML = rows || '<tr><td colspan="12" class="empty">No comps match your search and filters.</td></tr>';
@@ -10224,6 +10226,8 @@ function attachSaleCompClicks() {
     const tbody = document.querySelector(`#${tableId} tbody`);
     if (!tbody) return;
     tbody.onclick = function(e) {
+      const ab = e.target.closest('[data-addset]');
+      if (ab) { e.stopPropagation(); window.wbAddToSet(ab, { kind: 'sale', id: ab.dataset.addset, name: ab.dataset.nm }); return; }
       const tr = e.target.closest('tr.sc-row');
       if (!tr) return;
       const type = tr.dataset.compType;
@@ -10509,6 +10513,7 @@ function renderSaleCompModal() {
     headerButtons = `
       ${modalMenu([
         { label: '✎ Edit Comp', action: 'data-sc-action="edit"' },
+        window.wbAddToSet && (getCompByRef(type, scModalState.ref) || {})._uuid ? { label: 'Add to comp set…', action: 'data-sc-action="addset"' } : null,
         (isCustom || isEdited) ? { sep: true } : null,
         isCustom ? { label: 'Delete Comp', action: 'data-sc-action="delete"', warn: true, title: 'Permanently delete this user-added comp' } : null,
         isEdited ? { label: 'Reset to CSV', action: 'data-sc-action="revert"', warn: true, title: 'Restore original CSV values' } : null,
@@ -11015,6 +11020,7 @@ window.deleteSaleComp = deleteSaleComp;
         case 'close':  closeSaleCompModal(); break;
         case 'delete': deleteSaleComp(); break;
         case 'revert': revertSaleCompEdits(); break;
+        case 'addset': { const r = getCompByRef(scModalState.type, scModalState.ref); if (r && r._uuid) window.wbAddToSet(document.querySelector('#sc-modal-content .modal-menu-btn'), { kind: 'sale', id: r._uuid, name: r.name }); break; }
         case 'startproj': { const r = getCompByRef(scModalState.type, scModalState.ref); closeSaleCompModal(); if (r) window.wbCsStartProject(r._uuid || r.id); break; }
       }
     } catch (err) {
@@ -11985,6 +11991,7 @@ function renderModal() {
           : `${modalState.backStack.length ? '<button class="modal-btn" onclick="modalGoBack()">‹ Back</button>' : ''}
              ${(() => { try { return !window.wbCsCanEdit || window.wbCsCanEdit(); } catch (e) { return true; } })() ? modalMenu([
                { label: '✎ Edit Property', action: 'onclick="toggleEditMode()"' },
+               window.wbAddToSet ? { label: 'Add to comp set…', action: `onclick="event.stopPropagation();this.closest('.modal-menu-wrap').classList.remove('open');wbAddToSet(this.closest('.modal-menu-wrap').querySelector('.modal-menu-btn'),{kind:'property',id:'${escapeHTML(String(p.id)).replace(/'/g, "\\'")}',name:${escapeHTML(JSON.stringify(p.name || ''))}})"` } : null,
                p._wbOnly ? { label: '✎ Edit Deal Record', action: `onclick="openWbDealModal('${escapeHTML(String(p.id))}')"`, title: 'Edit every field of this user-added deal' } : null,
                isEdited ? { sep: true } : null,
                isEdited ? { label: 'Reset to CoStar', action: 'onclick="revertModalEdits()"', warn: true, title: 'Restore original CoStar values' } : null,

@@ -1032,6 +1032,63 @@
       else if (++tries > 60) clearInterval(t);
     }, 500);
   })();
+  // ---------- Add to comp set, from anywhere (Dec 9): property cards, sale comps page and sale comp cards ----------
+  // item = { kind: 'property' | 'sale', id, name }. Property ids are dashboard ids; sale ids are comps.sale_comps uuids.
+  function setsSorted() { return Object.values(compSets).filter(Boolean).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); }
+  async function salesOf(cs) {
+    if (!cs.uuid) return null;
+    if (!SC.links[cs.id]) { await saleLinks(cs); for (let i = 0; i < 40 && SC.linkLoad[cs.id]; i++) await new Promise((r) => setTimeout(r, 100)); }
+    return SC.links[cs.id] || [];
+  }
+  function inSet(cs, item) {
+    if (item.kind === 'property') return (cs.propertyIds || []).map(String).includes(String(item.id));
+    const curated = !!(cs.settings && cs.settings.salesCurated) || (SC.links[cs.id] && SC.links[cs.id].length > 0);
+    if (curated) return (SC.links[cs.id] || []).includes(item.id);
+    return SC.pool ? autoSales(membersOf(cs)).includes(item.id) : false;
+  }
+  async function toggleIn(cs, item) {
+    if (item.kind === 'property') {
+      const ids = (cs.propertyIds || []).map(String), k = String(item.id), had = ids.includes(k);
+      cs.propertyIds = had ? ids.filter((x) => x !== k) : ids.concat(k); touch(cs);
+      if (UI.open === cs.id) render();
+      return !had;
+    }
+    if (!cs.uuid) { wbSaveNote('Save the comp set first', true); return null; }
+    await salesOf(cs); if (!SC.pool) await salePool();
+    const cur = saleList(cs, membersOf(cs)).ids, had = cur.includes(item.id);
+    const ok = await saveSales(cs, had ? cur.filter((x) => x !== item.id) : cur.concat(item.id));
+    if (ok && UI.open === cs.id) render();
+    return ok ? !had : null;
+  }
+  let addPop = null;
+  const closeAddPop = () => { if (addPop) { addPop.remove(); addPop = null; document.removeEventListener('mousedown', addPopOff, true); document.removeEventListener('keydown', addPopOff, true); } };
+  function addPopOff(e) { if (e.type === 'keydown') { if (e.key === 'Escape') closeAddPop(); return; } if (addPop && !addPop.contains(e.target)) closeAddPop(); }
+  window.wbAddToSet = async (anchor, item) => {
+    closeAddPop();
+    if (!canEdit()) { wbSaveNote('You need edit access to this market to change comp sets.', true); return; }
+    const pop = document.createElement('div'); pop.className = 'wb-addset'; pop.setAttribute('role', 'dialog');
+    pop.innerHTML = `<div class="wb-addset-h">Add to comp set<small>${E(item.name || '')}</small></div><div class="wb-addset-l"><div class="wb-addset-load">Loading sets…</div></div>`;
+    document.body.appendChild(pop); addPop = pop;
+    const place = () => { const r = (anchor && anchor.getBoundingClientRect && anchor.isConnected) ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 130, right: innerWidth / 2 + 130, bottom: 120, top: 120 }; const w = 280;
+      pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px'; const h = pop.offsetHeight; pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px'; };
+    place();
+    setTimeout(() => { document.addEventListener('mousedown', addPopOff, true); document.addEventListener('keydown', addPopOff, true); }, 0);
+    const sets = setsSorted();
+    if (item.kind === 'sale') { if (!SC.pool) salePool(); await Promise.all(sets.map((cs) => salesOf(cs).catch(() => null))); for (let i = 0; i < 60 && !SC.pool; i++) await new Promise((r) => setTimeout(r, 100)); }
+    if (addPop !== pop) return;
+    const paint = () => {
+      const rows = sets.map((cs) => { const on = inSet(cs, item); return `<button type="button" class="wb-addset-r${on ? ' on' : ''}" data-id="${E(cs.id)}" aria-pressed="${on}"><i>${on ? '✓' : '+'}</i><span>${E(cs.name)}</span><em>${compsOf(membersOf(cs)).length}</em></button>`; }).join('');
+      pop.querySelector('.wb-addset-l').innerHTML = (rows || '<div class="wb-addset-load">No comp sets in this market yet.</div>')
+        + (item.kind === 'property' ? `<div class="wb-addset-new"><input class="csx-in" placeholder="New comp set name" maxlength="60"><button type="button" class="yx-btn">Create</button></div>` : '');
+      pop.querySelectorAll('.wb-addset-r').forEach((b) => { b.onclick = async () => { const cs = compSets[b.dataset.id]; if (!cs) return; b.disabled = true; const r = await toggleIn(cs, item); b.disabled = false; if (r != null) { paint(); wbSaveNote(r ? `Added to ${cs.name}` : `Removed from ${cs.name}`); } }; });
+      const nw = pop.querySelector('.wb-addset-new');
+      if (nw) { const inp = nw.querySelector('input'), go = () => { const n = inp.value.trim(); if (!n) { inp.focus(); return; } if (Object.values(compSets).some((x) => x.name.toLowerCase() === n.toLowerCase())) { wbSaveNote('A set with that name already exists.', true); return; }
+          const id = 'cs-' + Date.now(); compSets[id] = { id, name: n, description: '', propertyIds: [String(item.id)], createdBy: wbMe() || '', createdAt: Date.now(), updatedAt: Date.now() }; touch(compSets[id]); sets.unshift(compSets[id]); wbSaveNote(`Created ${n}`); paint(); };
+        nw.querySelector('button').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
+      place();
+    };
+    paint();
+  };
   window.wbCsOpenSet = () => !!(UI.open && compSets[UI.open]);
   // for the analysis map: phase colours, and the pipeline projects this tab pulls in from the set's submarkets
   // a set's property count = its rent comps (existing, lease-up included); pipeline isn't counted
