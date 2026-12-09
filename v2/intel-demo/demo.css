@@ -1959,9 +1959,9 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .cs-site-placing,.cs-site-placing .leaflet-interactive{cursor:crosshair!important}
 /* comp set map on Mapbox */
 .csgl .csgl-ctl{position:absolute;top:50px;right:10px;z-index:3}
-.csgl-pin{position:relative;width:22px;height:22px}
+.csgl-pin{width:22px;height:22px}
 .csgl-pin span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:#fff;font:600 11px Inter,sans-serif;box-shadow:0 0 0 2px #fff;cursor:pointer}
-.csgl-site{position:relative;width:26px;height:26px;cursor:grab}
+.csgl-site{width:26px;height:26px;cursor:grab}
 .csgl-lab{position:absolute;left:28px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(255,255,255,.92);padding:1px 5px;border-radius:3px;font:500 11px Inter,sans-serif;color:#1D1247;pointer-events:none}
 .csgl-site .csgl-lab{left:32px;font-weight:600}
 .csgl.sat .csgl-lab{background:rgba(255,255,255,.95)}
@@ -1998,3 +1998,5 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .ums-det tr.ums-tot td{border-top:1px solid #1D1247;font-weight:600;background:#faf9fd}
 .ums-det .ums-note{color:#432890;font-size:12px}
 .ums-avg{color:#8a86a0;font-size:10.5px}
+/* Mapbox positions markers absolutely; nothing of ours may override that or pins drift down the map */
+.csgl .mapboxgl-marker{position:absolute !important;top:0;left:0}
