@@ -2000,3 +2000,7 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .ums-avg{color:#8a86a0;font-size:10.5px}
 /* Mapbox positions markers absolutely; nothing of ours may override that or pins drift down the map */
 .csgl .mapboxgl-marker{position:absolute !important;top:0;left:0}
+.cs-mini-badge.cs-chip-lu{background:#e3f4ee;color:#16795b;border:1px solid #b9e2d3}
+.csgl .mmgl-mini-base .csgl-fs{font-size:15px;padding:0 9px}
+.csgl.csgl-full{background:#fff}
+.csgl.csgl-full .csgl-ctl{top:56px}

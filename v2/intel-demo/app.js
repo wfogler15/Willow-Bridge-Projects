@@ -1565,7 +1565,7 @@ const state = {
   // - activeCompSetId: id of the currently-active comp set when in 'viewing' mode
   // Comp set rent chart basis — '$/unit' or '$/SF'. Persisted only for the
   // session; it's a reading preference, not a saved filter.
-  csRentBasis: 'unit',
+  csRentBasis: 'psf',   // Will reads $/SF first (with unit size), so it's the default
   // Rent trajectory assumptions on the Underwriting tab. Growth is a percent
   // string, or 'rp' to use RealPage's submarket forecast per deal.
   csTrendGrowth: '3',
@@ -7762,7 +7762,7 @@ function renderCsSnapshot(props, meta) {
         <div class="cs-bar-name" title="${escapeHTML(p.name || '')}">
           ${escapeHTML(p.name || '(unnamed)')}
           ${p._wbOnly ? '<span class="wb-deal-pill">WB</span>' : ''}
-          ${csStatusOf(p) !== 'Existing' ? `<span class="cs-mini-badge cs-chip-${csStatusOf(p).toLowerCase()}">${csStatusOf(p) === 'UC' ? 'UC' : 'PROP'}</span>` : ''}
+          ${csStatusOf(p) !== 'Existing' ? `<span class="cs-mini-badge cs-chip-${csStatusOf(p).toLowerCase()}">${csStatusOf(p) === 'UC' ? 'UC' : 'PROP'}</span>` : (typeof window.wbCsPhase === 'function' && window.wbCsPhase(p) === 'lease' ? '<span class="cs-mini-badge cs-chip-lu" title="Leasing up">LU</span>' : '')}
         </div>
         <div class="cs-bar-track">
           <div class="cs-bar-fill ${cls}" style="width:${pct}%;"></div>

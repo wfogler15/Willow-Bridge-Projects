@@ -523,7 +523,9 @@
       let m = csM;
       if (!m) {
         const box = document.createElement('div'); box.className = 'mmgl-mini mmx csgl';
-        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button></div><div class="cs-site-ctl csgl-ctl" hidden></div>';
+        box.innerHTML = '<div class="mmgl-mini-map"></div><div class="mmgl-mini-base"><button type="button" data-b="day" class="on">Map</button><button type="button" data-b="satellite">Satellite</button><button type="button" class="csgl-fs" title="Full screen" aria-label="Full screen">⤢</button></div><div class="cs-site-ctl csgl-ctl" hidden></div>';
+        box.querySelector('.csgl-fs').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else box.requestFullscreen(); } catch (e) {} };
+        document.addEventListener('fullscreenchange', () => { const on = document.fullscreenElement === box; box.classList.toggle('csgl-full', on); const b = box.querySelector('.csgl-fs'); b.textContent = on ? '✕' : '⤢'; b.title = on ? 'Exit full screen' : 'Full screen'; setTimeout(() => m.map && m.map.resize(), 60); });
         host.appendChild(box);
         mapboxgl.accessToken = TOKEN;
         const c0 = o.pts[0] || o.site || { lat: 39.74, lng: -104.99 };
