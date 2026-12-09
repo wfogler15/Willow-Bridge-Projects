@@ -3893,7 +3893,7 @@ function getAbsorptionData() {
     }
     return { ...p, occAsOf: asOf, deliveryDate: d, months, monthsRaw, freshDelivery, leasedUnits, absorption, occupancy,
              stabilizationDate, stabilizationMonths, stabilized, hasDayPrecision: hasDay };
-  }).filter(p => p.absorption != null);
+  });   // lease-ups with no occupancy yet stay in (shown with “—”, counted in the units), they just can’t set a pace
 }
 
 function renderAbsorption() {
@@ -3947,7 +3947,7 @@ function renderAbsorption() {
   })();
 
   // Chart — top properties by absorption
-  const top = [...data].sort((a,b) => b.absorption - a.absorption).slice(0, 18);
+  const top = data.filter(p => p.absorption != null).sort((a,b) => b.absorption - a.absorption).slice(0, 18);
   destroyChart('absorption');
   const absEmpty = document.getElementById('chart-absorption-empty');
   if (top.length === 0) {
@@ -4227,7 +4227,7 @@ function renderAbsorption() {
         <td class="num">${fmt.monthDayYear(p.monthBuilt, p.yearBuilt, p.dayBuilt)}</td>
         <td class="num">${p.hasDayPrecision ? p.months.toFixed(1) : p.months}</td>
         <td class="num">${fmt.pct(p.occupancy)}</td>
-        <td class="num" style="color:var(--accent-text);font-weight:500;" title="${p.freshDelivery ? 'Fresh delivery (open <1 month) — leases/month rate is not yet stable' : ''}">${p.absorption.toFixed(1)}${p.freshDelivery ? ' <span style="color:#946b00;font-size:12px;" title="Fresh delivery — rate inflated by small denominator">⚠</span>' : ''}</td>
+        <td class="num" style="color:var(--accent-text);font-weight:500;" title="${p.absorption == null ? 'No occupancy yet: enter it on the property card to get a pace' : p.freshDelivery ? 'Fresh delivery (open <1 month) — leases/month rate is not yet stable' : ''}">${p.absorption == null ? '—' : p.absorption.toFixed(1)}${p.freshDelivery ? ' <span style="color:#946b00;font-size:12px;" title="Fresh delivery — rate inflated by small denominator">⚠</span>' : ''}</td>
         <td class="num">${fmtStabilization(p)}</td>
       </tr>
     `).join('');
@@ -17102,7 +17102,7 @@ async function exportMarketReportPdf(reportOptions) {
       <td class="num">${fmt.monthDayYear(p.monthBuilt, p.yearBuilt, p.dayBuilt)}</td>
       <td class="num">${p.hasDayPrecision ? p.months.toFixed(1) : p.months}</td>
       <td class="num">${fmtPct(p.occupancy)}</td>
-      <td class="num">${p.absorption.toFixed(1)}</td>
+      <td class="num">${p.absorption == null ? '—' : p.absorption.toFixed(1)}</td>
       <td class="num">${fmtStabDate(p)}</td>
     </tr>
   `).join('');
