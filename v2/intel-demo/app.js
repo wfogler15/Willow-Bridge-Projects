@@ -9098,6 +9098,8 @@ function exportCompSetCsv() {
    concessions in weeks free. Save as PDF from the print dialog.
    ================================================================= */
 function exportCompSetPdf() {
+  // the full report (cs-report.js) replaces this one-page-per-table export when it's loaded
+  if (typeof window.wbCsPrint === 'function' && compSets[state.activeCompSetId]) return window.wbCsPrint(compSets[state.activeCompSetId]);
   // the PDF is the rent comp sheet: delivered properties (stabilized and lease-up), not the pipeline
   const props = compSetProperties().filter(p => { const ph = typeof window.wbCsPhase === 'function' ? window.wbCsPhase(p) : (p.status === 'Existing' ? 'exist' : 'uc'); return ph === 'exist' || ph === 'lease'; });
   const cs = compSets[state.activeCompSetId];
