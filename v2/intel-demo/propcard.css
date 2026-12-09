@@ -692,3 +692,15 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content.pcx .pc-crumbs nav button:not(.pc-backarrow) { text-decoration: underline; text-decoration-color: rgba(255,255,255,.3); text-underline-offset: 3px; }
 /* view-only people see a label where Actions would be (Dec 3) */
 .modal-viewonly { font: 500 12px/1 Aptos, sans-serif; color: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.2); border-radius: 7px; padding: 7px 10px; }
+/* floor plans (Dec 9) */
+.fp-wrap{margin:14px 0 6px;border-top:1px solid #e6e3ef}
+.fp-wrap summary{display:flex;align-items:baseline;gap:12px;padding:10px 0;cursor:pointer;list-style:none;color:#1D1247}
+.fp-wrap summary::-webkit-details-marker{display:none}
+.fp-wrap .fp-t{font-weight:600;font-size:13px}
+.fp-wrap .fp-n{font-size:12px;color:#6b6880}
+.fp-wrap .fp-src{font-size:11.5px;color:#8a86a0;margin-left:auto}
+.fp-wrap summary i{font-style:normal;color:#6b6880;transition:transform .15s}
+.fp-wrap .fp-src + i{margin-left:0}
+.fp-wrap summary .fp-n + i{margin-left:auto}
+.fp-wrap[open] summary i{transform:rotate(180deg)}
+.fp-table tr.fp-sep td{border-top:1px solid #d9d5e6}

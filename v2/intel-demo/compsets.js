@@ -774,6 +774,132 @@
   }
   // buyer/seller as people say it: drop the entity in parentheses and anything after ';' or ' / '
   const shortCo = (x) => String(x || '').replace(/\s*\(.*?\)\s*/g, ' ').split(/;|\s\/\s/)[0].replace(/,?\s+(LLC|L\.L\.C\.|Inc\.?|LP|L\.P\.)$/i, '').trim() || '—';
+  // ---------- unit mix saturation (Dec 9): the comps' floor plans by unit type and size, our own plans priced against them ----------
+  // Buckets match the Willow Bridge unit mix survey (Lookups tab). Floor plans come from a CoStar Unit Mix paste; a comp without
+  // one is represented by its unit-type averages. Our plans live on the set (settings.ums) and never touch any property.
+  const UMS_B = [[0, 0, 1e9, 'Studio'], [1, 0, 599, '1 bed · under 600 SF'], [1, 600, 699, '1 bed · 600–699 SF'], [1, 700, 799, '1 bed · 700–799 SF'], [1, 800, 899, '1 bed · 800–899 SF'], [1, 900, 1e9, '1 bed · 900 SF +'],
+    [2, 0, 1099, '2 bed · under 1,100 SF'], [2, 1100, 1199, '2 bed · 1,100–1,199 SF'], [2, 1200, 1299, '2 bed · 1,200–1,299 SF'], [2, 1300, 1399, '2 bed · 1,300–1,399 SF'], [2, 1400, 1e9, '2 bed · 1,400 SF +'],
+    [3, 0, 1299, '3 bed · under 1,300 SF'], [3, 1300, 1399, '3 bed · 1,300–1,399 SF'], [3, 1400, 1499, '3 bed · 1,400–1,499 SF'], [3, 1500, 1599, '3 bed · 1,500–1,599 SF'], [3, 1600, 1e9, '3 bed · 1,600 SF +']];
+  const umsBucket = (b, sf) => { const bb = Math.min(3, Math.max(0, b | 0)); const i = UMS_B.findIndex((x) => x[0] === bb && (sf || 0) >= x[1] && (sf || 0) <= x[2]); return i < 0 ? UMS_B.findIndex((x) => x[0] === bb) : i; };
+  const BEDN = (b) => (b === 0 ? 'Studio' : b + 'x' + (b > 1 ? '2' : '1'));
+  function umsCompPlans(ps) {
+    const out = []; let detailed = 0;
+    ps.forEach((p) => {
+      const au = +p.avgAskingUnit, eu = +p.avgEffectiveUnit, w = wksOf(p);
+      const ratio = au > 0 && eu > 0 ? eu / au : (w != null ? Math.max(0, 1 - w / 52) : 1);
+      const fps = Array.isArray(p.floorplans) && p.floorplans.length ? p.floorplans : null;
+      if (fps) {
+        detailed++;
+        fps.forEach((x) => { if (!x.u || !x.sf) return; const a = x.a != null ? x.a : (x.as && x.sf ? x.as * x.sf : null); out.push({ p, b: x.b, ba: x.ba, sf: x.sf, u: x.u, a, e: x.e != null ? x.e : (a != null ? a * ratio : null), plan: `${BEDN(x.b)} · ${Math.round(x.sf).toLocaleString()} SF`, fp: true }); });
+      } else {
+        [['units' + 'Studio', 'studio', 0], ['units1Bed', 'one', 1], ['units2Bed', 'two', 2], ['units3Bed', 'three', 3]].forEach(([uk, k, b]) => {
+          const u = +p[uk], sf = +p[k + 'SF'], a = +p[k + 'Rent']; if (!u || !sf || !a) return;
+          const e = +p[k + 'EffUnit'] > 0 ? +p[k + 'EffUnit'] : a * ratio;
+          out.push({ p, b, sf, u, a, e, plan: `${b === 0 ? 'Studio' : b + ' bed'} avg · ${Math.round(sf).toLocaleString()} SF`, fp: false });
+        });
+      }
+    });
+    return { plans: out, detailed };
+  }
+  const umsOf = (cs) => { const u = (cs.settings && cs.settings.ums) || {}; return { name: u.name || 'Subject', wks: u.wks, plans: Array.isArray(u.plans) ? u.plans : [] }; };
+  function umsSave(cs, u) { cs.settings = { ...(cs.settings || {}), ums: u }; touch(cs); }
+  const umsRent = (pl, comps) => { if (pl.anc) { const a = comps.find((c) => umsKey(c) === pl.anc); if (a && a.a != null) return a.a + (+pl.prem || 0); } return pl.r != null && pl.r !== '' ? +pl.r : null; };
+  const umsKey = (c) => `${c.p.id}|${c.b}|${Math.round(c.sf)}`;
+  function umsSection(cs, ps) {
+    const auto = autoPipe(cs, ps), ex = ps.filter(isComp).concat(auto.filter(isPreLeasing));
+    const open = !!UI.umsOpen, U = umsOf(cs), ed2 = canEdit();
+    const C = umsCompPlans(ex), comps = C.plans;
+    const S = stats(ex), wk = U.wks != null && U.wks !== '' ? +U.wks : (S.wks != null ? +S.wks.toFixed(1) : 0);
+    const ours = U.plans.map((pl, i) => { const r = umsRent(pl, comps); return { ...pl, i, r, e: r != null ? r * Math.max(0, 1 - wk / 52) : null, bk: umsBucket(+pl.b, +pl.sf) }; });
+    const cU = comps.reduce((t, c) => t + c.u, 0), oU = ours.reduce((t, o) => t + (+o.u || 0), 0);
+    const agg = (rows, uF, sfF, aF, eF) => { let u = 0, su = 0, sfw = 0, au = 0, aw = 0, as = 0, eu = 0, ew = 0, es = 0; rows.forEach((r) => { const n = +uF(r) || 0, sf = +sfF(r) || 0, a = aF(r), e = eF(r); if (!n) return; u += n; if (sf) { su += n; sfw += sf * n; } if (a != null) { au += n; aw += a * n; if (sf) as += sf * n; } if (e != null) { eu += n; ew += e * n; if (sf) es += sf * n; } });
+      return { u, sf: su ? sfw / su : null, a: au ? aw / au : null, aps: as ? aw / as : null, e: eu ? ew / eu : null, eps: es ? ew / es : null }; };
+    const $2 = (v) => (v == null ? '—' : '$' + v.toFixed(2)), $0 = (v) => (v == null ? '—' : '$' + Math.round(v).toLocaleString()), p1 = (v) => (v == null ? '—' : v.toFixed(1) + '%');
+    const head = panelHead('csx-s-ums', 'ums', 'Unit mix saturation', open ? comps.length + ' floor plans' : null,
+      open ? `<span class="csx-sum"><b>${intC(cU)}</b> comp units by floor plan · <b>${C.detailed}</b> of ${ex.length} comps with CoStar floor plans${C.detailed < ex.length ? ' (the rest use unit-type averages; paste a comp’s CoStar Unit Mix tab for detail)' : ''}${ours.length ? ` · <b>${intC(oU)}</b> of our units priced` : ''}</span>`
+        : '<span class="csx-none2">Floor plans by unit type and size against our own mix and rents. For deep dives when an offer is in.</span>',
+      null, `<button type="button" class="yx-btn csx-umsbtn">${open ? 'Hide' : 'Open the analysis'}</button>`);
+    if (!open) return `<section class="panel csx-sec csx-sec-ums">${head}</section>`;
+    // summary by bucket
+    const rowsB = UMS_B.map((bk, i) => {
+      const cs1 = comps.filter((c) => umsBucket(c.b, c.sf) === i), os1 = ours.filter((o) => o.bk === i);
+      if (!cs1.length && !os1.length) return null;
+      const c = agg(cs1, (x) => x.u, (x) => x.sf, (x) => x.a, (x) => x.e), o = agg(os1, (x) => x.u, (x) => x.sf, (x) => x.r, (x) => x.e);
+      return { i, bk, c, o, cmix: cU ? (c.u / cU) * 100 : null, omix: oU ? (o.u / oU) * 100 : null, cs1, os1 };
+    }).filter(Boolean);
+    const tc = agg(comps, (x) => x.u, (x) => x.sf, (x) => x.a, (x) => x.e), to = agg(ours, (x) => x.u, (x) => x.sf, (x) => x.r, (x) => x.e);
+    const gap = (r) => { if (!oU || r.omix == null) return ''; const d = r.omix - (r.cmix || 0); const cls = d > 5 ? 'hi' : d < -5 ? 'lo' : ''; return `<span class="ums-gap ${cls}">${d > 0 ? '+' : ''}${d.toFixed(1)} pts</span>`; };
+    const vs = (o, c) => { if (o == null || c == null) return '—'; const d = o - c; return `<span class="ums-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '+' : ''}$${d.toFixed(2)}</span>`; };
+    const summary = `<div class="table-scroll"><table class="csx-table csx-dense ums-sum"><thead>
+      <tr class="ums-grp"><th></th><th colspan="6">Comps</th><th colspan="5" class="ums-us">${E(U.name)}</th></tr>
+      <tr><th>Unit type</th><th class="num">Units</th><th class="num">Mix</th><th class="num">Avg SF</th><th class="num">Asking $/SF</th><th class="num">Asking</th><th class="num">Eff. $/SF</th><th class="num ums-us">Units</th><th class="num ums-us">Mix</th><th class="num ums-us">vs comp mix</th><th class="num ums-us">Asking $/SF</th><th class="num ums-us">vs comps</th></tr></thead>
+      <tbody>${rowsB.map((r) => `<tr><td>${E(r.bk[3])}</td><td class="num">${intC(r.c.u) || '—'}</td><td class="num">${r.c.u ? p1(r.cmix) : '—'}</td><td class="num">${r.c.sf ? intC(Math.round(r.c.sf)) : '—'}</td><td class="num csx-k">${$2(r.c.aps)}</td><td class="num">${$0(r.c.a)}</td><td class="num">${$2(r.c.eps)}</td>
+        <td class="num ums-us">${r.o.u ? intC(r.o.u) : '—'}</td><td class="num ums-us">${r.o.u ? p1(r.omix) : '—'}</td><td class="num ums-us">${gap(r)}</td><td class="num ums-us csx-k">${$2(r.o.aps)}</td><td class="num ums-us">${vs(r.o.aps, r.c.aps)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total / average</td><td class="num">${intC(tc.u)}</td><td class="num">100%</td><td class="num">${tc.sf ? intC(Math.round(tc.sf)) : '—'}</td><td class="num">${$2(tc.aps)}</td><td class="num">${$0(tc.a)}</td><td class="num">${$2(tc.eps)}</td><td class="num ums-us">${to.u ? intC(to.u) : '—'}</td><td class="num ums-us">${to.u ? '100%' : '—'}</td><td class="num ums-us"></td><td class="num ums-us">${$2(to.aps)}</td><td class="num ums-us">${vs(to.aps, tc.aps)}</td></tr></tfoot></table></div>`;
+    // our plans editor
+    const ancOpts = (pl) => { const bk = umsBucket(+pl.b, +pl.sf); const near = comps.filter((c) => c.b === Math.min(3, +pl.b || 0)).sort((a, b) => Math.abs(a.sf - (+pl.sf || 0)) - Math.abs(b.sf - (+pl.sf || 0))).slice(0, 25);
+      return `<option value="">No anchor: enter rent</option>${near.map((c) => `<option value="${E(umsKey(c))}"${pl.anc === umsKey(c) ? ' selected' : ''}>${E(c.p.name)} · ${Math.round(c.sf)} SF · ${$0(c.a)}${umsBucket(c.b, c.sf) === bk ? '' : ' (other size)'}</option>`).join('')}`; };
+    const dis = ed2 ? '' : ' disabled';
+    const editor = `<div class="ums-ed"><div class="ums-edh"><b>Our floor plans</b>
+        <label>Name <input class="csx-in ums-name" value="${E(U.name)}" maxlength="40"${dis}></label>
+        <label>Lease-up concession <input type="number" class="csx-in ums-wks" value="${U.wks != null && U.wks !== '' ? E(U.wks) : ''}" placeholder="${S.wks != null ? S.wks.toFixed(1) : '0'}" step="0.5" min="0"${dis}> wks free</label>
+        <span class="ums-hint">Price a plan by entering its rent, or pick a comp plan to anchor on and add a premium (e.g. Chroma 740 SF + $75).</span></div>
+      <table class="csx-table csx-dense ums-our"><thead><tr><th>Plan</th><th>Beds</th><th class="num">SF</th><th class="num">Units</th><th>Anchor</th><th class="num">+ / –</th><th class="num">Rent</th><th class="num">$/SF</th><th class="num">Eff. $/SF</th><th>Note</th><th></th></tr></thead>
+      <tbody>${ours.map((o) => `<tr data-i="${o.i}"><td><input class="csx-in ums-f" data-k="n" value="${E(o.n || '')}" placeholder="A1" maxlength="20"${dis}></td>
+        <td><select class="csx-in ums-f" data-k="b"${dis}>${[0, 1, 2, 3].map((b) => `<option value="${b}"${+o.b === b ? ' selected' : ''}>${b === 0 ? 'Studio' : b}</option>`).join('')}</select></td>
+        <td class="num"><input type="number" class="csx-in ums-f num" data-k="sf" value="${E(o.sf ?? '')}"${dis}></td><td class="num"><input type="number" class="csx-in ums-f num" data-k="u" value="${E(o.u ?? '')}"${dis}></td>
+        <td><select class="csx-in ums-f ums-anc" data-k="anc"${dis}>${ancOpts(o)}</select></td>
+        <td class="num"><input type="number" class="csx-in ums-f num" data-k="prem" value="${E(o.prem ?? '')}" placeholder="$0" step="5"${o.anc ? '' : ' disabled'}${dis}></td>
+        <td class="num">${o.anc ? `<b>${$0(o.r)}</b>` : `<input type="number" class="csx-in ums-f num" data-k="r" value="${E(o.r ?? '')}" placeholder="$/mo"${dis}>`}</td>
+        <td class="num csx-k">${o.r != null && o.sf ? $2(o.r / o.sf) : '—'}</td><td class="num">${o.e != null && o.sf ? $2(o.e / o.sf) : '—'}</td>
+        <td><input class="csx-in ums-f" data-k="note" value="${E(o.note || '')}" maxlength="80"${dis}></td><td>${ed2 ? '<button type="button" class="csx-x ums-rm" title="Remove">×</button>' : ''}</td></tr>`).join('')}</tbody></table>
+      ${ed2 ? `<div class="ums-acts"><button type="button" class="yx-btn ums-add">+ Add a plan</button><button type="button" class="yx-btn ums-pastebtn">Paste from Excel</button>${ours.length ? '<button type="button" class="csx-link ums-clear">Clear our plans</button>' : ''}</div>
+      <div class="ums-paste" hidden><textarea class="csx-in" rows="5" placeholder="One plan per line, columns: plan, beds, SF, units, rent (rent optional). Copy straight from Excel."></textarea><div><button type="button" class="yx-btn yx-btn-primary ums-pastego">Add these plans</button> <span class="csx-msg ums-pmsg"></span></div></div>` : ''}</div>`;
+    // detail: every floor plan in each bucket, sorted by size, ours in line
+    const detail = rowsB.map((r) => {
+      const lines = r.cs1.map((c) => ({ k: 'c', sf: c.sf, c })).concat(r.os1.map((o) => ({ k: 'o', sf: +o.sf || 0, o }))).sort((a, b) => a.sf - b.sf);
+      return `<details class="ums-bk"${r.os1.length ? ' open' : ''}><summary><b>${E(r.bk[3])}</b><span>${intC(r.c.u)} comp units · ${$2(r.c.aps)}/SF asking${r.o.u ? ` · ${E(U.name)} ${intC(r.o.u)} units at ${$2(r.o.aps)}/SF` : ''}</span><i>▾</i></summary>
+        <table class="csx-table csx-dense ums-det"><thead><tr><th>Property</th><th>Floor plan</th><th class="num">Units</th><th class="num">SF</th><th class="num">Asking $/SF</th><th class="num">Asking</th><th class="num">Eff. $/SF</th><th class="num">Effective</th><th>Note</th></tr></thead>
+        <tbody>${lines.map((l) => l.k === 'c' ? `<tr><td>${E(l.c.p.name)}</td><td>${E(l.c.plan)}${l.c.fp ? '' : ' <small class="ums-avg">type avg</small>'}</td><td class="num">${intC(l.c.u)}</td><td class="num">${intC(Math.round(l.c.sf))}</td><td class="num csx-k">${$2(l.c.a != null ? l.c.a / l.c.sf : null)}</td><td class="num">${$0(l.c.a)}</td><td class="num">${$2(l.c.e != null ? l.c.e / l.c.sf : null)}</td><td class="num">${$0(l.c.e)}</td><td></td></tr>`
+          : `<tr class="ums-ourrow"><td><b>${E(U.name)}</b></td><td><b>${E(l.o.n || 'Plan')}</b></td><td class="num">${intC(+l.o.u || 0)}</td><td class="num">${intC(+l.o.sf || 0)}</td><td class="num csx-k">${$2(l.o.r != null && l.o.sf ? l.o.r / l.o.sf : null)}</td><td class="num">${$0(l.o.r)}</td><td class="num">${$2(l.o.e != null && l.o.sf ? l.o.e / l.o.sf : null)}</td><td class="num">${$0(l.o.e)}</td><td class="ums-note">${E(l.o.note || (l.o.anc ? (() => { const a = comps.find((c) => umsKey(c) === l.o.anc); return a ? `${a.p.name} ${Math.round(a.sf)} SF ${+l.o.prem >= 0 ? '+' : '–'} $${Math.abs(+l.o.prem || 0)}` : ''; })() : ''))}</td></tr>`).join('')}
+          <tr class="ums-tot"><td>Comp average</td><td></td><td class="num">${intC(r.c.u)}</td><td class="num">${r.c.sf ? intC(Math.round(r.c.sf)) : '—'}</td><td class="num">${$2(r.c.aps)}</td><td class="num">${$0(r.c.a)}</td><td class="num">${$2(r.c.eps)}</td><td class="num">${$0(r.c.e)}</td><td></td></tr></tbody></table></details>`;
+    }).join('');
+    return `<section class="panel csx-sec csx-sec-ums">${head}
+      <div class="ums-body"><h4 class="ums-h">By unit type and size</h4>${summary}
+      ${editor}
+      <h4 class="ums-h">Every floor plan, smallest to largest</h4>${detail || '<p class="csx-none2">No floor plans yet.</p>'}</div></section>`;
+  }
+  function umsWire(cs) {
+    const v = document.getElementById('view-compsets'); if (!v) return;
+    const b = v.querySelector('.csx-umsbtn'); if (b) b.onclick = () => { UI.umsOpen = !UI.umsOpen; render(); if (UI.umsOpen) setTimeout(() => { const s = document.getElementById('csx-s-ums'); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); };
+    if (!UI.umsOpen || !canEdit()) return;
+    const U = umsOf(cs);
+    const save = (u) => { umsSave(cs, u); render(); };
+    const nm = v.querySelector('.ums-name'); if (nm) nm.onchange = () => save({ ...U, name: nm.value.trim() || 'Subject' });
+    const wk = v.querySelector('.ums-wks'); if (wk) wk.onchange = () => save({ ...U, wks: wk.value === '' ? null : +wk.value });
+    v.querySelectorAll('.ums-our tr[data-i] .ums-f').forEach((el) => {
+      el.onchange = () => {
+        const i = +el.closest('tr').dataset.i, k = el.dataset.k, plans = U.plans.map((x) => ({ ...x }));
+        const val = el.value === '' ? null : (['sf', 'u', 'r', 'prem', 'b'].includes(k) ? +el.value : el.value);
+        plans[i] = { ...plans[i], [k]: val };
+        if (k === 'anc' && !val) { delete plans[i].prem; }
+        save({ ...U, plans });
+      };
+    });
+    v.querySelectorAll('.ums-rm').forEach((x) => { x.onclick = () => { const i = +x.closest('tr').dataset.i; save({ ...U, plans: U.plans.filter((_, j) => j !== i) }); }; });
+    const add = v.querySelector('.ums-add'); if (add) add.onclick = () => { const last = U.plans[U.plans.length - 1]; save({ ...U, plans: U.plans.concat([{ n: '', b: last ? last.b : 1, sf: null, u: null }]) }); };
+    const clr = v.querySelector('.ums-clear'); if (clr) clr.onclick = () => { if (clr.dataset.sure) save({ ...U, plans: [] }); else { clr.dataset.sure = '1'; clr.textContent = 'Click again to clear'; } };
+    const pb = v.querySelector('.ums-pastebtn'), pbox = v.querySelector('.ums-paste'); if (pb && pbox) pb.onclick = () => { pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.querySelector('textarea').focus(); };
+    const pg = v.querySelector('.ums-pastego');
+    if (pg) pg.onclick = () => {
+      const t = pbox.querySelector('textarea').value; const n = (s2) => { const x = parseFloat(String(s2 || '').replace(/[$,\s]/g, '')); return isNaN(x) ? null : x; };
+      const add2 = t.split(/\r?\n/).map((l) => (l.includes('\t') ? l.split('\t') : l.split(/,\s+|;\s*/)).map((c) => c.trim())).filter((c) => c.length >= 3 && n(c[2]) != null)
+        .map((c) => { const bt = String(c[1] || '').toLowerCase(); const b = /stu|^s$|^0/.test(bt) ? 0 : Math.min(3, Math.max(0, Math.round(n(bt) || 1))); return { n: c[0], b, sf: n(c[2]), u: n(c[3]), r: n(c[4]) }; });
+      if (!add2.length) { v.querySelector('.ums-pmsg').textContent = 'Couldn’t read any plans. Columns: plan, beds, SF, units, rent.'; return; }
+      save({ ...U, plans: U.plans.concat(add2) });
+    };
+  }
+
   function salesSection(cs, ps) {
     if (!SC.pool) salePool(); saleLinks(cs);
     const head = (extra, line) => `<section class="panel csx-sec csx-sec-sc">${panelHead('csx-s-sc', 'sc', 'Sale comps', null, /Loading/.test(line || '') ? line : '', null, extra)}`;
@@ -1017,12 +1143,12 @@
         ${UI.add === 'near' ? addNear(cs, map) : UI.add === 'map' ? '<div class="csx-hint csx-maphint">Click any property on the map below to add it; click a comp to remove it. <button type="button" class="csx-tomap">Go to map ↓</button></div>' : ''}
         ${ps.length ? '' : (UI.add ? '' : '<div class="csx-empty sm"><b>No properties yet</b><span>Search above, add the properties near a site, or pick them on the map.</span></div>')}
         ${missing > 0 ? `<div class="csx-hint warn">${missing} propert${missing === 1 ? 'y' : 'ies'} in this set ${missing === 1 ? 'isn’t' : 'aren’t'} in the current data (removed or filtered out by a data load).</div>` : ''}
-      ${ps.length ? `<nav class="csx-nav" aria-label="Sections"><a href="#csx-s-ex">Rent comps</a><a href="#csx-s-lu">Lease-up outlook</a><a href="#csx-s-pi">Pipeline</a><a href="#csx-intel-slot">Analysis</a><a href="#csx-s-yoc">YOC check</a><a href="#csx-s-sm">Submarket</a><a href="#csx-s-sc">Sale comps</a><i class="csx-navbar" aria-hidden="true"></i></nav>` : ''}
+      ${ps.length ? `<nav class="csx-nav" aria-label="Sections"><a href="#csx-s-ex">Rent comps</a><a href="#csx-s-lu">Lease-up outlook</a><a href="#csx-s-pi">Pipeline</a><a href="#csx-intel-slot">Analysis</a><a href="#csx-s-yoc">YOC check</a><a href="#csx-s-sm">Submarket</a><a href="#csx-s-sc">Sale comps</a><a href="#csx-s-ums">Unit mix</a><i class="csx-navbar" aria-hidden="true"></i></nav>` : ''}
       </div>
       ${ps.length ? sections(cs, ps) : ''}
       <div id="csx-intel-slot"></div>
       <div id="csx-s-yoc">${yocCheck(ps)}</div>
-      ${ps.length ? baselineBlock(cs, ps) + salesSection(cs, ps) : ''}`;
+      ${ps.length ? baselineBlock(cs, ps) + salesSection(cs, ps) + umsSection(cs, ps) : ''}`;
   }
   // the set's headline figures go in the page header band, like every other tab's KPIs
   function heroKpis(cs) {
@@ -1245,6 +1371,7 @@
     $$('.csx-nav a').forEach((a) => (a.onclick = (e) => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (!t) return; e.preventDefault(); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 110, behavior: 'smooth' }); }));
     const ap = $('.csx-addproj'); if (ap) ap.onclick = () => { UI.addProj = !UI.addProj; render(); const f = $('.csx-ap [data-f=name]'); if (f) f.focus(); };
     const apb = $('.csx-ap'); if (apb) { apb.querySelector('.csx-ap-x').onclick = () => { UI.addProj = false; UI.apPrefill = null; render(); }; apb.querySelector('.csx-ap-save').onclick = () => saveProject(apb, cs); wirePin(apb, null); }
+    try { umsWire(compSets[UI.open]); } catch (e) { console.warn('[ums]', e); }
     $$('.csx-updbtn').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const tr = b.closest('tr'), pid = tr.dataset.pid, pre = tr.classList.contains('csx-pre'); UI.upd = UI.upd === pid && !!UI.updPre === pre ? null : pid; UI.updPre = pre; render(); const f = view.querySelector('.csx-uf'); if (f) f.scrollIntoView({ block: 'nearest' }); }));
     $$('.csx-uf:not(.csx-ap)').forEach((box) => {
       box.querySelector('.csx-uf-x').onclick = () => { UI.upd = null; render(); };

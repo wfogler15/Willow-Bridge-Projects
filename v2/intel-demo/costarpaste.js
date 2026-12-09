@@ -117,7 +117,7 @@
     if (f.year == null) f.year = num(before('Built', /^(?:19|20)\d\d$/));
 
     // unit mix: the table's column labels start at "Beds" and run to the first figure; rows follow until "Totals"
-    const mix = {}; let conc = null;
+    const mix = {}; let conc = null; const plans = [];
     const start = L.findIndex((l) => eq(l, 'Unit Mix'));
     if (start >= 0) {
       let i = start + 1; while (i < L.length && !isNum(L[i]) && !/^studio$/i.test(L[i])) i++;   // Dec 3: a Studio row starts with a word, not a figure
@@ -132,9 +132,15 @@
         sf: cols.indexOf('avg sf'),
         rent: cols.indexOf('asking rent/unit') >= 0 ? cols.indexOf('asking rent/unit') : nth('per unit', 0),
         conc: cols.indexOf('concessions') >= 0 ? cols.indexOf('concessions') : cols.lastIndexOf('%'),
+        baths: cols.indexOf('baths'),
+        avail: nth('units', 1),
+        askSF: cols.indexOf('asking rent/sf') >= 0 ? cols.indexOf('asking rent/sf') : nth('per sf', 0),
+        effU: cols.indexOf('effective rent/unit') >= 0 ? cols.indexOf('effective rent/unit') : nth('per unit', 1),
+        effSF: cols.indexOf('effective rent/sf') >= 0 ? cols.indexOf('effective rent/sf') : nth('per sf', 1),
       };
+      const pick = (row, j) => (j >= 0 ? num(row[j]) : null);
       if (N >= 4 && ci.beds >= 0 && ci.units >= 0) {
-        const acc = {}; let cu = 0, cw = 0;
+        const acc = {}; let cu = 0, cw = 0; plans.length = 0;
         while (i + N <= L.length && !/^totals$/i.test(L[i])) {
           const row = L.slice(i, i + N);
           if (!/^(?:\d|studio)/i.test(row[ci.beds])) break;
@@ -146,6 +152,8 @@
             a.u += u; if (sf) { a.sfw += sf * u; a.su += u; } if (rent) { a.rw += rent * u; a.ru += u; }
           }
           if (c != null && u) { cu += u; cw += c * u; }
+          // Dec 9: every floor plan row, kept for the floor plan table and the unit mix saturation analysis
+          if (u && beds >= 0 && beds <= 4) plans.push({ b: beds, ba: pick(row, ci.baths), sf, u, av: pick(row, ci.avail), a: rent, as: pick(row, ci.askSF), e: pick(row, ci.effU), es: pick(row, ci.effSF), c });
           i += N;
         }
         Object.entries(acc).forEach(([k, a]) => { mix[k] = { u: a.u, sf: a.su ? Math.round(a.sfw / a.su) : null, rent: a.ru ? Math.round(a.rw / a.ru) : null }; });
@@ -175,6 +183,7 @@
       break;
     }
     if (conc != null) f.conc = conc;
+    f.plans = plans.length && plans.every((x) => x.sf == null || (x.sf > 200 && x.sf < 5000)) ? plans : null;
     return { sum: f, mix };
   }
 
@@ -200,10 +209,10 @@
     el.value = next; el.classList.add('cpx-filled'); el.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   }
-  function hidden(field, v) {   // a figure with no box in the form (CoStar's concessions %): carried as a hidden field for Save
+  function hidden(field, v, type) {   // a figure with no box in the form (CoStar's concessions %): carried as a hidden field for Save
     const root = $('#modal-content'); let el = root.querySelector(`input[type=hidden][data-field="${field}"]`);
-    if (!el) { el = document.createElement('input'); el.type = 'hidden'; el.className = 'edit-input'; el.dataset.field = field; el.dataset.type = 'number'; root.querySelector('.modal-body').appendChild(el); }
-    el.value = String(v); return true;
+    if (!el) { el = document.createElement('input'); el.type = 'hidden'; el.className = 'edit-input'; el.dataset.field = field; el.dataset.type = type || 'number'; root.querySelector('.modal-body').appendChild(el); }
+    el.value = type === 'json' ? JSON.stringify(v) : String(v); return true;
   }
   function apply(p, sum, mix) {
     const root = $('#modal-content'); const got = [], same = [];
@@ -242,6 +251,7 @@
       Object.entries(sum.effByType).forEach(([k, x]) => { if (x.effU != null) hidden(PFX[k] + 'EffUnit', x.effU); if (x.effSF != null) hidden(PFX[k] + 'EffSF', x.effSF); });
     }
     if (sum.conc != null && sum.conc !== p.concessions) { hidden('concessions', sum.conc); note('CoStar concessions', true); }
+    if (sum.plans) note(`${sum.plans.length} floor plans`, hidden('floorplans', sum.plans, 'json') && JSON.stringify(sum.plans) !== JSON.stringify(p.floorplans || null));
     if (sum.conc != null) {   // the weeks-free box falls back to CoStar's figure: point it at the pasted one so effective rent follows
       const wk = root.querySelector('[data-weeks]');
       if (wk) {

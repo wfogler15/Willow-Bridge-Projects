@@ -12162,6 +12162,7 @@ function renderModal() {
           })() : ''}
         </table>
       ` : ''}
+      ${!editing && Array.isArray(p.floorplans) && p.floorplans.length ? wbFloorPlansHtml(p) : ''}
 
       ${(() => {
         // Lease-Up Performance section — only renders when the property was
@@ -12811,6 +12812,24 @@ async function initPropertyModalMap(p) {
   setTimeout(() => map.invalidateSize(), 50);
 }
 
+// ---- Floor plans (Dec 9): every plan from a CoStar Unit Mix paste, behind a toggle because the list is long ----
+function wbFloorPlansHtml(p) {
+  const fps = p.floorplans.slice().sort((a, b) => (a.b - b.b) || ((a.sf || 0) - (b.sf || 0)));
+  const tot = fps.reduce((t, x) => t + (x.u || 0), 0);
+  const meta = (typeof userEdits !== 'undefined' && userEdits[p.id] && userEdits[p.id]._meta && userEdits[p.id]._meta.floorplans) || null;
+  const BED = (b) => (b === 0 ? 'Studio' : b + ' bed');
+  const m2 = (v) => (v == null ? '—' : '$' + (+v).toFixed(2)), m0 = (v) => (v == null ? '—' : '$' + Math.round(v).toLocaleString('en-US'));
+  let lastB = null;
+  const rows = fps.map((x) => {
+    const sep = x.b !== lastB; lastB = x.b;
+    const as = x.as != null ? x.as : (x.a && x.sf ? x.a / x.sf : null), es = x.es != null ? x.es : (x.e && x.sf ? x.e / x.sf : null);
+    return `<tr${sep ? ' class="fp-sep"' : ''}><td>${BED(x.b)}${x.ba ? ' · ' + x.ba + ' ba' : ''}</td><td class="num">${x.sf ? fmt.int(x.sf) : '—'}</td><td class="num">${fmt.int(x.u)}</td><td class="num">${tot ? ((x.u / tot) * 100).toFixed(1) + '%' : '—'}</td><td class="num">${x.av == null ? '—' : fmt.int(x.av)}</td><td class="num mx-pri">${m2(as)}</td><td class="num">${m0(x.a)}</td><td class="num">${m2(es)}</td><td class="num">${m0(x.e)}</td><td class="num">${x.c == null ? '—' : (+x.c).toFixed(1) + '%'}</td></tr>`;
+  }).join('');
+  return `<details class="fp-wrap"><summary><span class="fp-t">Floor plans</span><span class="fp-n">${fps.length} plans · ${fmt.int(tot)} units</span>${meta && meta.at ? `<span class="fp-src">${escapeHTML(meta.src || 'CoStar paste')} · ${new Date(meta.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : ''}<i>▾</i></summary>
+    <table class="unit-mix-table fp-table"><thead><tr><th style="text-align:left">Plan</th><th class="num">SF</th><th class="num">Units</th><th class="num">Mix</th><th class="num">Avail.</th><th class="num">Asking / SF</th><th class="num">Asking</th><th class="num">Eff. / SF</th><th class="num">Effective</th><th class="num">Conc.</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+}
+window.wbFloorPlansHtml = wbFloorPlansHtml;
+
 // ---- Unit mix drives the summary figures (Nov 23): rents and unit size are entered per unit type only ----
 const WB_MIX = [
   ['Studio', 'unitsStudio', 'studioSF', 'studioRent', 'studioRentSF'],
@@ -12891,6 +12910,12 @@ function saveModalEdits() {
   inputs.forEach(inp => {
     if (inp.dataset.weeks) return;
     const field = inp.dataset.field;
+    if (inp.dataset.type === 'json') {   // Dec 9: floor plans from a CoStar paste, stored whole
+      let v = null; try { v = inp.value ? JSON.parse(inp.value) : null; } catch (e) {}
+      const cur = edits.hasOwnProperty(field) ? edits[field] : (raw[field] == null ? null : raw[field]);
+      if (JSON.stringify(v) !== JSON.stringify(cur)) { wbStampMeta(edits, [field], wbEditSrc()); if (v == null) delete edits[field]; else edits[field] = v; changed = true; }
+      return;
+    }
     const isNumber = inp.type === 'number' || inp.dataset.type === 'number';   // hidden fields from a CoStar paste carry data-type
     const isSelect = inp.tagName === 'SELECT';
     let val = inp.value;
