@@ -372,8 +372,24 @@
     touch(cs); render();
   }
   // RealPage for the baseline submarket (same blend the Trends tab uses); also feeds the page summary
-  function rpFor(name) {
-    const f = name && typeof getRpForecastForWbSubmarket === 'function' ? getRpForecastForWbSubmarket(name) : null;
+  // RealPage blend per set (Dec 9): starts as the dashboard's mapping for the baseline submarket; the set can drop, add or reweight buckets
+  const RPF = () => (window.__WBD && window.__WBD.RP_FORECAST) || {};
+  const defBlend = (name) => { const m = (window.__WBD && window.__WBD.WB_RP_MAPPING) || {}; return ((name && m[name]) || []).map((b) => ({ rp: b.rp, weight: +b.weight || 0 })); };
+  function blendOf(cs, name) {
+    const c = cs && cs.settings && cs.settings.rpBlend;
+    if (c && c.base === name && Array.isArray(c.mix)) return { mix: c.mix.filter((b) => b.rp && +b.weight > 0), custom: true };
+    return { mix: defBlend(name), custom: false };
+  }
+  function blendForecast(mix) {
+    const F = RPF(), tot = mix.reduce((t, b) => t + (F[b.rp] ? +b.weight : 0), 0); if (!tot) return null;
+    const out = {}, years = new Set(); mix.forEach((b) => { const sub = F[b.rp]; if (sub) Object.keys(sub).forEach((y) => years.add(y)); });
+    years.forEach((y) => { const acc = {}, w = {}; mix.forEach((b) => { const r = F[b.rp] && F[b.rp][y]; if (!r) return; Object.entries(r).forEach(([k, v]) => { if (v == null) return; acc[k] = (acc[k] || 0) + v * b.weight; w[k] = (w[k] || 0) + +b.weight; }); });
+      out[y] = {}; Object.keys(acc).forEach((k) => { out[y][k] = w[k] ? acc[k] / w[k] : null; }); });
+    return out;
+  }
+  const blendLabel = (mix) => { const tot = mix.reduce((t, b) => t + +b.weight, 0) || 1; const sig = mix.filter((b) => b.weight / tot >= 0.005).sort((a, b) => b.weight - a.weight); return sig.length === 1 ? sig[0].rp : sig.map((b) => `${b.rp} (${Math.round((b.weight / tot) * 100)}%)`).join(' + '); };
+  function rpFor(name, cs) {
+    const f = name ? blendForecast(blendOf(cs, name).mix) : null;
     const Y = typeof CURRENT_YEAR !== 'undefined' ? CURRENT_YEAR : new Date().getFullYear();
     if (!f || !f[Y]) return null;
     const fy = [1, 2, 3].map((i) => f[Y + i] || {}), fg = fy.map((r) => r.yR).filter((x) => x != null);
@@ -427,6 +443,29 @@
     const uc = pi.filter((p) => !isProposed(p) && !isStalled(p)), pr = pi.filter((p) => isProposed(p)), st = pi.filter((p) => isStalled(p));
     return { subs, exU: u(exP), ucU: u(uc), prU: u(pr), stU: u(st), ucN: uc.length, compU: u(ps.filter(isComp)), luU: u(ps.filter((p) => phaseOf(p) === 'lease')) };
   }
+  function rpBlendEditor(cs, name, BL) {
+    const ed = canEdit(), tot = BL.mix.reduce((t, b) => t + +b.weight, 0) || 1, have = new Set(BL.mix.map((b) => b.rp));
+    const opts = Object.keys(RPF()).filter((k) => !have.has(k)).sort();
+    const rows = BL.mix.map((b, i) => `<span class="csx-rpb" data-i="${i}"><b>${E(b.rp)}</b>${ed ? `<input type="number" class="csx-in csx-rpw" value="${Math.round((b.weight / tot) * 100)}" min="0" max="100" step="5" aria-label="Weight for ${E(b.rp)}"><u>%</u><button type="button" class="csx-x csx-rprm" title="Take ${E(b.rp)} out of the blend">×</button>` : `<u>${Math.round((b.weight / tot) * 100)}%</u>`}</span>`).join('');
+    return `<div class="csx-rpblend"><span class="csx-rpbl">Blend</span>${rows || '<span class="csx-none2">No RealPage submarkets</span>'}
+      ${ed ? `<select class="csx-in csx-rpadd" aria-label="Add a RealPage submarket"><option value="">+ Add RealPage submarket</option>${opts.map((o) => `<option>${E(o)}</option>`).join('')}</select>${BL.custom ? '<button type="button" class="csx-link csx-rpreset">Reset to default</button>' : ''}` : ''}
+      <span class="csx-rphint">Weights are rescaled to 100%. This set only.</span></div>`;
+  }
+  function rpBlendWire(cs, name) {
+    const v = document.getElementById('view-compsets'); if (!v || !canEdit()) return;
+    const box = v.querySelector('.csx-rpblend'); if (!box) return;
+    const cur = () => blendOf(cs, name).mix.map((b) => ({ ...b }));
+    const save = (mix) => { cs.settings = { ...(cs.settings || {}), rpBlend: mix ? { base: name, mix } : undefined }; if (!mix) delete cs.settings.rpBlend; UI.smYrs = true; touch(cs); render(); };
+    box.querySelectorAll('.csx-rpb').forEach((el) => {
+      const i = +el.dataset.i, w = el.querySelector('.csx-rpw'), x = el.querySelector('.csx-rprm');
+      if (w) w.onchange = () => { const m = cur(), tot = m.reduce((t, b) => t + +b.weight, 0) || 1; m.forEach((b) => { b.weight = (b.weight / tot) * 100; }); m[i].weight = Math.max(0, +w.value || 0); save(m.filter((b) => b.weight > 0)); };
+      if (x) x.onclick = (e) => { e.preventDefault(); const m = cur(); m.splice(i, 1); save(m); };
+    });
+    const add = box.querySelector('.csx-rpadd'); if (add) add.onchange = () => { if (!add.value) return; const m = cur(), tot = m.reduce((t, b) => t + +b.weight, 0); m.push({ rp: add.value, weight: m.length ? tot / m.length : 1 }); save(m); };
+    const rs = box.querySelector('.csx-rpreset'); if (rs) rs.onclick = () => save(null);
+    box.onclick = (e) => e.stopPropagation();
+  }
+  window.wbCsRpForecast = (cs, name) => { const BL = blendOf(cs, name); return { f: blendForecast(BL.mix), label: blendLabel(BL.mix) }; };
   function baselineBlock(cs, ps) {
     const bl = baselineOf(cs, ps); if (!bl.name) return '';
     const inSm = all().filter((p) => p.submarket === bl.name);
@@ -446,7 +485,7 @@
       <div class="csx-sc2-f">Worst case <b>${worst.toFixed(1)}%</b> of inventory${compU ? ` · UC is <b>${((ucU / compU) * 100).toFixed(0)}%</b> of the set’s ${intC(compU)} comp units` : ''}</div>
       <div class="csx-sc2-sub" title="${subTitle}">Set pipeline · ${subs.length === 1 ? E(subs[0]) : `all ${subs.length} submarkets: ${subTitle}`}</div>
     </div>`;
-    const R = rpFor(bl.name);
+    const R = rpFor(bl.name, cs), BL = blendOf(cs, bl.name);
     let cards = cardSupply, table = '';
     if (R) {
       const { f, Y, c, fy, cum, avg, s3, d3 } = R, avgSf = stats(exP).sf;
@@ -476,7 +515,8 @@
         </div>`;
       const yrs = [Y - 3, Y - 2, Y - 1, Y, Y + 1, Y + 2, Y + 3, Y + 4].filter((y) => f[y]);
       const row = (l, fn) => `<tr><th>${l}</th>${yrs.map((y) => { const v = fn(f[y] || {}); return `<td class="${y > Y ? 'fc' : y === Y ? 'cy' : ''} ${v.c || ''}">${v.t}</td>`; }).join('')}</tr>`;
-      table = `<details class="csx-stalled csx-smyrs"${UI.smYrs ? ' open' : ''}><summary>Year by year · RealPage ${E((typeof getRpBlendInfo === 'function' && getRpBlendInfo(bl.name)) || '')} <i>▾</i></summary>
+      table = `<details class="csx-stalled csx-smyrs"${UI.smYrs ? ' open' : ''}><summary>Year by year · RealPage ${E(blendLabel(BL.mix))}${BL.custom ? ' <em class="csx-rpcus">edited</em>' : ''} <i>▾</i></summary>
+        ${rpBlendEditor(cs, bl.name, BL)}
         <div class="table-scroll"><table class="csx-rpt"><thead><tr><th></th>${yrs.map((y) => `<th class="${y > Y ? 'fc' : y === Y ? 'cy' : ''}">${y}${y > Y ? '<i>F</i>' : ''}</th>`).join('')}</tr></thead><tbody>
           ${row('Effective rent', (r) => ({ t: r.eR ? '$' + intC(r.eR) : '—' }))}
           ${row('Occupancy', (r) => ({ t: r.oc != null ? (r.oc * 100).toFixed(1) + '%' : '—' }))}
@@ -485,6 +525,7 @@
           ${row('Demand', (r) => ({ t: r.dm != null ? intC(r.dm) : '—' }))}
         </tbody></table></div></details>`;
     } else cards += `<div class="csx-sc2 csx-sc2-none"><div class="csx-sc2-h"><span>RealPage</span><i class="csx-srctag rp">RealPage</i></div><div class="csx-sc2-s">No RealPage coverage mapped to ${E(bl.name)}.</div></div>`;
+    if (!R) table = `<details class="csx-stalled csx-smyrs" open><summary>RealPage blend <i>▾</i></summary>${rpBlendEditor(cs, bl.name, BL)}</details>`;
     return `<section class="panel csx-sec csx-bl csx-bl2">
       <div class="csx-sech" id="csx-s-sm"><div class="csx-sect"><i></i><b>Submarket</b><select class="csx-in csx-blsel" aria-label="Submarket">${smOptions().map((o) => `<option value="${E(o)}"${o === bl.name ? ' selected' : ''}>${E(o)}${o === bl.name && !bl.picked ? ' (auto)' : ''}</option>`).join('')}</select></div>
         <span class="csx-fresh">${outside ? `${outside} of the set’s properties sit outside ${E(bl.name)}` : `All of the set’s properties are in ${E(bl.name)}`}</span></div>
@@ -1173,7 +1214,7 @@
       const gap = need && askP ? (askP / need - 1) * 100 : null;
       const bl = baselineOf(cs, ps).name, inSm = bl ? all().filter((p) => p.submarket === bl) : [], uu = (a) => a.reduce((x, p) => x + (p.units || 0), 0);
       const S2 = supplyOf(cs, ps), inv = S2.exU, sup = S2.ucU, worstS = S2.ucU + S2.prU + S2.stU;
-      const O = outlook(cs, lu, pi), R = rpFor(bl);
+      const O = outlook(cs, lu, pi), R = rpFor(bl, cs);
       const row = document.createElement('div'); row.className = 'kpi-row'; row.id = 'csx-hero';
       row.innerHTML = k('Comp asking rent', st.ask == null ? '—' : '$' + st.ask.toFixed(2), '/SF', `${st.askU ? '$' + Math.round(st.askU).toLocaleString() + '/mo · ' : ''}${ex.length} rent comp${ex.length === 1 ? '' : 's'}`)
         + k(prod ? `${prod} needs` : 'Rent needed', need == null ? '—' : '$' + need.toFixed(2), '/SF', gap == null ? `for ${(yocState.targetYoc * 100).toFixed(2)}% YOC` : `<b class="${gap >= 0 ? 'csx-up' : 'csx-dn'}">${Math.abs(gap).toFixed(0)}% ${gap >= 0 ? 'above' : 'below'}</b> · comps vs ${(yocState.targetYoc * 100).toFixed(2)}% YOC`)
@@ -1364,6 +1405,7 @@
     const sd = $('.csx-stl'); if (sd) sd.ontoggle = () => { UI.stalledOpen = sd.open; };
     const prd = $('.csx-prop'); if (prd) prd.ontoggle = () => { UI.propOpen = prd.open; };
     const smy = $('.csx-smyrs'); if (smy) smy.ontoggle = () => { UI.smYrs = smy.open; };
+    try { rpBlendWire(cs, baselineOf(cs, membersOf(cs)).name); } catch (e) { console.warn('[rp blend]', e); }
     const pinHead = () => { const h = view.querySelector('.csx-headp'), n = h && h.querySelector('.csx-nav'); if (!h || !n) return; h.style.top = (56 - (h.offsetHeight - n.offsetHeight)) + 'px'; };
     pinHead(); requestAnimationFrame(pinHead);
     if (!window.__csxPinRz) { window.__csxPinRz = true; window.addEventListener('resize', () => { const h = document.querySelector('#view-compsets .csx-headp'), n = h && h.querySelector('.csx-nav'); if (h && n) h.style.top = (56 - (h.offsetHeight - n.offsetHeight)) + 'px'; }); }

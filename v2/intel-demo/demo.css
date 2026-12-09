@@ -2018,3 +2018,16 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .cs-site-acts{display:flex;justify-content:space-between}
 .cs-site-pop .danger{color:#b3261e!important}
 .cs-site-pop .danger:hover{background:#fbeeee!important}
+
+/* RealPage blend editor in the comp set Submarket section (Dec 9) */
+.csx-rpblend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0 12px;font-size:12px;color:#1D1247}
+.csx-rpbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7D7994;margin-right:2px}
+.csx-rpb{display:inline-flex;align-items:center;gap:4px;border:1px solid #e3e1ea;border-radius:999px;padding:3px 4px 3px 10px;background:#fff}
+.csx-rpb b{font-weight:600}
+.csx-rpb u{text-decoration:none;color:#7D7994}
+.csx-rpb .csx-rpw{width:46px;padding:2px 4px;text-align:right;font-size:12px}
+.csx-rpb .csx-rprm{border:0;background:none;color:#7D7994;cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
+.csx-rpb .csx-rprm:hover{color:#b3261e}
+.csx-rpadd{font-size:12px;padding:3px 6px;max-width:230px}
+.csx-rphint{font-size:11px;color:#9a97ad;margin-left:auto}
+.csx-rpcus{font-style:normal;font-size:10.5px;font-weight:600;color:#432890;background:#f1eef9;border-radius:4px;padding:1px 5px;margin-left:4px}

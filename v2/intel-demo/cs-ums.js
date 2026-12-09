@@ -250,14 +250,15 @@
       .map(([uk, k, b]) => ({ b, sf: num(p[k + 'SF']), u: num(p[uk]), a: num(p[k + 'Rent']), label: `${b === 0 ? 'Studio' : b + ' bed'} average · from CoStar summary` }))
       .filter((x) => x.u && x.sf);
   }
-  function rpRows(bl) {
+  function rpRows(bl, cs) {
     try {
-      if (!bl || typeof getRpForecastForWbSubmarket !== 'function') return null;
-      const f = getRpForecastForWbSubmarket(bl); if (!f) return null;
+      if (!bl) return null;
+      const B = window.wbCsRpForecast ? window.wbCsRpForecast(cs, bl) : { f: typeof getRpForecastForWbSubmarket === 'function' ? getRpForecastForWbSubmarket(bl) : null, label: bl };
+      const f = B.f; if (!f) return null;
       const Y = typeof CURRENT_YEAR !== 'undefined' ? CURRENT_YEAR : new Date().getFullYear();
       const rows = [];
       for (let y = Y; y < Y + 9; y++) { const r = f[y]; if (!r) continue; const oc = num(r.oc); rows.push({ year: y, sp: num(r.sp), dm: num(r.dm), ig: r.sp != null && r.eu ? r.sp / r.eu : null, yr: num(r.yR), oc: oc != null && oc > 1 ? oc / 100 : oc, basis: 'RealPage forecast' }); }
-      return rows.length ? { label: bl, rows } : null;
+      return rows.length ? { label: bl + (B.label && B.label !== bl ? ' (RealPage ' + B.label + ')' : ''), rows } : null;
     } catch (e) { return null; }
   }
   window.wbCsUms = async function (cs) {
@@ -274,7 +275,7 @@
       if (!comps.length) { toast('No rent comps with unit mix data in this set yet.'); return; }
       const asOf = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
       const sub = (R.ums && R.ums.ours || []).filter((o) => o.sf || o.u).map((o) => ({ n: o.n, b: o.b, sf: o.sf, u: o.u, r: o.r, note: o.note }));
-      const wb = await window.wbUmsBuild.build(window.ExcelJS, buf, { subjectName: (R.ums && R.ums.name && R.ums.name !== 'Subject') ? R.ums.name : 'Subject', setName: cs.name, asOf, comps, subjectPlans: sub, rp: rpRows(R.pipe && R.pipe.bl) });
+      const wb = await window.wbUmsBuild.build(window.ExcelJS, buf, { subjectName: (R.ums && R.ums.name && R.ums.name !== 'Subject') ? R.ums.name : 'Subject', setName: cs.name, asOf, comps, subjectPlans: sub, rp: rpRows(R.pipe && R.pipe.bl, cs) });
       const out = await wb.xlsx.writeBuffer();
       const d = new Date(), stamp = `${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${String(d.getFullYear()).slice(2)}`;
       const name = `Willow Bridge - ${String(cs.name || 'Comp set').replace(/[^\w\s.-]/g, '').trim()} unit mix survey ${stamp}.xlsx`;
