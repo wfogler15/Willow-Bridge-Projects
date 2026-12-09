@@ -1139,7 +1139,7 @@
               <div class="csx-menu" role="menu" ${UI.menu ? '' : 'hidden'}>
                 ${UI.confirmDel
                   ? `<div class="csx-menuq">Delete “${E(cs.name)}” for everyone in ${E((window.__WBD && window.__WBD.title) || 'this market')}?</div><div class="csx-menurow"><button type="button" class="yx-btn csx-del2">Delete</button><button type="button" class="yx-btn csx-del-no">Keep</button></div>`
-                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
+                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><button type="button" role="menuitem" class="csx-umsx">Unit mix saturation (Excel)</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
               </div>
             </div>
           </div>
@@ -1147,12 +1147,12 @@
         ${UI.add === 'near' ? addNear(cs, map) : UI.add === 'map' ? '<div class="csx-hint csx-maphint">Click any property on the map below to add it; click a comp to remove it. <button type="button" class="csx-tomap">Go to map ↓</button></div>' : ''}
         ${ps.length ? '' : (UI.add ? '' : '<div class="csx-empty sm"><b>No properties yet</b><span>Search above, add the properties near a site, or pick them on the map.</span></div>')}
         ${missing > 0 ? `<div class="csx-hint warn">${missing} propert${missing === 1 ? 'y' : 'ies'} in this set ${missing === 1 ? 'isn’t' : 'aren’t'} in the current data (removed or filtered out by a data load).</div>` : ''}
-      ${ps.length ? `<nav class="csx-nav" aria-label="Sections"><a href="#csx-s-ex">Rent comps</a><a href="#csx-s-lu">Lease-up outlook</a><a href="#csx-s-pi">Pipeline</a><a href="#csx-intel-slot">Analysis</a><a href="#csx-s-yoc">YOC check</a><a href="#csx-s-sm">Submarket</a><a href="#csx-s-sc">Sale comps</a><a href="#csx-s-ums">Unit mix</a><i class="csx-navbar" aria-hidden="true"></i></nav>` : ''}
+      ${ps.length ? `<nav class="csx-nav" aria-label="Sections"><a href="#csx-s-ex">Rent comps</a><a href="#csx-s-lu">Lease-up outlook</a><a href="#csx-s-pi">Pipeline</a><a href="#csx-intel-slot">Analysis</a><a href="#csx-s-yoc">YOC check</a><a href="#csx-s-sm">Submarket</a><a href="#csx-s-sc">Sale comps</a><i class="csx-navbar" aria-hidden="true"></i></nav>` : ''}
       </div>
       ${ps.length ? sections(cs, ps) : ''}
       <div id="csx-intel-slot"></div>
       <div id="csx-s-yoc">${yocCheck(ps)}</div>
-      ${ps.length ? baselineBlock(cs, ps) + salesSection(cs, ps) + umsSection(cs, ps) : ''}`;
+      ${ps.length ? baselineBlock(cs, ps) + salesSection(cs, ps) : ''}`;
   }
   // the set's headline figures go in the page header band, like every other tab's KPIs
   function heroKpis(cs) {
@@ -1315,6 +1315,7 @@
     const menu = $('.csx-menu'); if (menu) menu.onclick = (e) => e.stopPropagation();
     if (UI.menu) setTimeout(() => document.addEventListener('click', function off() { document.removeEventListener('click', off); if (UI.menu) { UI.menu = false; UI.confirmDel = false; render(); } }), 0);
     const xl = $('.csx-xlsx'); if (xl) xl.onclick = () => { UI.menu = false; render(); try { window.wbCsExcel(compSets[UI.open]); } catch (e) { console.error(e); } };
+    const um = $('.csx-umsx'); if (um) um.onclick = () => { UI.menu = false; render(); try { window.wbCsUms(compSets[UI.open]); } catch (e) { console.error(e); } };
     const pd = $('.csx-pdf'); if (pd) pd.onclick = () => { UI.menu = false; render(); try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
     const del = $('.csx-del'); if (del) del.onclick = () => { UI.confirmDel = true; render(); };
     const no = $('.csx-del-no'); if (no) no.onclick = () => { UI.confirmDel = false; UI.menu = false; render(); };
@@ -1374,7 +1375,6 @@
     $$('.csx-nav a').forEach((a) => (a.onclick = (e) => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (!t) return; e.preventDefault(); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 110, behavior: 'smooth' }); }));
     const ap = $('.csx-addproj'); if (ap) ap.onclick = () => { UI.addProj = !UI.addProj; render(); const f = $('.csx-ap [data-f=name]'); if (f) f.focus(); };
     const apb = $('.csx-ap'); if (apb) { apb.querySelector('.csx-ap-x').onclick = () => { UI.addProj = false; UI.apPrefill = null; render(); }; apb.querySelector('.csx-ap-save').onclick = () => saveProject(apb, cs); wirePin(apb, null); }
-    try { umsWire(compSets[UI.open]); } catch (e) { console.warn('[ums]', e); }
     $$('.csx-updbtn').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const tr = b.closest('tr'), pid = tr.dataset.pid, pre = tr.classList.contains('csx-pre'); UI.upd = UI.upd === pid && !!UI.updPre === pre ? null : pid; UI.updPre = pre; render(); const f = view.querySelector('.csx-uf'); if (f) f.scrollIntoView({ block: 'nearest' }); }));
     $$('.csx-uf:not(.csx-ap)').forEach((box) => {
       box.querySelector('.csx-uf-x').onclick = () => { UI.upd = null; render(); };

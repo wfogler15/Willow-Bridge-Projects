@@ -571,21 +571,37 @@
       const ctl = m.box.querySelector('.csgl-ctl');
       let placing = null;
       const stopPlacing = () => { if (placing) { map.off('click', placing); placing = null; } map.getCanvas().style.cursor = ''; };
+      let offDoc = null;
+      const closePop = () => { if (offDoc) { document.removeEventListener('mousedown', offDoc, true); document.removeEventListener('keydown', offDoc, true); offDoc = null; } const pp = ctl.querySelector('.cs-site-pop'); if (pp) pp.remove(); };
+      const startPlacing = (name) => {
+        closePop();
+        ctl.innerHTML = '<span class="cs-site-hint">Click the map where the site is</span><button type="button" data-a="x">Cancel</button>';
+        ctl.querySelector('[data-a=x]').onclick = (e2) => { e2.stopPropagation(); paint(); };
+        map.getCanvas().style.cursor = 'crosshair';
+        // wait a beat so the click on the button itself can't land on the map
+        setTimeout(() => { placing = (e) => { stopPlacing(); o.onSite({ lat: +e.lngLat.lat.toFixed(6), lng: +e.lngLat.lng.toFixed(6), name: name || 'Site' }); }; map.once('click', placing); }, 50);
+      };
+      // pinned: one small chip with the site's name; name, move and remove sit in a popover behind it
       const paint = () => {
-        stopPlacing();
-        ctl.innerHTML = site ? `<span class="cs-site-k">★</span><input class="cs-site-name" value="${escH(site.name || 'Site')}" maxlength="40" aria-label="Site name"${o.canEdit ? '' : ' disabled'}>${o.canEdit ? '<button type="button" data-a="rm" title="Remove the site pin">Remove</button>' : ''}`
+        stopPlacing(); closePop();
+        ctl.innerHTML = site ? `<button type="button" class="cs-site-chip" data-a="menu" title="${escH(site.name || 'Site')}"${o.canEdit ? ' aria-haspopup="true"' : ' disabled'}><span class="cs-site-k">★</span><span class="cs-site-nm">${escH(site.name || 'Site')}</span>${o.canEdit ? '<i>▾</i>' : ''}</button>`
           : (o.canEdit ? '<button type="button" data-a="add">★ Pin site</button>' : '');
         ctl.hidden = !ctl.innerHTML;
-        const nm = ctl.querySelector('.cs-site-name'); if (nm) nm.onchange = () => o.onSite({ ...site, name: nm.value.trim() || 'Site' });
-        const rm = ctl.querySelector('[data-a=rm]'); if (rm) rm.onclick = () => o.onSite(null);
-        const add = ctl.querySelector('[data-a=add]');
-        if (add) add.onclick = (ev) => {
+        const add = ctl.querySelector('[data-a=add]'); if (add) add.onclick = (ev) => { ev.stopPropagation(); startPlacing('Site'); };
+        const chip = ctl.querySelector('[data-a=menu]');
+        if (chip && o.canEdit) chip.onclick = (ev) => {
           ev.stopPropagation();
-          ctl.innerHTML = '<span class="cs-site-hint">Click the map where the site is</span><button type="button" data-a="x">Cancel</button>';
-          ctl.querySelector('[data-a=x]').onclick = (e2) => { e2.stopPropagation(); paint(); };
-          map.getCanvas().style.cursor = 'crosshair';
-          // wait a beat so the click on the button itself can't land on the map
-          setTimeout(() => { placing = (e) => { stopPlacing(); o.onSite({ lat: +e.lngLat.lat.toFixed(6), lng: +e.lngLat.lng.toFixed(6), name: 'Site' }); }; map.once('click', placing); }, 50);
+          if (ctl.querySelector('.cs-site-pop')) { closePop(); return; }
+          const pop = document.createElement('div'); pop.className = 'cs-site-pop'; pop.setAttribute('role', 'dialog');
+          pop.innerHTML = `<label>Name<input class="cs-site-name" value="${escH(site.name || 'Site')}" maxlength="40"></label><div class="cs-site-acts"><button type="button" data-a="mv">Move pin</button><button type="button" data-a="rm" class="danger">Remove</button></div>`;
+          ctl.appendChild(pop);
+          const nm = pop.querySelector('.cs-site-name'); nm.focus(); nm.select();
+          const saveName = () => { const v = nm.value.trim() || 'Site'; if (v !== (site.name || 'Site')) o.onSite({ ...site, name: v }); else closePop(); };
+          nm.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } };
+          pop.querySelector('[data-a=mv]').onclick = (e) => { e.stopPropagation(); startPlacing(nm.value.trim() || site.name); };
+          pop.querySelector('[data-a=rm]').onclick = (e) => { e.stopPropagation(); closePop(); o.onSite(null); };
+          offDoc = (e) => { if (e.type === 'keydown') { if (e.key === 'Escape') closePop(); return; } if (!ctl.contains(e.target)) saveName(); };
+          document.addEventListener('mousedown', offDoc, true); document.addEventListener('keydown', offDoc, true);
         };
       };
       paint();

@@ -2004,3 +2004,17 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .csgl .mmgl-mini-base .csgl-fs{font-size:15px;padding:0 9px}
 .csgl.csgl-full{background:#fff}
 .csgl.csgl-full .csgl-ctl{top:56px}
+
+/* site pin: compact chip; name / move / remove behind it (Dec 9) */
+.cs-site-ctl{position:relative}
+.cs-site-chip{display:flex;align-items:center;gap:5px;max-width:170px}
+.cs-site-chip .cs-site-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cs-site-chip i{font-style:normal;font-size:10px;color:#6b6880}
+.cs-site-chip[disabled]{cursor:default}
+.cs-site-pop{position:absolute;top:calc(100% + 6px);right:0;width:210px;background:#fff;border:1px solid rgba(29,18,71,.16);border-radius:8px;box-shadow:0 8px 24px rgba(29,18,71,.16);padding:10px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.cs-site-pop label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#6b6880}
+.cs-site-pop .cs-site-name{width:100%;box-sizing:border-box;border:1px solid #d9d4ea;border-radius:5px;padding:6px 8px;font:500 12.5px/1.2 Inter,Aptos,sans-serif;color:#1D1247}
+.cs-site-pop .cs-site-name:focus{border-color:#432890;outline:none}
+.cs-site-acts{display:flex;justify-content:space-between}
+.cs-site-pop .danger{color:#b3261e!important}
+.cs-site-pop .danger:hover{background:#fbeeee!important}

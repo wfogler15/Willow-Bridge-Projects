@@ -12115,9 +12115,9 @@ function renderModal() {
       })()}
 
       ${unitMixRows.length ? `
-        <div class="detail-section-title">Unit Mix · Rent Detail</div>
+        <div class="detail-section-title">Unit Mix · Rent Detail${!editing && Array.isArray(p.floorplans) && p.floorplans.length ? `<button type="button" class="mx-full${window.__wbFullMix ? ' on' : ''}" onclick="wbMixToggle(this)" aria-pressed="${window.__wbFullMix ? 'true' : 'false'}">${window.__wbFullMix ? 'Summary' : 'Full mix · ' + p.floorplans.length + ' plans'}</button>` : ''}</div>
         ${editing ? '<div class="edit-hint" style="margin:-2px 0 8px">Enter rents and sizes here. The property’s average unit size and rents are calculated from this table when you save.</div>' : ''}
-        <table class="unit-mix-table">
+        <table class="unit-mix-table mx-sumtbl"${!editing && window.__wbFullMix && Array.isArray(p.floorplans) && p.floorplans.length ? ' hidden' : ''}>
           ${(() => {
             // Effective rents by unit type. CoStar's own effective rent per type when the rents and concessions are
             // CoStar's; when someone entered weeks free or changed rents by hand, asking × the property's
@@ -12827,11 +12827,22 @@ function wbFloorPlansHtml(p) {
   const rows = fps.map((x) => {
     const sep = x.b !== lastB; lastB = x.b;
     const as = x.as != null ? x.as : (x.a && x.sf ? x.a / x.sf : null), es = x.es != null ? x.es : (x.e && x.sf ? x.e / x.sf : null);
-    return `<tr${sep ? ' class="fp-sep"' : ''}><td>${BED(x.b)}${x.ba ? ' · ' + x.ba + ' ba' : ''}</td><td class="num">${x.sf ? fmt.int(x.sf) : '—'}</td><td class="num">${fmt.int(x.u)}</td><td class="num">${tot ? ((x.u / tot) * 100).toFixed(1) + '%' : '—'}</td><td class="num">${x.av == null ? '—' : fmt.int(x.av)}</td><td class="num mx-pri">${m2(as)}</td><td class="num">${m0(x.a)}</td><td class="num">${m2(es)}</td><td class="num">${m0(x.e)}</td><td class="num">${x.c == null ? '—' : (+x.c).toFixed(1) + '%'}</td></tr>`;
+    return `<tr${sep ? ' class="fp-sep"' : ''}><td>${BED(x.b)}${x.ba ? ' · ' + x.ba + ' ba' : ''}</td><td class="num">${x.sf ? fmt.int(x.sf) : '—'}</td><td class="num">${fmt.int(x.u)}</td><td class="num">${tot ? ((x.u / tot) * 100).toFixed(1) + '%' : '—'}</td><td class="num">${x.av == null ? '—' : fmt.int(x.av)}</td><td class="num mx-pri">${m2(as)}</td><td class="num">${m0(x.a)}</td><td class="num">${m2(es)}</td><td class="num">${m0(x.e)}</td><td class="num">${x.c == null || !+x.c ? '—' : ((+x.c / 100) * 52).toFixed(1)}</td></tr>`;
   }).join('');
-  return `<details class="fp-wrap"><summary><span class="fp-t">Floor plans</span><span class="fp-n">${fps.length} plans · ${fmt.int(tot)} units</span>${meta && meta.at ? `<span class="fp-src">${escapeHTML(meta.src || 'CoStar paste')} · ${new Date(meta.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>` : ''}<i>▾</i></summary>
-    <table class="unit-mix-table fp-table"><thead><tr><th style="text-align:left">Plan</th><th class="num">SF</th><th class="num">Units</th><th class="num">Mix</th><th class="num">Avail.</th><th class="num">Asking / SF</th><th class="num">Asking</th><th class="num">Eff. / SF</th><th class="num">Effective</th><th class="num">Conc.</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  const src = meta && meta.at ? `${escapeHTML(meta.src || 'CoStar paste')} · ${new Date(meta.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : '';
+  return `<table class="unit-mix-table fp-table"${window.__wbFullMix ? '' : ' hidden'}><thead><tr><th style="text-align:left">Plan</th><th class="num">SF</th><th class="num">Units</th><th class="num">Mix</th><th class="num">Avail.</th><th class="num">Asking / SF</th><th class="num">Asking</th><th class="num">Eff. / SF</th><th class="num">Effective</th><th class="num">Wks free</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Total · ${fps.length} plans</td><td class="num">${(() => { let u = 0, w = 0; fps.forEach((x) => { if (x.sf && x.u) { u += x.u; w += x.u * x.sf; } }); return u ? fmt.int(w / u) : '—'; })()}</td><td class="num">${fmt.int(tot)}</td><td class="num">100%</td><td class="num">${fmt.int(fps.reduce((t, x) => t + (+x.av || 0), 0))}</td><td colspan="5" class="fp-src">${src}</td></tr></tfoot></table>`;
 }
+// Unit Mix header button: swap the bedroom summary for every floor plan (and back); the choice sticks for the session
+function wbMixToggle(btn) {
+  window.__wbFullMix = !window.__wbFullMix;
+  const on = window.__wbFullMix, sec = btn.closest('.detail-section-title').parentNode;
+  sec.querySelectorAll('.mx-sumtbl').forEach((t) => { t.hidden = on; });
+  sec.querySelectorAll('.fp-table').forEach((t) => { t.hidden = !on; });
+  btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.textContent = on ? 'Summary' : 'Full mix · ' + sec.querySelectorAll('.fp-table tbody tr').length + ' plans';
+}
+window.wbMixToggle = wbMixToggle;
 window.wbFloorPlansHtml = wbFloorPlansHtml;
 
 // ---- Unit mix drives the summary figures (Nov 23): rents and unit size are entered per unit type only ----

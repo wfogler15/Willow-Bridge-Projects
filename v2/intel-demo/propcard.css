@@ -704,3 +704,11 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .fp-wrap summary .fp-n + i{margin-left:auto}
 .fp-wrap[open] summary i{transform:rotate(180deg)}
 .fp-table tr.fp-sep td{border-top:1px solid #d9d5e6}
+
+/* Unit Mix: full floor-plan toggle in the section header (Dec 9) */
+.detail-section-title .mx-full{margin-left:auto;font:500 11.5px/1 inherit;font-family:inherit;color:#432890;background:#fff;border:1px solid #d9d4ea;border-radius:999px;padding:5px 10px;cursor:pointer;letter-spacing:0;text-transform:none}
+.detail-section-title .mx-full:hover{border-color:#432890}
+.detail-section-title .mx-full.on{background:#432890;border-color:#432890;color:#fff}
+.fp-table tr.fp-sep td{border-top:1px solid #e6e3ef}
+.fp-table tfoot td{font-weight:600}
+.fp-table tfoot td.fp-src{font-weight:400;font-size:11px;color:#8a86a0;text-align:right}
