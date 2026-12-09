@@ -48,7 +48,7 @@
     wb.calcProperties.fullCalcOnLoad = true;
     const ws = (n) => wb.getWorksheet(n);
     const used = new Set(['summary', 'sort', 'master data', 'affordable housing', 'directory', 'lookups', 'subject', 'comp']);
-    const subjName = safeName(D.subjectName || 'Subject', new Set(['summary', 'sort', 'master data', 'affordable housing', 'directory', 'lookups', 'comp']));
+    const subjName = !D.subjectName || /^subject$/i.test(String(D.subjectName).trim()) ? 'Subject' : safeName(D.subjectName, new Set(['summary', 'sort', 'master data', 'affordable housing', 'directory', 'lookups', 'comp']));
     used.add(subjName.toLowerCase());
     const proto = ws('Comp');
 
