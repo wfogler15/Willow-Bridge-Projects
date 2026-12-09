@@ -1940,3 +1940,20 @@ body[data-wb-view="compsets"] .yx-exp, body[data-wb-view="compsets"] .wbi-sum { 
 /* Rent comps: every column from Stories to the right is centered (Dec 2) */
 .csx-sec-ex .csx-table th:nth-child(n+4), .csx-sec-ex .csx-table td:nth-child(n+4) { text-align: center !important; }
 .csx-sec-ex .csx-table th:nth-child(n+4) > * { justify-content: center; }
+.csx-chip.pre{background:#f6efe0;color:#7a5413;font-size:10.5px;padding:2px 7px;margin-left:4px}
+tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
+/* comp set site pin */
+.cs-site-pin{background:none;border:0}
+.cs-site-pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;background:#1D1247;color:#fff;font-size:14px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.35);border:2px solid #fff;box-sizing:border-box}
+#cs-print .cs-site-pin span{width:24px;height:24px;font-size:13px}
+.cs-site-label{font-weight:600}
+.cs-site-ctl{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid rgba(29,18,71,.18);border-radius:6px;padding:4px 6px;box-shadow:0 1px 3px rgba(0,0,0,.12);font:500 12px/1.2 Inter,Aptos,sans-serif;color:#1D1247}
+.cs-site-ctl[hidden]{display:none}
+.cs-site-ctl button{background:none;border:0;padding:3px 6px;border-radius:4px;cursor:pointer;font:inherit;color:#1D1247}
+.cs-site-ctl button:hover{background:#f1eff7}
+.cs-site-ctl button[data-a=rm],.cs-site-ctl button[data-a=x]{color:#6b6880}
+.cs-site-k{color:#1D1247}
+.cs-site-name{border:0;border-bottom:1px solid transparent;font:inherit;color:#1D1247;width:110px;padding:2px 0;background:none}
+.cs-site-name:focus{outline:none;border-bottom-color:#1D1247}
+.cs-site-hint{color:#432890}
+.cs-site-placing,.cs-site-placing .leaflet-interactive{cursor:crosshair!important}

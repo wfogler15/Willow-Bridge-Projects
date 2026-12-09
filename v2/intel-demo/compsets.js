@@ -160,7 +160,11 @@
     const m = moBetween(d, asOfOf(p));
     return m <= 12 || (m <= 30 && o != null && o < STAB * 100) ? 'lease' : 'exist';
   }
-  const isComp = (p) => phaseOf(p) !== 'pipe';
+  // under construction but already leasing: rents are published, so it reads as a rent comp too (and stays in the pipeline as supply).
+  // Picked as a stage in the update form, or automatic when a UC project has asking rents; picking plain "Under construction" turns it off.
+  const hasRents = (p) => (+p.avgAskingSF > 0) || (+p.avgAskingUnit > 0);
+  const isPreLeasing = (p) => phaseOf(p) === 'pipe' && !isProposed(p) && !isStalled(p) && (ed(p)._prelease === true || (ed(p)._prelease !== false && hasRents(p)));
+  const isComp = (p) => phaseOf(p) !== 'pipe' || isPreLeasing(p);
   const compsOf = (ps) => ps.filter(isComp);
   // velocity = units leased so far / months since leasing started (delivery unless a lease start is entered)
   function leaseOf(p) {
@@ -228,7 +232,7 @@
     if (ph === 'pipe') {
       const d = deliveryOf(p), mv = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : '';
       body = `<div class="csx-uf-grid">
-        <label><span>Stage</span><select class="csx-in csx-uf-f csx-uf-stage" data-f="pipelineStage"><option value="UC"${!isProposed(p) && !isStalled(p) ? ' selected' : ''}>Under construction</option><option value="Proposed"${isProposed(p) ? ' selected' : ''}>Proposed</option><option value="Stalled"${isStalled(p) ? ' selected' : ''}>Stalled</option><option value="Delivered">Delivered</option></select></label>
+        <label><span>Stage</span><select class="csx-in csx-uf-f csx-uf-stage" data-f="pipelineStage"><option value="UC"${!isProposed(p) && !isStalled(p) && !isPreLeasing(p) ? ' selected' : ''}>Under construction</option><option value="Preleasing"${isPreLeasing(p) ? ' selected' : ''}>Under construction · pre-leasing</option><option value="Proposed"${isProposed(p) ? ' selected' : ''}>Proposed</option><option value="Stalled"${isStalled(p) ? ' selected' : ''}>Stalled</option><option value="Delivered">Delivered</option></select></label>
         <label><span>Developer</span><input class="csx-in csx-uf-f" data-f="developer" value="${E(p.developer || '')}" maxlength="80"></label>
         <label><span>Product type</span><input class="csx-in csx-uf-f" data-f="style" value="${E(p.style || '')}" list="csx-styles" maxlength="40"></label>
         <label><span>Acres</span><input type="number" class="csx-in csx-uf-f" data-f="acreage" value="${p.acreage || p.acres || ''}" min="0" step="0.01"></label>
@@ -248,7 +252,8 @@
         <div><table class="csx-uf-mix"><thead><tr><th>Unit type</th><th>Units</th><th class="num">Avg SF</th><th>Asking $/mo</th><th class="num">$/SF</th></tr></thead><tbody>${rows}</tbody></table>
           <div class="csx-uf-avg">Average asking <b class="csx-uf-avgv">${money(p.avgAskingSF)}/SF · ${p.avgAskingUnit ? '$' + Math.round(p.avgAskingUnit).toLocaleString() + '/mo' : '—'}</b> <small>mix-weighted; effective rents are recalculated from weeks free</small></div></div>
         <div class="csx-uf-grid">
-          <label><span>Occupancy %</span><input type="number" class="csx-in csx-uf-f" data-f="occ" value="${n0(occOf(p))}" min="0" max="100" step="0.1"></label>
+          ${ph === 'prelease' ? `<label><span>Pre-leased %</span><input type="number" class="csx-in csx-uf-f" data-f="preLeasing" value="${n0(p.preLeasing)}" min="0" max="100" step="0.1"></label>
+          <label><span>Estimated completion</span><input type="month" class="csx-in csx-uf-f" data-f="estDelivery" value="${(() => { const d = deliveryOf(p); return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : ''; })()}"></label>` : `<label><span>Occupancy %</span><input type="number" class="csx-in csx-uf-f" data-f="occ" value="${n0(occOf(p))}" min="0" max="100" step="0.1"></label>`}
           <div class="csx-uf-con">
             <label><span>Concession offered</span><select class="csx-in csx-uf-ct">${CTYPES.map(([k, l]) => `<option value="${k}"${(conOf(p) ? conOf(p).type : 'weeks') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
             <label><span>Amount</span><input type="number" class="csx-in csx-uf-ca" value="${conOf(p) ? n0(conOf(p).amount) : (handWks(p) != null ? n0(handWks(p)) : '')}" min="0" step="0.5" placeholder="${handWks(p) == null && wksOf(p) != null ? 'CoStar: ' + wks(wksOf(p)) + ' wks' : ''}"></label>
@@ -257,7 +262,7 @@
             <div class="csx-uf-cw">= <b>${handWks(p) != null ? wks(handWks(p)) : '—'}</b> weeks free on a 12-month lease</div>
           </div>
           ${ph === 'lease' ? `<label><span>Leasing started</span><input type="month" class="csx-in csx-uf-f" data-f="leaseStart" value="${lsv}"><small>Delivery date unless you change it</small></label>` : ''}
-          <label><span>Treat as</span><select class="csx-in csx-uf-f" data-f="_phase"><option value="">Automatic</option><option value="lease"${e._phase === 'lease' ? ' selected' : ''}>Lease-up</option><option value="exist"${e._phase === 'exist' ? ' selected' : ''}>Stabilized</option></select></label>
+          ${ph === 'prelease' ? `<label><span>Stage</span><select class="csx-in csx-uf-f" data-f="_stage"><option value="pre" selected>Under construction · pre-leasing</option><option value="UC">Under construction, not leasing</option><option value="Delivered">Delivered (moves to Lease-up)</option></select></label>` : `<label><span>Treat as</span><select class="csx-in csx-uf-f" data-f="_phase"><option value="">Automatic</option><option value="lease"${e._phase === 'lease' ? ' selected' : ''}>Lease-up</option><option value="exist"${e._phase === 'exist' ? ' selected' : ''}>Stabilized</option></select></label>`}
         </div>
       </div>
       <details class="csx-uf-fees"><summary>Fees</summary><div class="csx-uf-grid">${(typeof FEE_SCHEMA !== 'undefined' ? FEE_SCHEMA : []).map((f) => `<label><span>${E(f.label)} <em>${f.kind === 'monthly' ? '/mo' : 'one-time'}</em></span><input type="number" class="csx-in csx-uf-fee" data-k="${f.key}" value="${fees[f.key] == null ? '' : E(fees[f.key])}" min="0" step="1"></label>`).join('')}</div></details>
@@ -285,7 +290,13 @@
         if (!v.estDelivery) { box.querySelector('.csx-msg').textContent = 'Enter the month it delivered.'; return; }
         set('status', 'Existing'); set('pipelineStage', 'UC');
         const o = num(v.occ); if (o != null) set('vacancy', Math.round((100 - o) * 100) / 100);
-      } else set('pipelineStage', v.pipelineStage || null);
+      } else if (v.pipelineStage === 'Preleasing') {
+        set('pipelineStage', 'UC');
+        if (edits._prelease !== true) { edits._prelease = true; ch.push('_prelease'); }
+      } else {
+        set('pipelineStage', v.pipelineStage || null);
+        if (v.pipelineStage === 'UC' && isPreLeasing(p)) { edits._prelease = false; ch.push('_prelease'); }
+      }
       if ((v.developer || '') !== (p.developer || '')) set('developer', v.developer.trim() || null);
       if ((v.style || '') !== (p.style || '') && v.style.trim()) set('style', v.style.trim());
       const ac = num(v.acreage); if (ac !== (p.acreage == null ? null : +p.acreage)) set('acreage', ac);
@@ -311,9 +322,19 @@
       let askU = p.avgAskingUnit, askSF = p.avgAskingSF;
       if (rentChanged && n) { askU = rent / n; set('avgAskingUnit', askU); if (sfw && cnt === n) { askSF = rent / sfw; set('avgAskingSF', askSF); } else if (p.avgUnitSF) { askSF = askU / p.avgUnitSF; set('avgAskingSF', askSF); } }
       if (wk != null && (rentChanged || wk !== handWks(p))) { if (askU != null) set('avgEffectiveUnit', askU * (1 - wk / 52)); if (askSF != null) set('avgEffectiveSF', askSF * (1 - wk / 52)); }
+      if (ph === 'prelease') {
+        const pl = num(v.preLeasing); if (pl !== (p.preLeasing == null ? null : +p.preLeasing)) set('preLeasing', pl);
+        if (v.estDelivery) { const [y, m] = v.estDelivery.split('-').map(Number), d = deliveryOf(p); if (!d || d.getFullYear() !== y || d.getMonth() !== m - 1) { set('yearBuilt', y); set('monthBuilt', MON[m - 1]); } }
+        if (v._stage === 'UC') { edits._prelease = false; ch.push('_prelease'); }
+        else if (v._stage === 'Delivered') {
+          if (!v.estDelivery) { box.querySelector('.csx-msg').textContent = 'Enter the month it delivered in Estimated completion.'; return; }
+          set('status', 'Existing'); set('pipelineStage', 'UC'); if (pl != null) set('vacancy', Math.round((100 - pl) * 100) / 100);
+        } else if (edits._prelease !== true) { edits._prelease = true; ch.push('_prelease'); }
+      } else {
       const o = num(v.occ); if (o != null && (occOf(p) == null || Math.abs(o - occOf(p)) > 1e-6)) set('vacancy', Math.round((100 - o) * 100) / 100);
       if (v.leaseStart) { const cur = leaseStartOf(p), cv = cur ? `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}` : ''; if (v.leaseStart !== cv) set('preLeaseStart', v.leaseStart + '-01'); }
       if ((v._phase || '') !== (edits._phase || '')) { if (v._phase) edits._phase = v._phase; else delete edits._phase; ch.push('_phase'); }
+      }
       // fees + weeks free live in the fee record (same as the fee schedule)
       const fr = { ...((typeof compFees !== 'undefined' && compFees[pid]) || {}) }, fch = [];
       box.querySelectorAll('.csx-uf-fee').forEach((i) => { const nv = num(i.value), ov = num(fr[i.dataset.k]); if (nv !== ov) { if (nv == null) delete fr[i.dataset.k]; else fr[i.dataset.k] = nv; fch.push(i.dataset.k); } });
@@ -638,8 +659,9 @@
   }
   function sections(cs, ps) {
     // rent comps = everything delivered (stabilized and leasing up); lease-up properties also feed the Lease-up outlook (timing and absorption)
-    const ex = ps.filter(isComp), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(autoPipe(cs, ps));
-    const rowWith = (p, cells, cols, cls) => `<tr data-pid="${E(p.id)}" class="${cls || ''}${UI.upd === String(p.id) ? ' csx-open' : ''}">${cells}</tr>${UI.upd === String(p.id) ? updForm(p, phaseOf(p), cols) : ''}`;
+    const auto = autoPipe(cs, ps);
+    const ex = ps.filter(isComp).concat(auto.filter(isPreLeasing)), lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(auto);
+    const rowWith = (p, cells, cols, cls) => `<tr data-pid="${E(p.id)}" class="${cls || ''}${UI.upd === String(p.id) && (cls === 'csx-pre') === !!UI.updPre ? ' csx-open' : ''}">${cells}</tr>${UI.upd === String(p.id) && (cls === 'csx-pre') === !!UI.updPre ? updForm(p, cls === 'csx-pre' ? 'prelease' : phaseOf(p), cols) : ''}`;
     const tail = (p) => `${updCell(p)}<td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`;
     let out = '';
     if (ex.length) {
@@ -653,7 +675,7 @@
       const line = sumLine([[money(s.ask), '/SF asking' + (s.askU ? ` ($${Math.round(s.askU).toLocaleString()}/mo)` : '')], [money(s.eff), '/SF effective'], [pct(s.occ), 'occupied'], [wks(s.wks), 'wks free'], [s.sf ? intC(Math.round(s.sf)) : '—', 'SF avg unit'], [intC(s.units), 'units']]) + `<span class="csx-fresh">${checked(ex)}${ex.some((p) => handWks(p) == null) ? ' · gray weeks free are CoStar’s' : ''}</span>`;
       out += `<section class="panel csx-sec csx-sec-ex">${panelHead('csx-s-ex', 'ex', 'Rent comps', ex.length, line, null)}
         <div class="table-scroll"><table class="csx-table csx-dense csx-fixed">${colg([20, 11, 7, 5, 5, 5, 5, 7, 6, 7, 6, 6, 6, '40px', '32px'])}${rcHead()}
-        <tbody>${rcSort(ex).map((p) => rowWith(p, `${nameCell(p, E(p.submarket || '') + (phaseOf(p) === 'lease' ? ' <span class="csx-chip lu" title="Still leasing up · also in the Lease-up outlook">Lease-up</span>' : ''))}<td class="csx-dev csx-o">${E(p.owner || '—')}</td><td>${E(p.style || '')}</td><td class="num csx-o">${p.stories || '—'}</td><td class="num">${intC(p.units)}</td><td class="num">${p.avgUnitSF ? intC(Math.round(p.avgUnitSF)) : '—'}</td><td class="num">${p.yearBuilt || '—'}</td><td class="num csx-k">${money(p.avgAskingSF)}</td><td class="num">${p.avgAskingUnit ? '$' + Math.round(p.avgAskingUnit).toLocaleString() : '—'}</td><td class="num">${money(p.avgEffectiveSF)}</td><td class="num${occOf(p) != null && occOf(p) < 90 ? ' csx-lo' : ''}">${pct(occOf(p))}</td>${wksCell(p)}${tail(p)}`, 15)).join('')}</tbody>${foot}</table></div></section>`;
+        <tbody>${rcSort(ex).map((p) => rowWith(p, `${nameCell(p, E(p.submarket || '') + (phaseOf(p) === 'lease' ? ' <span class="csx-chip lu" title="Still leasing up · also in the Lease-up outlook">Lease-up</span>' : isPreLeasing(p) ? ` <span class="csx-chip pre" title="Under construction and pre-leasing · also counted in the Pipeline">Pre-leasing${deliveryOf(p) ? ' · delivers ' + monYr(deliveryOf(p)) : ''}</span>` : ''))}<td class="csx-dev csx-o">${E(p.owner || '—')}</td><td>${E(p.style || '')}</td><td class="num csx-o">${p.stories || '—'}</td><td class="num">${intC(p.units)}</td><td class="num">${p.avgUnitSF ? intC(Math.round(p.avgUnitSF)) : '—'}</td><td class="num">${p.yearBuilt || '—'}</td><td class="num csx-k">${money(p.avgAskingSF)}</td><td class="num">${p.avgAskingUnit ? '$' + Math.round(p.avgAskingUnit).toLocaleString() : '—'}</td><td class="num">${money(p.avgEffectiveSF)}</td>${isPreLeasing(p) ? `<td class="num" title="Pre-leased">${p.preLeasing != null ? pct(+p.preLeasing) + '<small> pre</small>' : '—'}</td>` : `<td class="num${occOf(p) != null && occOf(p) < 90 ? ' csx-lo' : ''}">${pct(occOf(p))}</td>`}${wksCell(p)}${tail(p)}`, 15, isPreLeasing(p) ? 'csx-pre' : '')).join('')}</tbody>${foot}</table></div></section>`;
     }
     out += leaseOutlook(cs, lu, pi);
     const addBtn = `<button type="button" class="yx-btn csx-addproj">${UI.addProj ? 'Close' : '+ Add a project'}</button>`;
@@ -794,6 +816,7 @@
     openSaleCompDetail(type, { customId: c.id });
   }
   window.wbCsCanEdit = () => canEdit();
+  window.wbCsTouch = (cs) => touch(cs);
   // Market Map draw tool: a new set from the properties inside the outline, opened on the Comp Sets tab
   window.wbCsCreateFrom = (name, ids) => {
     if (!canEdit()) return { error: 'You need edit access to this market to make a comp set.' };
@@ -1198,7 +1221,7 @@
     $$('.csx-nav a').forEach((a) => (a.onclick = (e) => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (!t) return; e.preventDefault(); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 110, behavior: 'smooth' }); }));
     const ap = $('.csx-addproj'); if (ap) ap.onclick = () => { UI.addProj = !UI.addProj; render(); const f = $('.csx-ap [data-f=name]'); if (f) f.focus(); };
     const apb = $('.csx-ap'); if (apb) { apb.querySelector('.csx-ap-x').onclick = () => { UI.addProj = false; UI.apPrefill = null; render(); }; apb.querySelector('.csx-ap-save').onclick = () => saveProject(apb, cs); wirePin(apb, null); }
-    $$('.csx-updbtn').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const pid = b.closest('tr').dataset.pid; UI.upd = UI.upd === pid ? null : pid; render(); const f = view.querySelector('.csx-uf'); if (f) f.scrollIntoView({ block: 'nearest' }); }));
+    $$('.csx-updbtn').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const tr = b.closest('tr'), pid = tr.dataset.pid, pre = tr.classList.contains('csx-pre'); UI.upd = UI.upd === pid && !!UI.updPre === pre ? null : pid; UI.updPre = pre; render(); const f = view.querySelector('.csx-uf'); if (f) f.scrollIntoView({ block: 'nearest' }); }));
     $$('.csx-uf:not(.csx-ap)').forEach((box) => {
       box.querySelector('.csx-uf-x').onclick = () => { UI.upd = null; render(); };
       box.querySelector('.csx-uf-save').onclick = () => saveUpdate(box, cs);

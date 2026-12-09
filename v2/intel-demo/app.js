@@ -7496,6 +7496,42 @@ function drawCsWorkspaceMap(cs, props) {
   const map = L.map(host, { zoomControl: true, preferCanvas: true, attributionControl: false });
   csWsMap = map;
   wbStreetLayer().addTo(map);
+  const props0 = props;
+  // the site: a reference pin saved on the set only (not a property, not a deal)
+  const canEd = typeof window.wbCsCanEdit === 'function' ? window.wbCsCanEdit() : true;
+  const site = cs.settings && cs.settings.site;
+  const saveSite = (v) => { cs.settings = { ...(cs.settings || {}) }; if (v) cs.settings.site = v; else delete cs.settings.site; if (typeof window.wbCsTouch === 'function') window.wbCsTouch(cs); };
+  const SiteCtl = L.Control.extend({ options: { position: 'topright' }, onAdd() {
+    const d = L.DomUtil.create('div', 'cs-site-ctl');
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    const paint = () => {
+      const s2 = cs.settings && cs.settings.site;
+      d.innerHTML = s2 ? `<span class="cs-site-k">★</span><input class="cs-site-name" value="${escapeHTML(s2.name || 'Site')}" maxlength="40" aria-label="Site name"${canEd ? '' : ' disabled'}>${canEd ? '<button type="button" data-a="rm" title="Remove the site pin">Remove</button>' : ''}`
+        : (canEd ? '<button type="button" data-a="add">★ Pin site</button>' : '');
+      d.hidden = !d.innerHTML;
+      const nm = d.querySelector('.cs-site-name');
+      if (nm) nm.onchange = () => { const s3 = cs.settings.site; saveSite({ ...s3, name: nm.value.trim() || 'Site' }); if (siteMk) siteMk.setTooltipContent(escapeHTML(cs.settings.site.name)); };
+      const rm = d.querySelector('[data-a=rm]'); if (rm) rm.onclick = () => { saveSite(null); drawCsWorkspaceMap(cs, props0); };
+      const add = d.querySelector('[data-a=add]');
+      if (add) add.onclick = () => {
+        d.innerHTML = '<span class="cs-site-hint">Click the map where the site is</span><button type="button" data-a="x">Cancel</button>';
+        map.getContainer().classList.add('cs-site-placing');
+        const place = (e) => { map.getContainer().classList.remove('cs-site-placing'); saveSite({ lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), name: 'Site' }); drawCsWorkspaceMap(cs, props0); };
+        map.once('click', place);
+        d.querySelector('[data-a=x]').onclick = () => { map.off('click', place); map.getContainer().classList.remove('cs-site-placing'); paint(); };
+      };
+    };
+    paint();
+    return d;
+  } });
+  let siteMk = null;
+  if (site && site.lat != null) {
+    siteMk = L.marker([site.lat, site.lng], { icon: L.divIcon({ className: 'cs-site-pin', html: '<span>★</span>', iconSize: [26, 26], iconAnchor: [13, 13] }), draggable: canEd, zIndexOffset: 1000, title: canEd ? 'Drag to move the site' : '' })
+      .bindTooltip(escapeHTML(site.name || 'Site'), { permanent: true, direction: 'right', offset: [14, 0], className: 'cs-map-label cs-site-label' })
+      .addTo(map);
+    siteMk.on('dragend', () => { const ll = siteMk.getLatLng(); saveSite({ ...cs.settings.site, lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }); });
+  }
+  if (canEd || site) new SiteCtl().addTo(map);
   // view only: the set's members
   const tip = p => { return `<b>${escapeHTML(p.name || '(unnamed)')}</b><br>${fmt.int(p.units)} units${p.yearBuilt ? ' · ' + p.yearBuilt : ''}${p.avgAskingSF != null ? ' · $' + (+p.avgAskingSF).toFixed(2) + '/SF asking' : ''}`; };
   const pts = [];
@@ -7512,6 +7548,7 @@ function drawCsWorkspaceMap(cs, props) {
       .bindTooltip(`${escapeHTML(p.name || '')}`, { permanent: true, direction: 'right', offset: [10, 0], className: 'cs-map-label' })
       .addTo(map);
   });
+  if (site && site.lat != null) pts.push([site.lat, site.lng]);
   const frame = () => {
     if (csWsView) map.setView(csWsView.c, csWsView.z, { animate: false });
     else if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 14, animate: false });
@@ -9174,6 +9211,12 @@ function exportCompSetPdf() {
     pts.push([r.p.lat, r.p.lng]);
     L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csp-pin', html: `<span>${r.i}</span>`, iconSize: [20, 20], iconAnchor: [10, 10] }) }).addTo(map);
   });
+  const site = cs.settings && cs.settings.site;
+  if (site && site.lat != null) {
+    pts.push([site.lat, site.lng]);
+    L.marker([site.lat, site.lng], { icon: L.divIcon({ className: 'cs-site-pin', html: '<span>★</span>', iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 1000 })
+      .bindTooltip(escapeHTML(site.name || 'Site'), { permanent: true, direction: 'right', offset: [12, 0], className: 'csp-lab' }).addTo(map);
+  }
   map.invalidateSize();
   if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15, animate: false });
   else if (pts.length) map.setView(pts[0], 14, { animate: false });
