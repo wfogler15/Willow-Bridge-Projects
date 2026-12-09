@@ -817,6 +817,28 @@
   }
   window.wbCsCanEdit = () => canEdit();
   window.wbCsTouch = (cs) => touch(cs);
+  // everything the PDF report needs, computed the same way the page does
+  window.wbCsReport = async (cs) => {
+    const ps = membersOf(cs), auto = autoPipe(cs, ps);
+    const ex = ps.filter(isComp).concat(auto.filter(isPreLeasing));
+    const lu = ps.filter((p) => phaseOf(p) === 'lease'), pi = ps.filter((p) => phaseOf(p) === 'pipe').concat(auto);
+    const O = outlook(cs, lu, pi, true);
+    const uc = pi.filter((p) => !isProposed(p) && !isStalled(p)), pr = pi.filter(isProposed), st = pi.filter(isStalled);
+    const u = (a) => a.reduce((t, p) => t + (p.units || 0), 0);
+    const bl = baselineOf(cs, ps).name, base = bl ? all().filter((p) => p.submarket === bl && p.status === 'Existing').reduce((t, p) => t + (p.units || 0), 0) : 0;
+    const yr = new Date(Date.now() + 365 * 86400000), in12 = u(uc.filter((p) => { const d = deliveryOf(p); return d && d <= yr; }));
+    if (!SC.pool) { salePool(); for (let i = 0; i < 100 && !SC.pool; i++) await new Promise((r) => setTimeout(r, 100)); }
+    if (cs.uuid && !SC.links[cs.id]) { saleLinks(cs); for (let i = 0; i < 50 && SC.linkLoad[cs.id] !== false && !SC.links[cs.id]; i++) await new Promise((r) => setTimeout(r, 100)); }
+    const sales = SC.pool ? saleList(cs, ps).rows : [];
+    const site = cs.settings && cs.settings.site && cs.settings.site.lat != null ? cs.settings.site : null;
+    const g = setGeo(ps), from = site || (g && g.c);
+    return {
+      ex: ex.map((p) => ({ p, pre: isPreLeasing(p), lease: phaseOf(p) === 'lease', occ: p.status === 'Existing' ? occOf(p) : null, wks: wksOf(p), dl: deliveryOf(p) })),
+      stats: stats(ex), O, V: velOf(cs), site, from,
+      pipe: { uc: uc.map((p) => ({ p, dl: deliveryOf(p), begun: begunOf(p) })), pr: pr.map((p) => ({ p, dl: deliveryOf(p) })), st: st.length, prU: u(pr), ucU: u(uc), bl, base, in12 },
+      sales: sales.map((x) => ({ x, d: from && x.lat != null ? mi(from, x) : null, ppu: perUnit(x), cap: capOf(x) })),
+    };
+  };
   // Market Map draw tool: a new set from the properties inside the outline, opened on the Comp Sets tab
   window.wbCsCreateFrom = (name, ids) => {
     if (!canEdit()) return { error: 'You need edit access to this market to make a comp set.' };
@@ -981,6 +1003,7 @@
             <div class="toggle-group csx-addtg"><button type="button" class="toggle-btn csx-addbtn${UI.add === 'near' ? ' active' : ''}" data-a="near">Near a site</button><button type="button" class="toggle-btn csx-addbtn${UI.add === 'map' ? ' active' : ''}" data-a="map">On the map</button></div>
             <span class="csx-hsep" aria-hidden="true"></span>
             <div class="csx-savebox">${saveLabel(cs)}</div>
+            <button type="button" class="yx-btn csx-pdfbtn" title="A deck-ready PDF of this comp set">Export PDF</button>
             <div class="csx-menuwrap">
               <button type="button" class="yx-btn csx-menubtn" aria-haspopup="menu" aria-expanded="${UI.menu ? 'true' : 'false'}">⚙ Actions</button>
               <div class="csx-menu" role="menu" ${UI.menu ? '' : 'hidden'}>
@@ -1162,7 +1185,8 @@
     const menu = $('.csx-menu'); if (menu) menu.onclick = (e) => e.stopPropagation();
     if (UI.menu) setTimeout(() => document.addEventListener('click', function off() { document.removeEventListener('click', off); if (UI.menu) { UI.menu = false; UI.confirmDel = false; render(); } }), 0);
     const cv = $('.csx-csv'); if (cv) cv.onclick = () => { UI.menu = false; render(); try { exportCompSetCsv(); } catch (e) { console.error(e); } };
-    const pd = $('.csx-pdf'); if (pd) pd.onclick = () => { UI.menu = false; render(); try { exportCompSetPdf(); } catch (e) { console.error(e); } };
+    const pd = $('.csx-pdf'); if (pd) pd.onclick = () => { UI.menu = false; render(); try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
+    const pd2 = $('.csx-pdfbtn'); if (pd2) pd2.onclick = () => { try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
     const del = $('.csx-del'); if (del) del.onclick = () => { UI.confirmDel = true; render(); };
     const no = $('.csx-del-no'); if (no) no.onclick = () => { UI.confirmDel = false; UI.menu = false; render(); };
     const yes = $('.csx-del2'); if (yes) yes.onclick = async () => {
