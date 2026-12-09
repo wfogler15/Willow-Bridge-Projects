@@ -188,8 +188,8 @@
     let map = null, tiles = null, waitImg = null;
     const pinsStatic = () => {
       const o = [];
-      rent.forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-s-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
-      uc.forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-s-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      rent.forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-m-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      uc.forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-m-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
       if (R.site) o.push(`pin-l-star+432890(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
       return o;
     };
@@ -197,7 +197,7 @@
       const tok = typeof window.wbMapboxToken === 'function' ? await window.wbMapboxToken() : null;
       const o = pinsStatic();
       if (tok && o.length) {
-        const url = `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')')}/auto/1100x1000@2x?padding=90,90,120,90&logo=false&access_token=${tok}`;
+        const url = `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')')}/auto/1100x1000@2x?padding=90,90,120,90&logo=false&access_token=${tok}`;
         host.innerHTML = `<img class="csr-static" alt="" src="${url}"><span class="csr-attr">© Mapbox © OpenStreetMap</span>`;
         const img = host.querySelector('img');
         waitImg = new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); });
