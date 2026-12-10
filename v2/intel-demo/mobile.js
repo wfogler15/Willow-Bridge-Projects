@@ -34,6 +34,19 @@
       side.addEventListener('click', (e) => { if (mq.matches && e.target.closest('.tab[data-view]')) setTimeout(() => open(false), 60); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
     }
+    // app bar title on the phone; search folds into an icon that opens full width
+    const brand = nav.querySelector('.brand');
+    if (brand && !brand.querySelector('.wbm-title')) brand.insertAdjacentHTML('beforeend', '<span class="wbm-title"><small>Willow Bridge</small>Market Intel</span>');
+    const sbox = nav.querySelector('.wbs-search');
+    if (sbox && !sbox.__wbm) {
+      sbox.__wbm = true;
+      const inp = sbox.querySelector('input');
+      sbox.addEventListener('click', () => { if (mq.matches && !html.classList.contains('wbm-search')) { html.classList.add('wbm-search'); setTimeout(() => inp && inp.focus(), 30); } });
+      if (inp) inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value) html.classList.remove('wbm-search'); }, 150));
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'wbm-sx'; x.setAttribute('aria-label', 'Close search'); x.textContent = 'Cancel';
+      x.onclick = (e) => { e.stopPropagation(); if (inp) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.blur(); } html.classList.remove('wbm-search'); };
+      sbox.appendChild(x);
+    }
     if (!bar) {
       bar = document.createElement('nav'); bar.className = 'wbm-tabs'; bar.setAttribute('aria-label', 'Main views');
       bar.innerHTML = TABS.map(([v, l, ic]) => `<button type="button" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></button>`).join('');

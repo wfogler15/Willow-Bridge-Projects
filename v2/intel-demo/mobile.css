@@ -1,7 +1,7 @@
 /* Phone layout (Dec 10). Desktop is untouched: everything sits under max-width 760px.
    Shell: app bar on top, the left rail becomes a slide-out drawer, a five-tab bar sits at the bottom.
    Content: one column, hero KPIs two-up, cards edge to edge, tables scroll sideways, cards and modals go full screen. */
-.wbm-tabs, .wbm-burger, .wbm-scrim { display: none; }
+.wbm-tabs, .wbm-burger, .wbm-scrim, .wbm-title, .wbm-sx { display: none; }
 
 @media (max-width: 760px) {
   html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
@@ -19,10 +19,19 @@
   .wbs-search input { font-size: 16px !important; min-width: 0; }   /* 16px stops iOS zooming in on focus */
   .wbs-search kbd { display: none !important; }
   .wbs-list { position: fixed !important; left: 8px !important; right: 8px !important; top: calc(56px + env(safe-area-inset-top)) !important; width: auto !important; max-height: 70vh; }
-  .wb-nav .brand { flex: none !important; width: 30px !important; margin: 0 2px !important; }
+  .wb-nav .brand { flex: 0 1 auto !important; width: auto !important; min-width: 0; margin: 0 2px !important; gap: 8px !important; align-items: center !important; text-decoration: none !important; }
+  .wb-nav .brand > span:not(.wbm-title) { display: none !important; }
+  .wb-nav .brand .wbm-title { display: flex !important; flex-direction: column; font: 700 15.5px/1.05 Inter, Aptos, system-ui, sans-serif; color: #1D1247; letter-spacing: -.01em; white-space: nowrap; }
+  .wb-nav .brand .wbm-title small { font: 600 9.5px/1.2 Inter, Aptos, system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #7D7994; }
+  /* search: an icon until tapped, then it takes the whole bar */
+  html:not(.wbm-search) .wb-nav .wbs-search { flex: 0 0 40px !important; width: 40px !important; padding: 0 !important; justify-content: center !important; background: none !important; border: 0 !important; box-shadow: none !important; margin-left: auto !important; cursor: pointer; }
+  html:not(.wbm-search) .wb-nav .wbs-search input { display: none !important; }
+  html:not(.wbm-search) .wb-nav .wbs-search svg { width: 20px !important; height: 20px !important; color: #1D1247; }
+  html.wbm-search .wb-nav .brand, html.wbm-search .wb-nav .wbm-burger, html.wbm-search .wb-nav .wbi-acts { display: none !important; }
+  html.wbm-search .wb-nav .wbm-sx { display: block; border: 0; background: none; color: #432890; font: 600 14px Inter, Aptos, sans-serif; padding: 0 0 0 8px; flex: none; cursor: pointer; }
   .wb-nav .right, .wb-nav .wbi-navacts { flex: 1 1 auto !important; min-width: 0 !important; display: flex !important; justify-content: flex-start !important; }
-  .wb-nav .wbs-search { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; padding: 0 10px !important; }
-  .wb-nav .wbs-search input { display: block !important; flex: 1 1 auto; width: 100% !important; }
+  html.wbm-search .wb-nav .wbs-search { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; padding: 0 10px !important; }
+  html.wbm-search .wb-nav .wbs-search input { display: block !important; flex: 1 1 auto; width: 100% !important; }
   .wb-nav .wbi-acts { flex: 0 0 auto !important; width: auto !important; gap: 0 !important; margin-left: 4px !important; }
   .wb-nav #overview-report-btn { display: none !important; }
   .wb-nav #settings-btn { font-size: 0 !important; width: 40px !important; min-width: 40px !important; height: 40px !important; padding: 0 !important; border: 0 !important; background: none !important; justify-content: center !important; }
