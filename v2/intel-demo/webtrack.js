@@ -32,16 +32,49 @@
     if (/answered 404/i.test(e)) return 'that page doesn’t exist anymore. Check the link in Settings.';
     return e;
   }
+  // Leasing pace (Dec 10), same rule ApartmentIQ uses: a unit that drops off the site is an application for 7 days.
+  // Back on the site inside 7 days = a cancel / hold / rotation, not a lease. Off for 7 days = a lease, dated the day it came off.
+  // Unit numbers are normalized ("Unit 1-308 details" = "1-308"), and a read that shares almost no units with the reads around it
+  // (a different reader or page format) is set aside instead of counting every unit as leased and re-listed.
+  const HOLD_DAYS = 7;
+  const normUnit = (u) => String(u == null ? '' : u).toLowerCase().replace(/\s*(details|view|apply( now)?|select|available|tour)\s*$/g, '').replace(/^(unit|apt\.?|apartment|#|no\.?)\s*/g, '').replace(/[\s#]+/g, '').trim();
   function pace(snaps) {
-    const ok = snaps.filter((s) => s.ok && Array.isArray(s.units) && !(s.summary && s.summary.level === 'plan'));   // pace needs unit numbers
-    if (ok.length < 2) return null;
-    let off = 0, added = 0;
-    for (let i = 1; i < ok.length; i++) {
-      const a = new Set(ok[i - 1].units.map((u) => u.unit)), b = new Set(ok[i].units.map((u) => u.unit));
-      a.forEach((u) => { if (!b.has(u)) off++; }); b.forEach((u) => { if (!a.has(u)) added++; });
-    }
-    const days = (Date.parse(ok[ok.length - 1].scraped_at) - Date.parse(ok[0].scraped_at)) / 864e5;
-    return { off, added, days, perWeek: days > 0 ? off / days * 7 : null, reads: ok.length };
+    let reads = snaps.filter((s) => s.ok && Array.isArray(s.units) && s.units.length && !(s.summary && s.summary.level === 'plan'))
+      .map((s) => ({ t: Date.parse(s.scraped_at), ids: new Set(s.units.map((u) => normUnit(u.unit)).filter(Boolean)), plans: s.units.reduce((m, u) => { const k = String(u.plan || u.beds || '?'); m[k] = (m[k] || 0) + 1; return m; }, {}) }));
+    if (reads.length < 2) return null;
+    // set aside reads that look like a different page: under 50% of their units match both neighbours
+    const ov = (a, b) => { let n = 0; a.forEach((x) => { if (b.has(x)) n++; }); return n / Math.max(1, Math.min(a.size, b.size)); };
+    const bad = reads.filter((r, i) => { const pv = reads[i - 1], nx = reads[i + 1]; const o1 = pv ? ov(r.ids, pv.ids) : 1, o2 = nx ? ov(r.ids, nx.ids) : 1; return (pv || nx) && o1 < 0.5 && o2 < 0.5; });
+    reads = reads.filter((r) => !bad.includes(r));
+    if (reads.length < 2) return null;
+    const t0 = reads[0].t, tN = reads[reads.length - 1].t, DAY = 864e5;
+    // each unit's spells on the site
+    const ids = new Set(); reads.forEach((r) => r.ids.forEach((x) => ids.add(x)));
+    let leases = 0, pending = 0, relisted = 0, fresh = 0;
+    const leaseDays = [];
+    ids.forEach((id) => {
+      let on = reads[0].ids.has(id), offAt = null;
+      if (!on) fresh++;
+      for (let i = 1; i < reads.length; i++) {
+        const now = reads[i].ids.has(id);
+        if (on && !now) offAt = reads[i].t;
+        if (!on && now) {
+          if (offAt != null) { if (reads[i].t - offAt < HOLD_DAYS * DAY) relisted++; else { leases++; leaseDays.push(offAt); } offAt = null; }
+          else if (i > 0 && !reads[0].ids.has(id)) { /* first appearance: counted in fresh */ }
+        }
+        on = now;
+      }
+      if (!on && offAt != null) { if (tN - offAt >= HOLD_DAYS * DAY) { leases++; leaseDays.push(offAt); } else pending++; }
+    });
+    // only removals at least 7 days old can be confirmed, so the pace window ends 7 days before the last read
+    const confirmable = Math.max(0, (tN - HOLD_DAYS * DAY) - t0) / DAY;
+    // capped display: some plan shows the exact same count on most reads while its units change underneath
+    const keys = new Set(); reads.forEach((r) => Object.keys(r.plans).forEach((k) => keys.add(k)));
+    let capped = 0; keys.forEach((k) => { const c = reads.map((r) => r.plans[k] || 0); const mx = Math.max(...c); if (mx >= 3 && c.filter((v) => v === mx).length >= reads.length * 0.8) capped++; });
+    const churn = relisted / Math.max(1, leases + relisted);
+    return { leases, pending, relisted, fresh, badReads: bad.length, reads: reads.length, days: (tN - t0) / DAY, confirmDays: confirmable,
+      perWeek: confirmable >= 1 ? leases / confirmable * 7 : null, capped: capped >= Math.max(2, keys.size * 0.5) && relisted >= 3, churn,
+      net: [...reads[0].ids].length - [...reads[reads.length - 1].ids].length };
   }
 
   function spark(snaps) {
@@ -86,8 +119,9 @@
       const wkC = p.concessions == null ? null : p.concessions / 100 * 52;
       const g = (k, v, unit, sub) => `<div class="pcg-c"><div class="pcg-k">${k}</div><div class="pcg-v">${v}${unit ? `<i>${unit}</i>` : ''}</div><div class="pcg-s">${sub || '&nbsp;'}</div></div>`;
       const plan = s.level === 'plan';   // the site shows floor plans with "starting at" prices, not individual units
-      const paceCell = plan ? g('Leasing pace', '—', '', 'needs a unit list; this site shows floor plans only') : pc && pc.days >= MIN_DAYS
-        ? g('Leasing pace', pc.perWeek.toFixed(1), ' /wk', `units off the list · ${Math.round(pc.days)} days`)
+      const ready = pc && pc.days >= MIN_DAYS && pc.perWeek != null;
+      const paceCell = plan ? g('Leasing pace', '—', '', 'needs a unit list; this site shows floor plans only') : ready
+        ? g('Leasing pace', pc.perWeek.toFixed(1), ' /wk', `${pc.leases} leased · ${pc.pending} pending${pc.capped ? ' · <span class="wbw-err">site caps units shown</span>' : ''}`)
         : g('Leasing pace', 'Building', '', `day ${Math.max(1, Math.round(days) + 1)} of ${MIN_DAYS} · needs two weeks of reads`);
       const rows = Object.keys(s.byBeds || {}).sort().map((k) => { const b = s.byBeds[k];
         return `<tr><td>${BEDS[k] || k + ' Bed'}</td><td class="num">${b.n}</td><td class="num">${b.sf ? Math.round(b.sf).toLocaleString('en-US') : '—'}</td><td class="num"><b>${psf(b.psf)}</b></td><td class="num">${money(b.rent)}</td><td class="num">${money(b.min)}</td></tr>`; }).join('');
@@ -99,8 +133,8 @@
         </div>
         ${last.specials ? `<p class="wbw-special">“${esc(last.specials)}”</p>` : ''}
         <table class="unit-mix-table wbw-tbl"><thead><tr><th style="text-align:left">Type</th><th class="num">Listed</th><th class="num">Avg SF</th><th class="num">Asking / SF</th><th class="num">Asking / Mo</th><th class="num" title="Cheapest unit of this type listed on the site today">Lowest / Mo</th></tr></thead><tbody>${rows}</tbody></table>
-        ${spark(snaps) ? `<div class="wbw-trend">${spark(snaps)}<span>Units listed, ${day(snaps.find((x) => x.ok).scraped_at)} to today${pc ? ` · ${pc.off} came off, ${pc.added} added` : ''}</span></div>` : ''}
-        <p class="wbw-note">${plan ? 'This site lists floor plans, not individual units, so these are each plan’s “starting at” price weighted by units available.' : 'Asking rents are what the site quotes today for available units only, not the whole building.'} ${pc && pc.days >= MIN_DAYS ? 'Pace counts units that came off the list; some come off for reasons other than a lease, so read it next to CoStar’s occupancy.' : ''}</p>`;
+        ${spark(snaps) ? `<div class="wbw-trend">${spark(snaps)}<span>Units listed, ${day(snaps.find((x) => x.ok).scraped_at)} to today${pc ? ` · ${pc.leases} leased (off 7+ days), ${pc.pending} pending, ${pc.relisted} back on the site, ${pc.fresh} newly listed${pc.badReads ? ` · ${pc.badReads} read${pc.badReads > 1 ? 's' : ''} set aside (page came back in a different format)` : ''}` : ''}</span></div>` : ''}
+        <p class="wbw-note">${plan ? 'This site lists floor plans, not individual units, so these are each plan’s “starting at” price weighted by units available.' : 'Asking rents are what the site quotes today for available units only, not the whole building.'} ${ready ? `A unit counts as leased once it has been off the site 7 days; back on sooner is a hold or cancel, not a lease. Pace covers the ${Math.round(pc.confirmDays)} days that can be confirmed so far.${pc.capped ? ' This site seems to cap how many units it shows per floor plan, so units rotate on and off and the pace likely runs low; lean on CoStar’s occupancy here.' : ''}` : ''}</p>`;
     }
     host.innerHTML = `<div class="detail-section-title wbw-h">Website <span class="wbw-src">${esc(PLAT[track.platform] || 'website')} · ${status} · last read ${ago(track.last_ok_at)}${track.last_error && track.enabled ? ' · <span class="wbw-err">last try failed</span>' : ''}</span>${menu}</div>
       ${body}
