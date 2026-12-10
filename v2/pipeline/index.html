@@ -687,7 +687,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101935"></script>
+<script src="../shared/wb.js?v=202612101938"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -1416,6 +1416,7 @@ function initMap(){
   });
   map.on("error", e => { if(e && e.sourceId === "img") fail("Satellite imagery is not loading. The slides still run; check the network connection."); });
   map.on("click", onMapClick);
+  WB.mapboxLabels(map, {before: "site-fill"});  /* Mapbox roads and names over the imagery; Esri roads stay if Mapbox is unavailable */
   map.on("load", () => { if(ready){ camera(SLIDES[idx]); return; } ready = true; go(START); if(!START) loop(); });
   setTimeout(() => { if(!ready){ ready = true; go(START); if(!START) loop(); } }, 4000);
 }

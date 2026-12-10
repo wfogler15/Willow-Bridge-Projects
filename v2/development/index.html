@@ -443,7 +443,7 @@ tr.r td .racts:has([data-rk]){opacity:1}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101935"></script>
+<script src="../shared/wb.js?v=202612101938"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -1201,6 +1201,7 @@ function initMap(){
     center: [-104.99, 39.74], zoom: 9});
   map.on("error", e => { if(e && e.sourceId === "img") fail("Satellite imagery is not loading. The cards still work; check the network connection."); });
   map.on("click", e => placing ? placeClick(e) : onMapClick(e));
+  WB.mapboxLabels(map, {before: "glow"});  /* Mapbox roads and names over the imagery; Esri roads stay if Mapbox is unavailable */
   map.on("load", () => { if(!ready){ ready = true; go(idx); } else camera(SLIDES[idx]); });
   setTimeout(() => { if(!ready){ ready = true; go(idx); } }, 4000);
 }

@@ -698,8 +698,28 @@ function syncHybridRaster(force){
   else { basemaps.roads.addTo(map); basemaps.labels.addTo(map); }
 }
 map.on('zoomend', ()=>syncHybridRaster(false));
+// Streets view uses Mapbox Streets (same Mapbox account as the Market Intel map) when the token is set;
+// CARTO stays as the fallback if the token is missing or Mapbox starts refusing tiles.
+let _mbStreets=null, _mbTried=false, _mbOff=false;
+function mapboxStreetsLayer(){
+  if(_mbOff) return null;
+  if(_mbStreets) return _mbStreets;
+  if(!_mbTried && window.WB && WB.mapboxToken){
+    _mbTried=true;
+    WB.mapboxToken().then(t=>{
+      if(!t) return;
+      let errs=0;
+      _mbStreets=L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token='+t,
+        { tileSize:512, zoomOffset:-1, maxZoom:20, crossOrigin:true, attribution:'© Mapbox © OpenStreetMap' });
+      _mbStreets.on('tileerror', ()=>{ if(++errs===6){ _mbOff=true; console.warn('[mapbox] streets tiles refused, back on CARTO'); if(currentBM==='streets') applyBasemap('streets'); } });
+      if(currentBM==='streets') applyBasemap('streets');
+    });
+  }
+  return null;
+}
 function applyBasemap(bm){
   [basemaps.aerial, basemaps.labels, basemaps.roads, basemaps.cleanLabels, basemaps.streets, basemaps.streetsLabels].forEach(l=>map.removeLayer(l));
+  if(_mbStreets) map.removeLayer(_mbStreets);
   if(_vectorLayer) map.removeLayer(_vectorLayer);
   if(_streetsVec) map.removeLayer(_streetsVec);
   if(bm==='aerial') basemaps.aerial.addTo(map);
@@ -710,6 +730,8 @@ function applyBasemap(bm){
     else syncHybridRaster(true);                            // Esri/CARTO raster fallback, zoom-aware
   }
   else {
+    const mb = mapboxStreetsLayer();
+    if(mb){ mb.addTo(map); map.getContainer().classList.remove('hybrid-mode'); currentBM = bm; return; }
     basemaps.streets.addTo(map);
     const sv = buildStreetsVectorLayer();
     if(sv) sv.addTo(map);                                   // crisp vector labels (where pmtiles covers)
