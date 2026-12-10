@@ -248,10 +248,10 @@
   #modal-content .pcx-head, #sc-modal-content .pcx-head { padding: 22px 16px 16px !important; }
   #modal-content .modal-title, #sc-modal-content .modal-title { font-size: 21px !important; }
   html #modal-content .modal-header, html #sc-modal-content .modal-header { flex-wrap: wrap !important; align-items: flex-start !important; gap: 10px !important; }
-  html #modal-content .modal-header > div:first-child, html #sc-modal-content .modal-header > div:first-child { order: 2; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  html #modal-content .modal-header > div:not(.modal-actions), html #sc-modal-content .modal-header > div:not(.modal-actions) { order: 2; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
   html #modal-content .modal-header > .modal-actions, html #sc-modal-content .modal-header > .modal-actions { order: 1; width: 100%; justify-content: flex-end !important; flex-wrap: nowrap; gap: 6px; }
   html #modal-content .modal-header .badge, html #modal-content .modal-header .csx-mtag, html #sc-modal-content .modal-header .badge { white-space: nowrap !important; }
-  html #modal-content .modal-header > div:first-child > div, html #sc-modal-content .modal-header > div:first-child > div { flex-wrap: wrap; }
+  html #modal-content .modal-header > div:not(.modal-actions) > div, html #sc-modal-content .modal-header > div:not(.modal-actions) > div { flex-wrap: wrap; }
   html body #modal-content .pcg, html body #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px 14px !important; padding: 16px !important; }
   html body #modal-content .pcg-c, html body #sc-modal-content .pcg-c { border: 0 !important; padding: 0 !important; }
   #modal-content .pc-grid, #sc-modal-content .pc-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
