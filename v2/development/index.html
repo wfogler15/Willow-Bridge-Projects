@@ -346,7 +346,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101718"></script>
+<script src="../shared/wb.js?v=202612101727"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -534,7 +534,9 @@ const hlRow = (k, w = week) => HLS.get(w + "|" + k);
 /* the automatic list: top eight by score, no more than three of a kind until the rest run out */
 const autoPick = list => { const n = {}, pick = list.filter(i => (n[i.cat] = (n[i.cat] || 0) + 1) <= 3).slice(0, 8); return pick.concat(list.filter(i => !pick.includes(i)).slice(0, 8 - pick.length)).sort((a, b) => b.score - a.score); };
 function weekItems(m, w = week){
-  const items = CANDS.filter(i => i.week === w && (!m || i.market === m)).map(i => {
+  /* an item someone ranked into a meeting belongs to that meeting, whatever its own date says (e.g. found on the Thursday morning) */
+  const placed = new Map(); HLROWS.forEach(r => { if(r.rank != null && !placed.has(r.item_key)) placed.set(r.item_key, r.week_of); });
+  const items = CANDS.filter(i => (placed.has(i.key) ? placed.get(i.key) === w : i.week === w) && (!m || i.market === m)).map(i => {
     const r = hlRow(i.key, w) || {};
     return Object.assign({}, i, {title: r.title || i.title, line: r.line || i.auto || "", rank: r.rank == null ? null : r.rank, hidden: !!r.hidden, shown: false, pos: null});
   });
@@ -880,7 +882,7 @@ function renderWeekCover(m, nav){
   const n = (...ks) => shown.filter(i => ks.includes(i.cat)).length;   /* agenda rows aren't counted as news */
   const sum = [[n("approved"), "approval"], [n("denied"), "denial"], [n("rec"), "recommendation"], [n("sale", "land"), "sale"], [n("start"), "start"], [n("delivered"), "delivery", "deliveries"],
     [n("stalled"), "project stalled", "projects stalled"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
-  const inv = items.filter(i => i.cat === "sale"), vol = inv.reduce((t, i) => t + (+i.c.sale_price || 0), 0);
+  const inv = items.filter(i => i.cat === "sale" && !i.hidden), vol = inv.reduce((t, i) => t + (i.c ? +i.c.sale_price || 0 : 0), 0);   /* a sale added by hand has no comp behind it */
   const dec = items.filter(i => i.cat === "approved" || i.cat === "denied").length;
   const nxt = week < curWeek;
   return '<div class="eyebrow">' + esc(MKT[m] || "All markets") + "</div>" + nav
