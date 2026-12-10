@@ -216,20 +216,20 @@ const DFW_COUNTIES = [
 // Texas appraisal-district field names over the Colorado normalizer (Collin CCAD, Denton, City of Dallas DCAD, Tarrant)
 function txNormalize(a){
   const o = coNormalize(a);
-  const acres = +pickAttr(a,'GIS_DBO_AD_Entity_legal_acreage','LAND_ACRE','CalcAcres') || 0;
+  const acres = +pickAttr(a,'GIS_DBO_AD_Entity_legal_acreage','LAND_ACRE','CalcAcres','ACRES') || 0;
   const sqft = +pickAttr(a,'LAND_SQFT','AREA_FEET','GIS_DBO_AD_Entity_land_total_sq') || 0;
   return Object.assign(o, {
     APN: pickAttr(a,'GIS_DBO_Parcel_PROP_ID','prop_id','ACCT','TAXPIN','ACCOUNT') || o.APN,
-    APN_DASH: pickAttr(a,'GIS_DBO_Parcel_GEO_ID','RNumber','GIS_ACCT','TAXPIN','ACCOUNT','prop_id') || o.APN_DASH,
+    APN_DASH: pickAttr(a,'GIS_DBO_Parcel_GEO_ID','GEO_ID','RNumber','GIS_ACCT','TAXPIN','ACCOUNT','prop_id') || o.APN_DASH,
     OWNER_NAME: pickAttr(a,'GIS_DBO_AD_Entity_file_as_name','OWNER_NAME','TAXPANAME1') || o.OWNER_NAME,
     PHYSICAL_ADDRESS: String(pickAttr(a,'GIS_DBO_AD_Entity_situs_display','ADDRESS_COMBO','SITUS_ADDR','SITUS') || o.PHYSICAL_ADDRESS || '').replace(/\s+/g,' ').trim(),
-    PHYSICAL_CITY: pickAttr(a,'GIS_DBO_AD_Entity_situs_city','CITY') || o.PHYSICAL_CITY,
+    PHYSICAL_CITY: pickAttr(a,'GIS_DBO_AD_Entity_situs_city','SITUS_CITY','CITY') || o.PHYSICAL_CITY,
     MAIL_ADDR1: pickAttr(a,'GIS_DBO_AD_Entity_addr_line2','ADDR_LINE2','TAXPAADD2','OWNER_ADDR') || o.MAIL_ADDR1,
     MAIL_CITY: pickAttr(a,'GIS_DBO_AD_Entity_addr_city','TAXPACITY','OWNER_CITY') || o.MAIL_CITY,
-    MAIL_STATE: String(pickAttr(a,'GIS_DBO_AD_Entity_addr_state','TAXPASTA') || o.MAIL_STATE || '').replace(/^TEXAS$/i,'TX'),
-    CONST_YEAR: +pickAttr(a,'GIS_DBO_AD_Entity_yr_blt','YR_BLT','YR_BUILT') || '',
-    FCV_CUR: numOr0(pickAttr(a,'GIS_DBO_AD_Entity_cert_market','MARKET_VALUE')) || o.FCV_CUR,
-    LAND_USE: pickAttr(a,'GIS_DBO_AD_Entity_state_cd','STATE_CD','SPTBCODE','PROP_CL','STATE_USE_CODE') || o.LAND_USE,
+    MAIL_STATE: String(pickAttr(a,'GIS_DBO_AD_Entity_addr_state','TAXPASTA','MAIL_STAT') || o.MAIL_STATE || '').replace(/^TEXAS$/i,'TX'),
+    CONST_YEAR: +pickAttr(a,'GIS_DBO_AD_Entity_yr_blt','YR_BLT','YR_BUILT','YEAR_BUILT') || '',
+    FCV_CUR: numOr0(pickAttr(a,'GIS_DBO_AD_Entity_cert_market','MARKET_VALUE','MKT_VALUE')) || o.FCV_CUR,
+    LAND_USE: pickAttr(a,'GIS_DBO_AD_Entity_state_cd','STATE_CD','STAT_LAND_','SPTBCODE','PROP_CL','STATE_USE_CODE') || o.LAND_USE,
     LAND_SIZE: acres ? Math.round(acres * 43560) : (sqft || o.LAND_SIZE),
     _acresAttr: acres || (sqft ? sqft / 43560 : o._acresAttr),
     _county: String(pickAttr(a,'COUNTYNAME','COUNTY') || '').replace(/\s*COUNTY$/i,'').replace(/^./,c=>c.toUpperCase()).replace(/\B[A-Z]+/g,m=>m.toLowerCase()) || o._county,
