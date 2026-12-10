@@ -117,6 +117,39 @@
     position: sticky; left: 0; z-index: 1; background: #fff; max-width: 150px; min-width: 120px; white-space: normal !important; box-shadow: 1px 0 0 #eeecf3; }
   .main .csx-dense td:first-child *, .main #table-invcomps td:first-child * { white-space: normal !important; }
   .csgl { height: 340px !important; }
+  /* Rent comps on a phone: one card per property instead of a 15-column table.
+     Line 1: name, asking $/SF. Line 2: $/mo · occupancy · weeks free · built · units · avg SF · type. Edit controls stay on desktop. */
+  .csx-dense:has(th[data-sk="ask"]) { display: block !important; table-layout: auto !important; width: 100% !important; min-width: 0 !important; }
+  .csx-dense:has(th[data-sk="ask"]) colgroup, .csx-dense:has(th[data-sk="ask"]) thead, .csx-dense:has(th[data-sk="ask"]) tfoot { display: none !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody { display: block !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody tr { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 3px; padding: 12px 14px !important; border-bottom: 1px solid #EEECF3; background: #fff !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td { display: block !important; border: 0 !important; padding: 0 !important; position: static !important; box-shadow: none !important; max-width: none !important; min-width: 0 !important; width: auto !important; background: none !important; white-space: nowrap !important; font-size: 12.5px; color: #6B6880; text-align: left !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(1) { order: 1; flex: 1 1 0; white-space: normal !important; color: #1D1247; font-size: 14.5px; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(1) * { white-space: normal !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(8) { order: 2; font-size: 19px !important; font-weight: 700; color: #1D1247; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(8)::after { content: '/SF'; font-size: 11px; font-weight: 500; color: #8A86A0; margin-left: 1px; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(9) { order: 4; color: #1D1247; font-weight: 600; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(9)::after { content: '/mo'; font-weight: 400; color: #8A86A0; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(11) { order: 5; color: #1D1247; font-weight: 600; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(11)::after { content: ' occ'; font-weight: 400; color: #8A86A0; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(12) { order: 6; color: #1D1247; font-weight: 600; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(12)::after { content: ' wks free'; font-weight: 400; color: #8A86A0; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(7) { order: 7; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(7)::before { content: 'built '; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(5) { order: 8; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(5)::after { content: ' units'; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(6) { order: 9; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(6)::after { content: ' SF avg'; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(3) { order: 10; }
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(2), .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(4),
+  .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(10), .csx-dense:has(th[data-sk="ask"]) tbody td:nth-child(n+13) { display: none !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody tr > td[colspan] { order: 20; flex-basis: 100%; white-space: normal !important; }
+  .csx-dense:has(th[data-sk="ask"]) tbody tr:active { background: #F6F4FB !important; }
+  .main section:has(.csx-dense th[data-sk="ask"]) .table-scroll { overflow: visible !important; }
+  /* the summary line above the rent comps wraps into short pairs */
+  .csx-sumline, .csx-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
   /* map tools sit to the right of the zoom buttons */
   .mmgl-tools, .mmx-tools { left: 56px !important; right: 8px !important; flex-wrap: wrap; }
   .mm-legend, .mmx-legend { transform: scale(.88); transform-origin: left bottom; }
