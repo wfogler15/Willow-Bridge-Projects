@@ -49,6 +49,16 @@
       document.querySelectorAll('.wbi-rail .tab').forEach((t) => mo.observe(t, { attributes: true, attributeFilter: ['class'] }));
       const m = document.getElementById('modal'); if (m) mo.observe(m, { attributes: true, attributeFilter: ['class'] });
     }
+    // phone: tapping a property goes straight to its full page (one scroll), not the pop-up card
+    if (!window.__wbmOpen && typeof window.openDetail === 'function' && typeof window.openPropertyPage === 'function') {
+      const orig = window.openDetail;
+      window.__wbmOpen = true;
+      window.openDetail = function (id) {
+        const m = document.getElementById('modal');
+        if (mq.matches && !(m && m.classList.contains('prop-page')) && !/^#property\//.test(location.hash)) { open(false); return window.openPropertyPage(id); }
+        return orig.apply(this, arguments);
+      };
+    }
     sync();
     if (window.wbShellFit) window.wbShellFit();
     return true;

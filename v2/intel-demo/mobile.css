@@ -98,8 +98,12 @@
   .tx-spark { width: 100% !important; max-width: none !important; min-width: 0 !important; height: 34px !important; }
   /* Property Index / Sale Comps filter sentence: wraps like a sentence, search on its own line */
   .px-tool, .sc-tool, .main [class$="-tool"]:has(.px-q) { flex-wrap: wrap !important; gap: 10px !important; align-items: center !important; }
-  .px-q { flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; display: block !important; line-height: 1.9 !important; font-size: 15px !important; }
-  .px-q > * { display: inline !important; white-space: nowrap; }
+  /* filters as a row of buttons you can swipe */
+  .px-q { flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; display: flex !important; flex-wrap: nowrap !important; gap: 8px !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px 0 4px !important; font-size: 0 !important; line-height: 1.2 !important; }
+  .px-q::-webkit-scrollbar { display: none; }
+  .px-q > i, .px-q > span:not(.px-tok):not(:has(.px-tok)) { display: none !important; }
+  .px-q .px-tok { flex: none; font-size: 13.5px !important; white-space: nowrap !important; border: 1px solid #DDD8EC !important; border-radius: 999px !important; padding: 7px 12px !important; background: #fff !important; text-decoration: none !important; box-shadow: none !important; color: #1D1247 !important; font-weight: 500 !important; }
+  .px-q .px-tok.on, .px-q .px-tok[aria-pressed="true"], .px-q .px-tok.set { background: #EFEBFA !important; border-color: #432890 !important; color: #432890 !important; }
   .px-search-slot { flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
   .px-search-slot input { width: 100% !important; }
   .px-acts2 { flex: 1 1 100% !important; justify-content: flex-start !important; }

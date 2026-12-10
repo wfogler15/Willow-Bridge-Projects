@@ -89,6 +89,15 @@
     const byKey = {}; let top = null;
     secs.forEach((sec) => { const k = sec.dataset.sec; if (k === 'top') top = sec; else (byKey[k] = byKey[k] || []).push(sec); });
     if (top) body.appendChild(top);
+    // phone (Dec 10): no tabs, every section stacked in one scroll, most useful first
+    if (window.matchMedia && matchMedia('(max-width: 760px)').matches) {
+      const ORDER = ['mix', 'leaseup', 'website', 'after-website', 'realpage', 'trends', 'map', 'sales', 'owner', 'history', 'other'];
+      const keys = ORDER.concat(Object.keys(byKey).filter((k) => !ORDER.includes(k)));
+      const stage = document.createElement('div'); stage.className = 'pc-stage pc-stack'; body.appendChild(stage);
+      keys.forEach((k) => (byKey[k] || []).forEach((sec) => stage.appendChild(sec)));
+      setTimeout(() => { try { const mm = document.querySelector('#prop-modal-map'); if (mm && mm.__gl) mm.__gl.resize(); if (mm && mm.__lmap) mm.__lmap.invalidateSize(); } catch (e) { /* no map */ } }, 60);
+      return;
+    }
     const TABS = [
       ['overview', 'Overview', [[['mix', 'leaseup'], ['map', 'owner']], [['website', 'after-website', 'other'], ['sales', 'history']]]],
       ['rents', 'Rents', [[['mix', 'realpage'], ['website', 'after-website']], [['trends'], []]]],
