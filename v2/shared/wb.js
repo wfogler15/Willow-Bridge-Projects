@@ -9,7 +9,7 @@
     { id: 'home', label: 'Overview', href: '' },
     // Market Intel removed from Canopy (Dec 10 2026): the Demo (v2/intel-demo) replaces it. Its data stays in the database.
     { id: 'scout', label: 'Site Scout', href: 'scout/' },
-    { id: 'comps', label: 'Sale Comps', href: 'comps/' },
+    // Sale Comps removed from Canopy (Dec 10 2026): comps live in the Demo now. comps.sale_comps data stays.
     { id: 'pipeline', label: 'Opportunities', href: 'pipeline/' },
     { id: 'dev', label: 'Radar', href: 'development/' },
   ];
@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101956');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101958');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -356,7 +356,6 @@
     const summary = [marketed ? `marketed ${times(marketed)}` : null, pursued ? `pursued as a site ${times(pursued)}` : null,
       S.length ? `sold ${times(S.length)}` : 'no sales on record', lastTxt].filter(Boolean).join(' · ');
     const href = (e) => e.ref_table === 'deal' ? `${ROOT}pipeline/?deal=${e.ref_id}&edit=1`
-      : e.ref_table === 'sale_comp' ? `${ROOT}comps/?comp=${e.ref_id}`
       : e.ref_table === 'dev_project' ? `${ROOT}development/?id=${e.ref_id}` : null;
     const open = { deal: 'Open deal', sale_comp: 'Open comp', dev_project: 'Open case' };
     body.innerHTML = (facts.length ? `<dl class="wbh-facts">${facts.map(([v, l]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '')
@@ -485,13 +484,13 @@
         + row("Per door", p.ppu ? M(p.ppu) : null) + row("Per acre", p.price && p.acres ? M(p.price / p.acres) : null)
         + row("Per land SF", p.psf ? "$" + (+p.psf).toFixed(2) : null) + row("Product", p.product ? E(p.product) : null)
         + row("Seller", p.seller ? E(p.seller) : null) + row("Buyer", p.buyer ? E(p.buyer) : null) + row("Broker", p.broker ? E(p.broker) : null)
-        + '<a href="../comps/?comp=' + p.id + '">Open in Sale Comps</a>';
+        ;
       return "<h4>" + E(p.name) + "</h4><p>" + E([p.address || p.city, dt(p.date)].filter(Boolean).join(" · ")) + "</p>"
         + row("Price", M(p.price)) + row("Per unit", p.ppu ? M(p.ppu) : null) + row("Per SF", p.bsf ? "$" + (+p.bsf).toFixed(0) : null)
         + row("Cap rate", p.cap ? (+p.cap).toFixed(2) + "%" : null) + row("Units", num(p.units)) + row("Built", p.yb)
         + row("Product", p.product ? E(p.product) : null) + row("Construction", p.cons ? E(p.cons) : null) + row("Submarket", p.sub ? E(p.sub) : null)
         + row("Seller", p.seller ? E(p.seller) : null) + row("Buyer", p.buyer ? E(p.buyer) : null) + row("Broker", p.broker ? E(p.broker) : null)
-        + '<a href="../comps/?comp=' + p.id + '">Open in Sale Comps</a>';
+        ;
     }
     /* ---------- parcel outlines for comps in view (looked up by point, cached in this browser) ---------- */
     const PZ = 13, PKEY = "wb_comp_parcels_v1", on = new Set();

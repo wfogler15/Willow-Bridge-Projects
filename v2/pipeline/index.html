@@ -680,7 +680,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101956"></script>
+<script src="../shared/wb.js?v=202612101958"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -851,7 +851,7 @@ async function fillCtx(d){
   html += '<div class="csm-sub">No saved comp set for this deal. <a href="../intel-demo/?market=' + mkt + "&deal=" + e(d.id) + '">Build a comp set in Market Intel</a></div>';
   }
   const sales = c.sales || [];
-  html += '<h3>Sales within ' + c.miles + ' miles <a href="../comps/?near=' + d.lat + "," + d.lon + "&mi=" + c.miles + '">Sale Comps</a></h3>'
+  html += '<h3>Sales within ' + c.miles + ' miles</h3>'
     + (sales.length ? sales.slice(0, 4).map(x => '<div class="sale"><div><b>' + e(x.name) + "</b><br><span>" + [x.year_built, x.units ? x.units + " units" : "", x.miles + " mi"].filter(Boolean).join(", ") + '</span></div><div style="text-align:right"><b>'
         + (x.price_per_unit ? "$" + Math.round(x.price_per_unit / 1000) + "K/unit" : (x.sale_price ? usdM(+x.sale_price) : "–")) + "</b><br><span>" + [x.sale_date ? fmtDate(x.sale_date) : "", x.cap_rate ? (+x.cap_rate).toFixed(2) + "%" : ""].filter(Boolean).join(", ") + "</span></div></div>").join("")
       : '<div class="none">No recorded sales within ' + c.miles + " miles in the last three years.</div>");
@@ -1958,7 +1958,7 @@ function wireSale(m, d, r){
       if(comp.seller) f("rs_seller").value = comp.seller;
       if(comp.cap_rate != null) f("rs_cap").value = comp.cap_rate;
       if(comp.t12_noi != null) f("rs_noi").value = comp.t12_noi;
-      box.querySelector("#saleLead").innerHTML = "Sale recorded " + esc(WB.fmt.date(comp.sale_date)) + '. <a href="' + WB.ROOT + "comps/?comp=" + comp.id + '">Open the sale comp</a>. Change a figure and update it here.';
+      box.querySelector("#saleLead").innerHTML = "Sale recorded " + esc(WB.fmt.date(comp.sale_date)) + '. Change a figure and update it here.';
       box.querySelector("#saleGo").textContent = "Update sale";
     }
     capLine();

@@ -444,7 +444,7 @@ tr.r td .racts:has([data-rk]){opacity:1}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101956"></script>
+<script src="../shared/wb.js?v=202612101958"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -1010,7 +1010,7 @@ function renderSale(s){
   const c = s.c, inv = c.comp_type !== "land", price = +c.sale_price || 0, ppu = c.price_per_unit || (price && c.units ? price / c.units : null);
   const cap = [c.cap_rate ? WB.fmt.pct(c.cap_rate, 2) : "", c.cap_rate_t12 ? WB.fmt.pct(c.cap_rate_t12, 2) + " T-12" : ""].filter(Boolean).join(" · ");
   return eyebrow({market_id: c.market_id}) + '<div class="hd"><h1>' + esc(c.name || c.address || "Sale") + '</h1><h2>'
-    + esc([c.address && c.address !== c.name ? c.address : "", c.city].filter(Boolean).join(" · ")) + '</h2><div class="tags"><span class="t-up">' + (inv ? "Investment sale" : "Land sale") + "</span>" + (c.portfolio ? "<span>Portfolio allocation</span>" : "") + '</div><div class="hact"><a class="ha" href="../comps/?comp=' + esc(c.id) + '">Open in Sale Comps</a></div></div>'
+    + esc([c.address && c.address !== c.name ? c.address : "", c.city].filter(Boolean).join(" · ")) + '</h2><div class="tags"><span class="t-up">' + (inv ? "Investment sale" : "Land sale") + "</span>" + (c.portfolio ? "<span>Portfolio allocation</span>" : "") + '</div></div>'
     + (s.h ? hlBlock(s.h) : "")
     + '<div class="hero"><div class="hv">' + (price ? fMoney(price) : "Unpriced") + '</div><div class="hs">Sold ' + fDate(c.sale_date) + "</div></div>"
     + '<div class="stats">' + (inv ? [stat("Units", c.units ? fNum(c.units) : ""), stat("Per unit", ppu ? fMoney(ppu) : ""), stat("Per SF", c.price_per_sf ? "$" + fNum(Math.round(c.price_per_sf)) : ""), stat("Cap", cap), stat("Built", c.year_built || "")]

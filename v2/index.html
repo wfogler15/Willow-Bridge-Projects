@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overview · Willow Bridge Canopy</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612101956">
+<link rel="stylesheet" href="shared/wb.css?v=202612101958">
 <style>
   .ov{max-width:1180px}
   .kick{margin:0 0 12px;font-size:14px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -89,7 +89,7 @@
   </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="shared/wb.js?v=202612101956"></script>
+<script src="shared/wb.js?v=202612101958"></script>
 <script>
 (async () => {
   const { sb, user } = await WB.ready('home');
@@ -233,7 +233,6 @@
       ['Active deals with no location', actM.filter((d) => d.lat == null).length, 'pipeline/?attn=location'],
       ['Development deals in underwriting with no CFO date', actM.filter((d) => d.kind === 'land' && UWS.includes(d.stage) && !d.bid_date).length, 'pipeline/?attn=cfo'],
       ['Active deals with no broker', actM.filter((d) => !d.broker).length, 'pipeline/?attn=broker'],
-      ['Sale comps missing a location', noLoc, 'comps/?attn=location'],
       ...['entitlement', 'construction'].map((t) => [t === 'entitlement' ? 'New entitlement cases to review' : 'New construction projects to review',
         devNew.filter((x) => x.track === t && inMkt(x.market_id)).length, `development/?view=list&status=review&track=${t}`]),
     ].filter((x) => x[1]);
