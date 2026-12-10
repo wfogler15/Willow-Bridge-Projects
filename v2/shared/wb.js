@@ -7,7 +7,7 @@
   const SB_KEY = 'sb_publishable_FWrjAmI9VJZpXWJ5Q7AmFg_2zluUmIL';
   const PAGES = [
     { id: 'home', label: 'Overview', href: '' },
-    { id: 'intel', label: 'Market Intel', href: 'intel/' },
+    // Market Intel removed from Canopy (Dec 10 2026): the Demo (v2/intel-demo) replaces it. Its data stays in the database.
     { id: 'scout', label: 'Site Scout', href: 'scout/' },
     { id: 'comps', label: 'Sale Comps', href: 'comps/' },
     { id: 'pipeline', label: 'Opportunities', href: 'pipeline/' },
@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101953');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101956');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();

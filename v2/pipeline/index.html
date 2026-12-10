@@ -680,7 +680,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101953"></script>
+<script src="../shared/wb.js?v=202612101956"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -824,7 +824,7 @@ async function fillCtx(d){
     const pts = (a, b) => a != null && b != null ? '<span class="d ' + (a >= b ? "pos" : "neg") + '">' + (a >= b ? "+" : "") + (a - b).toFixed(1) + " pts</span>" : '<span class="d"></span>';
     const wk = (a, b) => a != null && b != null ? '<span class="d">' + (+a).toFixed(1) + " wks</span>" : '<span class="d"></span>';
     const anyOurs = oAsk || oEff || oMo || d.occ != null || d.concessionWeeks != null;
-    html = '<h3>Against the ' + e(cs.name) + ' comp set (' + n + (n === 1 ? " property" : " properties") + ') <a href="../intel/?market=' + mkt + "&compset=" + e(cs.id) + '">Edit in Market Intel</a></h3>'
+    html = '<h3>Against the ' + e(cs.name) + ' comp set (' + n + (n === 1 ? " property" : " properties") + ') <a href="../intel-demo/?market=' + mkt + "&compset=" + e(cs.id) + '">Open in Market Intel</a></h3>'
       + (n ? '<div class="cmp">' + (anyOurs ? '<span class="h"></span><span class="h">Set</span><span class="h d">Ours vs.</span>' : "")
         + (s2.rent_psf != null ? row("Asking rent / SF", "$" + (+s2.rent_psf).toFixed(2), pct(oAsk, +s2.rent_psf)) : "")
         + (s2.eff_psf != null ? row("Effective rent / SF", "$" + (+s2.eff_psf).toFixed(2), pct(oEff, +s2.eff_psf)) : "")
@@ -838,7 +838,7 @@ async function fillCtx(d){
         : '<div class="none">The set has no properties yet.</div>')
       + (st.rent_psf ? '<div class="csm-sub">' + e(c.submarket || "Submarket") + " average for reference: $" + (+st.rent_psf).toFixed(2) + "/SF" + (st.occupancy_pct ? ", " + (+st.occupancy_pct).toFixed(1) + "% occupied" : "") + ".</div>" : "");
   } else {
-  html = '<h3>Against the ' + e(c.submarket || "submarket") + ' submarket <a href="../intel/?market=' + e(d._row.market_id) + '">Market Intel</a></h3><div class="cmp">'
+  html = '<h3>Against the ' + e(c.submarket || "submarket") + ' submarket <a href="../intel-demo/?market=' + e(d._row.market_id) + '">Market Intel</a></h3><div class="cmp">'
     + (ours && (st.new_rent_psf || st.rent_psf) ? '<span class="h"></span><span class="h"></span><span class="h d">Ours vs.</span>' : "")
     + (ours ? row(d.kind === "land" ? "Our UW rent / SF" : "In-place rent / SF", "$" + (+ours).toFixed(2)) : "")
     + (st.new_rent_psf ? row("Built in the last 8 years", "$" + (+st.new_rent_psf).toFixed(2), pct(ours, +st.new_rent_psf)) : "")
@@ -848,7 +848,7 @@ async function fillCtx(d){
   const nw = (c.newest || [])[0];
   if(ours && st.new_rent_psf){ const p = (ours / st.new_rent_psf - 1) * 100;
     html += '<div class="note">' + (d.kind === "land" ? "Underwritten" : "In-place") + " rent is " + Math.abs(p).toFixed(0) + "% " + (p >= 0 ? "above" : "below") + " newer product in " + e(c.submarket) + "." + (nw ? " " + e(nw.name) + " (" + nw.year_built + ", " + nw.miles + " mi) asks $" + (+nw.rent_psf).toFixed(2) + "." : "") + "</div>"; }
-  html += '<div class="csm-sub">No saved comp set for this deal. <a href="../intel/?market=' + mkt + "&deal=" + e(d.id) + '">Build a comp set in Market Intel</a></div>';
+  html += '<div class="csm-sub">No saved comp set for this deal. <a href="../intel-demo/?market=' + mkt + "&deal=" + e(d.id) + '">Build a comp set in Market Intel</a></div>';
   }
   const sales = c.sales || [];
   html += '<h3>Sales within ' + c.miles + ' miles <a href="../comps/?near=' + d.lat + "," + d.lon + "&mi=" + c.miles + '">Sale Comps</a></h3>'
