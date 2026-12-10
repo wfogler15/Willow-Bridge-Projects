@@ -346,7 +346,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101737"></script>
+<script src="../shared/wb.js?v=202612101819"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -788,6 +788,13 @@ const PSRC = {
     {svc: "https://maps.bouldercounty.org/arcgis/rest/services/POS/Parcels/MapServer/0", fields: "*", b: [39.91, -105.69, 40.26, -105.05]},
   ],
   phoenix: [{svc: "https://gis.mcassessor.maricopa.gov/arcgis/rest/services/MaricopaDynamicQueryService/MapServer/3", fields: "APN,APN_DASH,PHYSICAL_ADDRESS,OWNER_NAME"}],
+  /* DFW: county appraisal-district services, same as Site Scout (Collin and Denton verified; Dallas = City of Dallas + 1 mi; Tarrant untested) */
+  dfw: [
+    {svc: "https://gismaps.cityofallen.org/arcgis/rest/services/ReferenceData/Collin_County_Appraisal_District_Parcels/FeatureServer/1", fields: "GIS_DBO_Parcel_PROP_ID,GIS_DBO_AD_Entity_situs_display,GIS_DBO_AD_Entity_file_as_name", b: [32.98, -96.85, 33.41, -96.29]},
+    {svc: "https://gis.dentoncounty.gov/arcgis/rest/services/Parcels/MapServer/0", fields: "prop_id,SITUS,OWNER_NAME", b: [32.98, -97.40, 33.43, -96.83]},
+    {svc: "https://services2.arcgis.com/rwnOSbfKSwyTBcwN/ArcGIS/rest/services/Parcel_Address_83/FeatureServer/0", fields: "ACCT,ADDRESS_COMBO,TAXPANAME1", b: [32.54, -97.04, 33.02, -96.51]},
+    {svc: "https://mapit.tarrantcounty.com/arcgis/rest/services/Tax/TCProperty/MapServer/0", fields: "TAXPIN,ACCOUNT,SITUS_ADDR,OWNER_NAME", b: [32.55, -97.55, 33.00, -96.98]},
+  ],
 };
 function jsonp(url, params){
   return new Promise((ok, no) => {
@@ -809,8 +816,8 @@ async function queryPoint(svc, lng, lat, fields){
   const f = j && j.features && j.features[0];
   if(!f || !f.geometry || !f.geometry.rings) return null;
   const a = f.attributes || {};
-  return {apn: pick(a, ["parcel_id", "APN_DASH", "APN", "PARCELNB", "PIN", "SCHEDNUM", "SCHEDULE", "PARCEL_NO", "PARCELNO", "ACCOUNT_NO", "ACCOUNTNO", "STATE_PARCEL_NO"]),
-    situs: pick(a, ["situsAdd", "PHYSICAL_ADDRESS", "CONCATADDR1", "SITUS", "SITUS_ADDRESS", "SITEADDRESS", "SITE_ADDRESS", "PROP_ADDR", "PROPERTY_ADDRESS", "ADDRESS", "LOCATION"]),
+  return {apn: pick(a, ["GIS_DBO_Parcel_PROP_ID", "prop_id", "ACCT", "TAXPIN", "parcel_id", "APN_DASH", "APN", "PARCELNB", "PIN", "SCHEDNUM", "SCHEDULE", "PARCEL_NO", "PARCELNO", "ACCOUNT_NO", "ACCOUNTNO", "STATE_PARCEL_NO"]),
+    situs: pick(a, ["GIS_DBO_AD_Entity_situs_display", "ADDRESS_COMBO", "SITUS_ADDR", "situsAdd", "PHYSICAL_ADDRESS", "CONCATADDR1", "SITUS", "SITUS_ADDRESS", "SITEADDRESS", "SITE_ADDRESS", "PROP_ADDR", "PROPERTY_ADDRESS", "ADDRESS", "LOCATION"]),
     coords: f.geometry.rings.map(r => r.map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]))};
 }
 async function parcelAt(market, lng, lat){

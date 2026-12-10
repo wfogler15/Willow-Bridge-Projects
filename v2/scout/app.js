@@ -120,7 +120,8 @@ const COUNTY_RECORDER = {
 const COUNTY_ASSESSOR = {
   'Denver':'https://www.denvergov.org/property', 'Douglas':'https://apps.douglas.co.us/apps/proptax/', 'Boulder':'https://maps.boco.solutions/PropertySearch/',
   'Jefferson':'https://property.jeffco.us/', 'Arapahoe':'https://parcelsearch.arapahoegov.com/', 'Adams':'https://adcogov.org/assessor-property-search',
-  'Broomfield':'https://gisweb.broomfield.org/AssessorPropertySearch/', 'Larimer':'https://apps.larimer.gov/assessor/query/search.cfm', 'Weld':'https://www.weld.gov/Government/Departments/Assessor', 'El Paso':'https://property.spatialest.com/co/elpaso/',
+  'Broomfield':'https://gisweb.broomfield.org/AssessorPropertySearch/',
+  'Collin':'https://www.collincad.org/propertysearch', 'Denton':'https://www.dentoncad.com/property-search', 'Dallas':'https://www.dallascad.org/SearchAddr.aspx', 'Tarrant':'https://www.tad.org/property-search/', 'Larimer':'https://apps.larimer.gov/assessor/query/search.cfm', 'Weld':'https://www.weld.gov/Government/Departments/Assessor', 'El Paso':'https://property.spatialest.com/co/elpaso/',
 };
 // Resolve the right assessor link for a parcel by market/county.
 function assessorLinkFor(p, apn){
@@ -128,7 +129,7 @@ function assessorLinkFor(p, apn){
     const url = p._county && COUNTY_ASSESSOR[p._county];
     if(url) return { url, label:(p._county+' County Assessor') };
     // fallback: a Colorado property-search search if the county isn't mapped
-    return { url:'https://www.google.com/search?q='+encodeURIComponent((p._county?p._county+' County ':'')+'Colorado assessor property search '+(p.APN_DASH||apn||'')), label:'County Assessor' };
+    return { url:'https://www.google.com/search?q='+encodeURIComponent((p._county?p._county+' County ':'')+(mkt().state==='TX'?'Texas appraisal district property search ':'Colorado assessor property search ')+(p.APN_DASH||apn||'')), label:mkt().state==='TX'?'Appraisal district':'County Assessor' };
   }
   return { url:'https://mcassessor.maricopa.gov/mcs/?q='+encodeURIComponent(p.APN_DASH || apn), label:'Assessor record' };
 }
@@ -188,6 +189,49 @@ const DEN_ZONING = [
   { name:'Douglas',  url:'https://services.arcgis.com/seTexOicoRXDvRsJ/arcgis/rest/services/Zoning_View/FeatureServer', layers:[0] },
 ];
 
+// Dallas–Fort Worth — like Denver, parcels come from each county's own public ArcGIS service (no token), routed by a rough
+// bbox. Verified Dec 10 2026: Collin (CCAD via City of Allen, 2026 certified) and Denton (Denton County) answer point
+// queries; Dallas is the City of Dallas certified-parcel layer (city plus a one-mile buffer, appraisal year 2021).
+// Tarrant (Tarrant County TCProperty) is wired but couldn't be tested from Claude's workspace: check one click there.
+// No public service found yet for Ellis, Johnson, Kaufman, Parker, Rockwall, Hunt, Wise, Hood or Somervell (svc null).
+const DFW_COUNTIES = [
+  { name:'Collin',    svc:'https://gismaps.cityofallen.org/arcgis/rest/services/ReferenceData/Collin_County_Appraisal_District_Parcels/FeatureServer/1', bounds:[[32.98,-96.85],[33.41,-96.29]] },
+  { name:'Denton',    svc:'https://gis.dentoncounty.gov/arcgis/rest/services/Parcels/MapServer/0', bounds:[[32.98,-97.40],[33.43,-96.83]] },
+  { name:'Dallas',    svc:'https://services2.arcgis.com/rwnOSbfKSwyTBcwN/ArcGIS/rest/services/Parcel_Address_83/FeatureServer/0', bounds:[[32.54,-97.04],[33.02,-96.51]] },
+  { name:'Tarrant',   svc:'https://mapit.tarrantcounty.com/arcgis/rest/services/Tax/TCProperty/MapServer/0', bounds:[[32.55,-97.55],[33.00,-96.98]] },
+  { name:'Ellis',     svc:null, bounds:[[32.05,-97.09],[32.55,-96.38]] },
+  { name:'Johnson',   svc:null, bounds:[[32.08,-97.62],[32.55,-97.08]] },
+  { name:'Kaufman',   svc:null, bounds:[[32.35,-96.53],[32.84,-96.07]] },
+  { name:'Rockwall',  svc:null, bounds:[[32.80,-96.52],[33.00,-96.29]] },
+  { name:'Parker',    svc:null, bounds:[[32.55,-98.07],[33.00,-97.54]] },
+  { name:'Wise',      svc:null, bounds:[[33.00,-97.92],[33.43,-97.38]] },
+  { name:'Hunt',      svc:null, bounds:[[32.84,-96.30],[33.40,-95.85]] },
+  { name:'Hood',      svc:null, bounds:[[32.22,-98.07],[32.56,-97.61]] },
+  { name:'Somervell', svc:null, bounds:[[32.08,-97.95],[32.32,-97.62]] },
+];
+// Texas appraisal-district field names over the Colorado normalizer (Collin CCAD, Denton, City of Dallas DCAD, Tarrant)
+function txNormalize(a){
+  const o = coNormalize(a);
+  const acres = +pickAttr(a,'GIS_DBO_AD_Entity_legal_acreage','LAND_ACRE','CalcAcres') || 0;
+  const sqft = +pickAttr(a,'LAND_SQFT','AREA_FEET','GIS_DBO_AD_Entity_land_total_sq') || 0;
+  return Object.assign(o, {
+    APN: pickAttr(a,'GIS_DBO_Parcel_PROP_ID','prop_id','ACCT','TAXPIN','ACCOUNT') || o.APN,
+    APN_DASH: pickAttr(a,'GIS_DBO_Parcel_GEO_ID','RNumber','GIS_ACCT','TAXPIN','ACCOUNT','prop_id') || o.APN_DASH,
+    OWNER_NAME: pickAttr(a,'GIS_DBO_AD_Entity_file_as_name','OWNER_NAME','TAXPANAME1') || o.OWNER_NAME,
+    PHYSICAL_ADDRESS: String(pickAttr(a,'GIS_DBO_AD_Entity_situs_display','ADDRESS_COMBO','SITUS_ADDR','SITUS') || o.PHYSICAL_ADDRESS || '').replace(/\s+/g,' ').trim(),
+    PHYSICAL_CITY: pickAttr(a,'GIS_DBO_AD_Entity_situs_city','CITY') || o.PHYSICAL_CITY,
+    MAIL_ADDR1: pickAttr(a,'GIS_DBO_AD_Entity_addr_line2','ADDR_LINE2','TAXPAADD2','OWNER_ADDR') || o.MAIL_ADDR1,
+    MAIL_CITY: pickAttr(a,'GIS_DBO_AD_Entity_addr_city','TAXPACITY','OWNER_CITY') || o.MAIL_CITY,
+    MAIL_STATE: String(pickAttr(a,'GIS_DBO_AD_Entity_addr_state','TAXPASTA') || o.MAIL_STATE || '').replace(/^TEXAS$/i,'TX'),
+    CONST_YEAR: +pickAttr(a,'GIS_DBO_AD_Entity_yr_blt','YR_BLT','YR_BUILT') || '',
+    FCV_CUR: numOr0(pickAttr(a,'GIS_DBO_AD_Entity_cert_market','MARKET_VALUE')) || o.FCV_CUR,
+    LAND_USE: pickAttr(a,'GIS_DBO_AD_Entity_state_cd','STATE_CD','SPTBCODE','PROP_CL','STATE_USE_CODE') || o.LAND_USE,
+    LAND_SIZE: acres ? Math.round(acres * 43560) : (sqft || o.LAND_SIZE),
+    _acresAttr: acres || (sqft ? sqft / 43560 : o._acresAttr),
+    _county: String(pickAttr(a,'COUNTYNAME','COUNTY') || '').replace(/\s*COUNTY$/i,'').replace(/^./,c=>c.toUpperCase()).replace(/\B[A-Z]+/g,m=>m.toLowerCase()) || o._county,
+  });
+}
+
 const MARKETS = {
   phoenix: {
     name:'Phoenix MSA', sub:'Phoenix MSA parcel intelligence &amp; pipeline',
@@ -208,6 +252,16 @@ const MARKETS = {
     parcelFields:'*', parcelFieldsFull:'*', normalize:coNormalize, maxFeatures:1000,
     apnSearch:(q)=>`UPPER(PARCELNB)=UPPER('${q.trim().replace(/'/g,"''")}')`,
     tileUrl:null, zoning:DEN_ZONING, searchViewbox:'-105.75,40.75,-104.50,38.60',
+    minParcelZoom:16, genPx:2.6, split:false,
+  },
+  dfw: {
+    name:'Dallas–Fort Worth', sub:'Dallas–Fort Worth parcel intelligence &amp; pipeline',
+    center:[32.87,-96.85], zoom:11, ready:true, state:'TX',
+    counties:DFW_COUNTIES, fallbackSvc:null, fallbackName:'',
+    entityLookup:'tx',
+    parcelFields:'*', parcelFieldsFull:'*', normalize:txNormalize, maxFeatures:1000,
+    apnSearch:(q)=>{ const v=q.trim().replace(/'/g,"''"); return `GIS_DBO_Parcel_PROP_ID='${v}' OR prop_id='${v}' OR ACCT='${v}' OR TAXPIN='${v}'`; },
+    tileUrl:null, zoning:[], searchViewbox:'-98.10,33.45,-95.80,32.05',
     minParcelZoom:16, genPx:2.6, split:false,
   },
 };
@@ -1452,7 +1506,7 @@ async function runParcelSearch(){
 // filters the ArcGIS WHERE can't cleanly express — applied to the returned set
 function passesClientFilters(f){
   const p = f.properties;
-  if(filters.outState){ const st=String(p.MAIL_STATE||'').toUpperCase().trim(); const home = mkt().counties?'CO':'AZ'; if(!st || st===home) return false; }
+  if(filters.outState){ const st=String(p.MAIL_STATE||'').toUpperCase().trim(); const home = mkt().state || (mkt().counties?'CO':'AZ'); if(!st || st===home) return false; }
   if(filters.absentee){ const mc=String(p.MAIL_CITY||'').toUpperCase().trim(), pc=String(p.PHYSICAL_CITY||'').toUpperCase().trim(); if(!mc||!pc||mc===pc) return false; }
   const yr=+p.CONST_YEAR;
   if(filters.builtBefore!=null && !(yr&&yr<filters.builtBefore)) return false;
@@ -4937,7 +4991,7 @@ function openParcel(f){
 
   const assessor = assessorLinkFor(p, apn);
   const recorderUrl = mkt().counties
-    ? (p._county && COUNTY_RECORDER[p._county]) || 'https://www.google.com/search?q='+encodeURIComponent((p._county?p._county+' County ':'')+'Colorado clerk recorder')
+    ? (p._county && COUNTY_RECORDER[p._county]) || 'https://www.google.com/search?q='+encodeURIComponent((p._county?p._county+' County ':'')+(mkt().state==='TX'?'Texas county clerk deed records':'Colorado clerk recorder'))
     : 'https://recorder.maricopa.gov/recdocdata/GetRecDataDetail.aspx';
 
   const body = $('panelBody');
