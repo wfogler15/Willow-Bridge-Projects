@@ -13,7 +13,7 @@
 
 <title>Markets · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612100458">
+<link rel="stylesheet" href="shared/wb.css?v=202612100500">
 <style>
   .page{max-width:1400px}
   /* ---------- top row: regions + settings ---------- */
@@ -223,7 +223,10 @@
     .ml-row>.ml-go,.ml-row>.c-ex,.ml-row>.c-rp,.ml-row>.c-rf,.ml-row>.c-sd{display:none!important}
     .ml-row.off{grid-template-columns:1fr!important}
     .ml-row.off .ml-wait{grid-column:1;padding-left:52px;font-size:12.5px}
-    .hc-svg{height:180px}
+    .hc-svg{height:240px}
+    .hm-hero.two .hc-leg{flex-direction:row!important;flex-wrap:wrap;gap:6px 14px!important;margin:4px 0 6px!important}
+    .hc-leg span{font-size:12.5px}
+    .hc-tip{font-size:12px;max-width:200px}
     .ml-find{width:150px}
     .hm-gear span{display:none}
     .hset-hd,.hset-bd{padding-left:20px;padding-right:20px}
@@ -231,8 +234,8 @@
   }
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
-<script src="shared/wb.js?v=202612100458"></script>
-<script src="access.js?v=202612100458"></script>
+<script src="shared/wb.js?v=202612100500"></script>
+<script src="access.js?v=202612100500"></script>
 </head>
 <body>
 <main class="page">
@@ -423,7 +426,7 @@
   function drawChart(ms, again) {
     chartMs = ms;
     const svg = document.getElementById('hc-svg'); if (!svg) return;
-    const W = svg.clientWidth || 900, H = svg.clientHeight || 230, L = 44, R = 12, T = 10, B = 26;
+    const W = svg.clientWidth || 900, H = svg.clientHeight || 230, narrow = W < 520, L = narrow ? 38 : 44, R = narrow ? 8 : 12, T = 10, B = 26;
     const y0 = NOW_Y - 9, y1 = Math.max(...ms.map((m) => F[m.id].rpLast || NOW_Y));
     const val = (m, y) => { const d = RP[m.id][y]; return d && d[metric] != null ? +d[metric] : null; };
     const all = []; ms.forEach((m) => { for (let y = y0; y <= y1; y++) { const v = val(m, y); if (v != null) all.push(v); } });
@@ -434,23 +437,24 @@
     const step = metric === 'yR' ? (hi - lo > .2 ? .05 : .02) : (hi - lo > .06 ? .02 : .01);
     let g = '';
     g += `<rect x="${X(NOW_Y)}" y="${T}" width="${X(y1) - X(NOW_Y)}" height="${H - T - B}" fill="rgba(255,255,255,.05)" rx="6"/>`;
-    g += `<text x="${X(y1) - 4}" y="${T + 14}" text-anchor="end" fill="rgba(255,255,255,.72)" font-size="11" letter-spacing=".06em">FORECAST</text>`;
+    if (!narrow) g += `<text x="${X(y1) - 4}" y="${T + 14}" text-anchor="end" fill="rgba(255,255,255,.72)" font-size="11" letter-spacing=".06em">FORECAST</text>`;
     // "Today": today's actual date on the year axis, so it moves a little each day
     const d0 = new Date(), yStart = new Date(d0.getFullYear(), 0, 1), yEnd = new Date(d0.getFullYear() + 1, 0, 1);
     const tx = X(Math.min(y1, d0.getFullYear() + (d0 - yStart) / (yEnd - yStart)));
     const tLab = d0.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     g += `<line x1="${tx}" x2="${tx}" y1="${T + 20}" y2="${H - B}" stroke="rgba(255,255,255,.6)" stroke-width="1.2" stroke-dasharray="3 4"/>`;
-    g += `<rect x="${tx - 54}" y="${T}" width="108" height="18" rx="9" fill="#fff"/><text x="${tx}" y="${T + 12.5}" text-anchor="middle" fill="#1D1247" font-size="10.5" font-weight="700" letter-spacing=".03em">TODAY · ${tLab.toUpperCase()}</text>`;
+    { const tw = narrow ? 52 : 108, cx = Math.min(W - R - tw / 2, tx); g += `<rect x="${cx - tw / 2}" y="${T}" width="${tw}" height="18" rx="9" fill="#fff"/><text x="${cx}" y="${T + 12.5}" text-anchor="middle" fill="#1D1247" font-size="10.5" font-weight="700" letter-spacing=".03em">${narrow ? 'TODAY' : 'TODAY · ' + tLab.toUpperCase()}</text>`; }
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
       const lab = metric === 'yR' ? (v > 0.0001 ? '+' : '') + (Math.abs(v) < 1e-9 ? '0' : (v * 100).toFixed(0)) + '%' : (v * 100).toFixed(0) + '%';
       g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${metric === 'yR' && Math.abs(v) < 1e-9 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.08)'}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" fill="rgba(255,255,255,.72)" font-size="11">${lab}</text>`;
     }
-    for (let y = y0; y <= y1; y++) if ((y - y0) % 2 === 0 || y === y1) g += `<text x="${X(y)}" y="${H - 6}" text-anchor="middle" fill="${y === NOW_Y ? '#fff' : 'rgba(255,255,255,.72)'}" font-size="11" font-weight="${y === NOW_Y ? 600 : 400}">${y}</text>`;
+    const every = narrow ? 3 : 2;
+    for (let y = y0; y <= y1; y++) if (((y - y0) % every === 0 && (y1 - y >= every - 1 || y === y1)) || y === y1) g += `<text x="${X(y)}" y="${H - 6}" text-anchor="middle" fill="${y === NOW_Y ? '#fff' : 'rgba(255,255,255,.72)'}" font-size="11" font-weight="${y === NOW_Y ? 600 : 400}">${y}</text>`;
     ms.forEach((m, i) => {
       const c = LINE[i % LINE.length], pts = []; for (let y = y0; y <= y1; y++) { const v = val(m, y); if (v != null) pts.push([y, v]); }
       const path = (ps) => ps.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
-      g += `<path class="hc-a" style="animation-delay:${i * 90}ms" pathLength="1" d="${path(pts.filter((p) => p[0] <= NOW_Y))}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-      g += `<path class="hc-f" style="animation-delay:${700 + i * 90}ms" d="${path(pts.filter((p) => p[0] >= NOW_Y))}" fill="none" stroke="${c}" stroke-width="2.4" stroke-dasharray="5 5" stroke-linecap="round"/>`;
+      g += `<path class="hc-a" style="animation-delay:${i * 90}ms" pathLength="1" d="${path(pts.filter((p) => p[0] <= NOW_Y))}" fill="none" stroke="${c}" stroke-width="${narrow ? 2.8 : 2.4}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      g += `<path class="hc-f" style="animation-delay:${700 + i * 90}ms" d="${path(pts.filter((p) => p[0] >= NOW_Y))}" fill="none" stroke="${c}" stroke-width="${narrow ? 2.8 : 2.4}" stroke-dasharray="5 5" stroke-linecap="round"/>`;
       const now = pts.find((p) => p[0] === NOW_Y); if (now) g += `<circle cx="${X(now[0])}" cy="${Y(now[1])}" r="3.5" fill="${c}"/>`;
     });
     g += `<line id="hc-guide" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,.5)" stroke-dasharray="2 3" opacity="0"/><rect id="hc-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
@@ -458,7 +462,7 @@
     document.getElementById('hc-leg').innerHTML = ms.map((m, i) => `<span><i style="background:${LINE[i % LINE.length]}"></i>${esc(name(m))}</span>`).join('');
     const tip = document.getElementById('hc-tip'), guide = svg.querySelector('#hc-guide'), hit = svg.querySelector('#hc-hit');
     const fmt = (v) => v == null ? '—' : metric === 'yR' ? pct(v) : (v * 100).toFixed(1) + '%';
-    hit.onmousemove = (e) => {
+    hit.onpointermove = hit.onpointerdown = (e) => {
       const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width);
       const y = Math.max(y0, Math.min(y1, Math.round(y0 + (x - L) / (W - L - R) * (y1 - y0))));
       guide.setAttribute('x1', X(y)); guide.setAttribute('x2', X(y)); guide.setAttribute('opacity', 1);
@@ -469,7 +473,8 @@
       tip.style.left = (px + 14 + tw > box.width ? px - tw - 14 : px + 14) + 'px';
       tip.style.top = (r.top - box.top + 8) + 'px'; tip.style.opacity = 1;
     };
-    hit.onmouseleave = () => { tip.style.opacity = 0; guide.setAttribute('opacity', 0); };
+    hit.style.touchAction = 'pan-y';
+    hit.onpointerleave = hit.onpointercancel = () => { tip.style.opacity = 0; guide.setAttribute('opacity', 0); };
   }
   let rsz; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (chartMs.length) drawChart(chartMs, true); }, 120); });
   const COLS = [['name', 'Market', ''], ['psf', 'Asking', 'c-ask'], ['occ', 'Occupancy', 'c-occ'], ['exU', 'Existing', 'c-ex'], ['ucPct', 'Under construction', 'c-uc'], ['rpHist', 'Rent growth<br>actual', 'c-rp'], ['rpFc', 'Rent growth<br>forecast', 'c-rf'], ['rpNet', 'Demand vs supply<br>forecast', 'c-sd']];
