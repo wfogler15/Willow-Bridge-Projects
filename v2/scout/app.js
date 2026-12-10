@@ -195,9 +195,13 @@ const DEN_ZONING = [
 // Tarrant (Tarrant County TCProperty) is wired but couldn't be tested from Claude's workspace: check one click there.
 // No public service found yet for Ellis, Johnson, Kaufman, Parker, Rockwall, Hunt, Wise, Hood or Somervell (svc null).
 const DFW_COUNTIES = [
-  { name:'Collin',    svc:'https://gismaps.cityofallen.org/arcgis/rest/services/ReferenceData/Collin_County_Appraisal_District_Parcels/FeatureServer/1', bounds:[[32.98,-96.85],[33.41,-96.29]] },
-  { name:'Denton',    svc:'https://gis.dentoncounty.gov/arcgis/rest/services/Parcels/MapServer/0', bounds:[[32.98,-97.40],[33.43,-96.83]] },
-  { name:'Dallas',    svc:'https://services2.arcgis.com/rwnOSbfKSwyTBcwN/ArcGIS/rest/services/Parcel_Address_83/FeatureServer/0', bounds:[[32.54,-97.04],[33.02,-96.51]] },
+  // fields: only what the map and filters use (Collin's layer has ~150 fields per parcel; asking for * made loads slow)
+  { name:'Collin',    svc:'https://gismaps.cityofallen.org/arcgis/rest/services/ReferenceData/Collin_County_Appraisal_District_Parcels/FeatureServer/1', bounds:[[32.98,-96.85],[33.41,-96.29]],
+    fields:'GIS_DBO_Parcel_PROP_ID,GIS_DBO_Parcel_GEO_ID,GIS_DBO_AD_Entity_file_as_name,GIS_DBO_AD_Entity_situs_display,GIS_DBO_AD_Entity_situs_city,GIS_DBO_AD_Entity_legal_acreage,GIS_DBO_AD_Entity_yr_blt,GIS_DBO_AD_Entity_cert_market,GIS_DBO_AD_Entity_state_cd,GIS_DBO_AD_Entity_addr_line2,GIS_DBO_AD_Entity_addr_city,GIS_DBO_AD_Entity_addr_state' },
+  { name:'Denton',    svc:'https://gis.dentoncounty.gov/arcgis/rest/services/Parcels/MapServer/0', bounds:[[32.98,-97.40],[33.43,-96.83]],
+    fields:'prop_id,RNumber,OWNER_NAME,SITUS,CITY,LAND_SQFT,YR_BLT,STATE_CD,ADDR_LINE2' },
+  { name:'Dallas',    svc:'https://services2.arcgis.com/rwnOSbfKSwyTBcwN/ArcGIS/rest/services/Parcel_Address_83/FeatureServer/0', bounds:[[32.54,-97.04],[33.02,-96.51]],
+    fields:'ACCT,GIS_ACCT,TAXPANAME1,ADDRESS_COMBO,CITY,COUNTY,AREA_FEET,SPTBCODE,PROP_CL,TAXPAADD2,TAXPACITY,TAXPASTA' },
   { name:'Tarrant',   svc:'https://mapit.tarrantcounty.com/arcgis/rest/services/Tax/TCProperty/MapServer/0', bounds:[[32.55,-97.55],[33.00,-96.98]] },
   { name:'Ellis',     svc:null, bounds:[[32.05,-97.09],[32.55,-96.38]] },
   { name:'Johnson',   svc:null, bounds:[[32.08,-97.62],[32.55,-97.08]] },
@@ -258,10 +262,12 @@ const MARKETS = {
     name:'Dallas–Fort Worth', sub:'Dallas–Fort Worth parcel intelligence &amp; pipeline',
     center:[32.87,-96.85], zoom:11, ready:true, state:'TX',
     counties:DFW_COUNTIES, fallbackSvc:null, fallbackName:'',
+    // outlines for all 13 counties from zoom 13, drawn by the state's StratMap parcel service (2026); live county records load at 16
+    tileUrl:'https://feature.geographic.texas.gov/arcgis/rest/services/Parcels/stratmap_land_parcels_48_most_recent/MapServer/export?bbox={bbox}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&layers=show:0&dpi=96&f=image',
     entityLookup:'tx',
     parcelFields:'*', parcelFieldsFull:'*', normalize:txNormalize, maxFeatures:1000,
     apnSearch:(q)=>{ const v=q.trim().replace(/'/g,"''"); return `GIS_DBO_Parcel_PROP_ID='${v}' OR prop_id='${v}' OR ACCT='${v}' OR TAXPIN='${v}'`; },
-    tileUrl:null, zoning:[], searchViewbox:'-98.10,33.45,-95.80,32.05',
+    zoning:[], searchViewbox:'-98.10,33.45,-95.80,32.05',
     minParcelZoom:16, genPx:2.6, split:false,
   },
 };
@@ -1142,6 +1148,14 @@ const parcelTiles = L.tileLayer(
   MARKETS[currentMarket].tileUrl || '',
   {pane:'parceltiles', className:'phx-parcel-tiles', minZoom:TILE_MIN_ZOOM, maxNativeZoom:19, maxZoom:22, opacity:0.9, updateWhenIdle:false}
 );
+// An ArcGIS map-image service (no tile cache) can stand in for tiles: a URL with {bbox} is filled with each tile's
+// Web Mercator extent and drawn by the service's export call. Used for DFW (Texas StratMap statewide parcels).
+parcelTiles.getTileUrl = function(c){
+  if(String(this._url).indexOf('{bbox}') < 0) return L.TileLayer.prototype.getTileUrl.call(this, c);
+  const ts = this.getTileSize(), nw = this._map.unproject([c.x * ts.x, c.y * ts.y], c.z), se = this._map.unproject([(c.x + 1) * ts.x, (c.y + 1) * ts.y], c.z);
+  const a = L.CRS.EPSG3857.project(nw), b = L.CRS.EPSG3857.project(se);
+  return this._url.replace('{bbox}', [a.x, b.y, b.x, a.y].map(v => v.toFixed(1)).join(','));
+};
 if(MARKETS[currentMarket].tileUrl) parcelTiles.addTo(map);
 
 // ---- Self-hosted PMTiles parcels (LandVision-style: pre-baked vector tiles off a CDN) ----
@@ -1544,7 +1558,7 @@ async function queryParcelCell(svc, b, offset, signal){
   const gj = await arcgisQuery(svc, {
     where:'1=1', geometry:parcelEnv(b), geometryType:'esriGeometryEnvelope',
     inSR:4326, outSR:4326, spatialRel:'esriSpatialRelIntersects',
-    outFields:mkt().parcelFields, returnGeometry:true, resultRecordCount:maxFeatures(),
+    outFields:((mkt().counties || []).find(c => c.svc === svc) || {}).fields || mkt().parcelFields, returnGeometry:true, resultRecordCount:maxFeatures(),
     geometryPrecision:6, maxAllowableOffset:offset,
   }, signal);
   const nz = mkt().normalize;
