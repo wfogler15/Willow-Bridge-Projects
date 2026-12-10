@@ -692,6 +692,7 @@ function buildStreetsVectorLayer(){
 function syncHybridRaster(force){
   if(currentBM!=='hybrid' && !force) return;
   if(_vectorLayer && map.hasLayer(_vectorLayer)) return;
+  if(typeof _mbHybrid!=='undefined' && _mbHybrid && map.hasLayer(_mbHybrid)) return;
   const regional = map.getZoom() < 13;
   [basemaps.roads, basemaps.labels, basemaps.cleanLabels].forEach(l=>map.removeLayer(l));
   if(regional) basemaps.cleanLabels.addTo(map);
@@ -700,6 +701,37 @@ function syncHybridRaster(force){
 map.on('zoomend', ()=>syncHybridRaster(false));
 // Streets view uses Mapbox Streets (same Mapbox account as the Market Intel map) when the token is set;
 // CARTO stays as the fallback if the token is missing or Mapbox starts refusing tiles.
+// Hybrid: Mapbox Streets vector tiles drawn as white roads and names with a dark halo, the same look as Radar,
+// Opportunities and Market Intel. Falls back to the Esri/CARTO rasters when there's no token.
+let _mbHybrid=null, _mbHybTried=false;
+function mapboxHybridLayer(){
+  if(_mbHybrid) return _mbHybrid;
+  if(_mbHybTried || !(window.WB && WB.mapboxToken) || typeof protomapsL==='undefined' || !protomapsL.leafletLayer) return null;
+  _mbHybTried=true;
+  WB.mapboxToken().then(t=>{
+    if(!t) return;
+    try{
+      const FONT="'Open Sans', 'Inter Tight', system-ui, sans-serif";
+      const cls=f=>(f.props&&f.props.class)||'';
+      const MAIN=new Set(['motorway','trunk','primary','secondary']), NAMED=new Set(['motorway','trunk','primary','secondary','tertiary','street']);
+      _mbHybrid=protomapsL.leafletLayer({
+        url:'https://api.mapbox.com/v4/mapbox.mapbox-streets-v8/{z}/{x}/{y}.vector.pbf?access_token='+t, maxDataZoom:16, pane:'vlabels',
+        attribution:'© Mapbox © OpenStreetMap',
+        paintRules:[{ dataLayer:'road', filter:(z,f)=>MAIN.has(cls(f)), symbolizer:new protomapsL.LineSymbolizer({ color:'#FFFFFF', opacity:0.42, width:z=>z<11?0.6:z<14?1.4:3 }) }],
+        labelRules:[
+          { dataLayer:'road', filter:(z,f)=>z>=12 && NAMED.has(cls(f)), symbolizer:new protomapsL.LineLabelSymbolizer({ labelProps:['name'], fill:'#FFFFFF', stroke:'rgba(10,8,25,.82)', width:2.6, font:z=>"600 "+(z<14?11:13)+"px "+FONT }) },
+          { dataLayer:'place_label', filter:(z,f)=>{ const c=cls(f); return c==='settlement' || (c==='settlement_subdivision' && z>=11); },
+            symbolizer:new protomapsL.CenteredTextSymbolizer({ labelProps:['name'], fill:'#FFFFFF', stroke:'rgba(10,8,25,.82)', width:3,
+              font:(z,f)=>cls(f)==='settlement'?"700 "+(z<11?12:15)+"px "+FONT:"600 11px "+FONT,
+              textTransform:(z,f)=>cls(f)==='settlement_subdivision'?'uppercase':'none' }) },
+          { dataLayer:'poi_label', filter:(z,f)=>z>=15 && (+(f.props&&f.props.filterrank)||9)<=2,
+            symbolizer:new protomapsL.CenteredTextSymbolizer({ labelProps:['name'], fill:'#F3F0FF', stroke:'rgba(10,8,25,.82)', width:2.4, font:"600 11px "+FONT }) },
+        ]});
+      if(currentBM==='hybrid') applyBasemap('hybrid');
+    }catch(e){ console.warn('[mapbox] hybrid labels failed', e); _mbHybrid=null; }
+  });
+  return null;
+}
 let _mbStreets=null, _mbTried=false, _mbOff=false;
 function mapboxStreetsLayer(){
   if(_mbOff) return null;
@@ -720,12 +752,14 @@ function mapboxStreetsLayer(){
 function applyBasemap(bm){
   [basemaps.aerial, basemaps.labels, basemaps.roads, basemaps.cleanLabels, basemaps.streets, basemaps.streetsLabels].forEach(l=>map.removeLayer(l));
   if(_mbStreets) map.removeLayer(_mbStreets);
+  if(_mbHybrid) map.removeLayer(_mbHybrid);
   if(_vectorLayer) map.removeLayer(_vectorLayer);
   if(_streetsVec) map.removeLayer(_streetsVec);
   if(bm==='aerial') basemaps.aerial.addTo(map);
   else if(bm==='hybrid'){
     basemaps.aerial.addTo(map);
-    const vl = buildVectorLayer();
+    const mh = mapboxHybridLayer();
+    const vl = mh || buildVectorLayer();
     if(vl) vl.addTo(map);                                   // crisp vector labels
     else syncHybridRaster(true);                            // Esri/CARTO raster fallback, zoom-aware
   }
@@ -746,10 +780,18 @@ document.querySelectorAll('#basemapSwitch button').forEach(b=>{
     b.classList.add('active');
     const bm = b.dataset.bm;
     applyBasemap(bm);
+    try{ localStorage.setItem('wb:basemap', bm); }catch(e){}   // shared with Radar and Opportunities
     const lbl=$('basemapLabel'); if(lbl) lbl.textContent = b.querySelector('span').textContent;
     $('basemapCluster').classList.remove('open');   // collapse after choosing
   });
 });
+// Open on the base map last chosen on any Canopy map (Hybrid by default), so all three maps match.
+{ let bm='hybrid'; try{ bm=localStorage.getItem('wb:basemap')||'hybrid'; }catch(e){}
+  const btn=document.querySelector('#basemapSwitch button[data-bm="'+bm+'"]');
+  if(btn && bm!==currentBM){ document.querySelectorAll('#basemapSwitch button').forEach(x=>x.classList.remove('active')); btn.classList.add('active');
+    applyBasemap(bm); const lbl=$('basemapLabel'); if(lbl) lbl.textContent=btn.querySelector('span').textContent; } }
+// The shared script (and the Mapbox token) loads after this file: re-apply once it's there so Mapbox takes over.
+window.addEventListener('load', ()=>{ if(currentBM==='hybrid' || currentBM==='streets') applyBasemap(currentBM); });
 // ---------- Zoning: per-city registry ----------
 // The assessor's countywide layer won't serve browsers, so we go to each city's own GIS.
 // Endpoints below were confirmed from each service's own metadata. Both the click lookup AND

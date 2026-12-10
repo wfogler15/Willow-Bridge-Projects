@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101938');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101943');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -390,15 +390,116 @@
         map.on('error', (e) => {
           if (failed || !e || e.sourceId !== 'mbst') return; failed = true;
           ['mb-roads', 'mb-road-names', 'mb-poi', 'mb-places'].forEach((id) => { try { map.removeLayer(id); } catch (x) {} });
-          if (map.getLayer('ref')) map.setLayoutProperty('ref', 'visibility', 'visible');
+          if (map.getLayer('ref') && getBase() === 'hybrid') map.setLayoutProperty('ref', 'visibility', 'visible');
           console.warn('[mapbox] labels unavailable, back on Esri roads', e.error || e);
         });
       } catch (e) { console.warn('[mapbox] labels failed', e); }
     };
-    if (map.isStyleLoaded()) add(); else map.once('load', add);
+    /* isStyleLoaded() stays false while a page is updating its own GeoJSON, so a late token would wait for a
+       'load' that already fired (Radar never got labels). Check the style itself instead. */
+    if (map.style && map.style._loaded) add(); else map.once('load', add);
     return true;
   }
 
+  /* ---------- One map control for Radar, Opportunities and Site Scout ----------
+     Base map: Aerial (imagery), Hybrid (imagery + Mapbox roads and names), Streets (Mapbox Streets).
+     Layer: Parcels (Denver and DFW from our tile files, Phoenix from Maricopa's tiles).
+     The choice is shared by every map, so all three look the same. */
+  const BASES = [['aerial', 'Aerial'], ['hybrid', 'Hybrid'], ['streets', 'Streets']];
+  const R2 = 'https://pub-100561ec884a4d388d7f6e389d4c3a87.r2.dev/';
+  const PARCEL_FILES = { den: R2 + 'frontrange.pmtiles?v=1', dfw: R2 + 'dfw.pmtiles?v=1' };
+  const PHX_TILES = 'https://gis.mcassessor.maricopa.gov/arcgis/rest/services/ParcelOutline/MapServer/tile/{z}/{y}/{x}';
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const getBase = () => { const v = lsGet('wb:basemap', 'hybrid'); return BASES.some((b) => b[0] === v) ? v : 'hybrid'; };
+  const setBase = (v) => { lsSet('wb:basemap', v); };
+  let pmLib = null;
+  const loadPm = () => pmLib || (pmLib = new Promise((res, rej) => {
+    if (window.pmtiles) return res(window.pmtiles);
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/pmtiles@3.0.6/dist/pmtiles.js';
+    s.onload = () => res(window.pmtiles); s.onerror = rej; document.head.appendChild(s);
+  }));
+  function mapControls(map, opts = {}) {
+    if (!map || map.__wbctl) return; map.__wbctl = true;
+    const st = { base: getBase(), parcels: lsGet('wb:parcels', '0') === '1', mb: false, streetsReady: false };
+    const vis = (id, on) => { try { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); } catch (e) {} };
+    const MB = ['mb-roads', 'mb-road-names', 'mb-poi', 'mb-places'];
+    function apply() {
+      const b = st.base, haveMb = MB.some((id) => map.getLayer(id));
+      vis('img', b !== 'streets'); vis('streets', b === 'streets');
+      MB.forEach((id) => vis(id, b === 'hybrid'));
+      vis('ref', b === 'hybrid' && !haveMb);
+      ['pc-fill', 'pc-case', 'pc-line', 'pc-phx'].forEach((id) => vis(id, st.parcels));
+      box.querySelectorAll('[data-base]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.base === b)));
+      const cb = box.querySelector('[data-parcels]'); if (cb) cb.checked = st.parcels;
+      hint();
+    }
+    function hint() { const h = box.querySelector('.wbm-hint'); if (h) h.hidden = !(st.parcels && map.getZoom() < 13); }
+    async function addStreets() {
+      if (map.getSource('streets')) return;
+      const tok = await mapboxToken();
+      const tiles = tok ? ['https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=' + tok]
+        : ['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png'];
+      try {
+        map.addSource('streets', { type: 'raster', tiles, tileSize: tok ? 512 : 256, maxzoom: tok ? 22 : 20, attribution: tok ? '© Mapbox © OpenStreetMap' : '© OpenStreetMap © CARTO' });
+        map.addLayer({ id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }, map.getLayer('ref') ? 'ref' : undefined);
+      } catch (e) { console.warn('[map] streets', e); }
+    }
+    async function addParcels() {
+      if (map.getSource('pc-phx')) return;
+      const before = opts.before && map.getLayer(opts.before) ? opts.before : undefined;
+      try {
+        map.addSource('pc-phx', { type: 'raster', tiles: [PHX_TILES], tileSize: 256, minzoom: 13, maxzoom: 20, bounds: [-113.34, 32.5, -111.04, 34.05] });
+        map.addLayer({ id: 'pc-phx', type: 'raster', source: 'pc-phx', minzoom: 13, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9 } }, before);
+      } catch (e) { console.warn('[map] phoenix parcels', e); }
+      try {
+        const pm = await loadPm();
+        if (!window.__wbPmProto) { window.__wbPmProto = new pm.Protocol(); (window.maplibregl || {}).addProtocol && maplibregl.addProtocol('pmtiles', window.__wbPmProto.tile); }
+        Object.entries(PARCEL_FILES).forEach(([k, u]) => map.addSource('pc-' + k, { type: 'vector', url: 'pmtiles://' + u }));
+        const L = (id, type, paint, src) => ({ id: id + '-' + src, type, source: 'pc-' + src, 'source-layer': 'parcels', minzoom: 13, layout: { visibility: 'none' }, paint });
+        Object.keys(PARCEL_FILES).forEach((k) => {
+          map.addLayer(L('pc-fill', 'fill', { 'fill-color': '#FFD24A', 'fill-opacity': 0.05 }, k), before);
+          map.addLayer(L('pc-case', 'line', { 'line-color': '#12101A', 'line-width': 2.6, 'line-opacity': 0.42 }, k), before);
+          map.addLayer(L('pc-line', 'line', { 'line-color': '#FFD24A', 'line-width': 1.35 }, k), before);
+        });
+      } catch (e) { console.warn('[map] parcel tiles', e); }
+    }
+    const pcIds = () => (map.getStyle().layers || []).map((l) => l.id).filter((id) => /^pc-/.test(id));
+    const _apply = apply;
+    apply = function () { _apply(); pcIds().forEach((id) => vis(id, st.parcels)); };
+    const box = document.createElement('div'); box.className = 'wbm' + (opts.mount ? ' wbm-in' : '');
+    box.innerHTML = '<div class="wbm-h">Map</div><div class="wbm-seg" role="group" aria-label="Base map">'
+      + BASES.map((b) => `<button type="button" data-base="${b[0]}" aria-pressed="false">${b[1]}</button>`).join('') + '</div>'
+      + '<label class="wbm-l"><input type="checkbox" data-parcels> Parcels</label><div class="wbm-hint" hidden>Zoom in to see parcels</div>';
+    const place = (n) => {
+      const m = typeof opts.mount === 'string' ? document.querySelector(opts.mount) : opts.mount;
+      if (m) { m.prepend(box); return; }
+      if (opts.mount && n < 60) return requestAnimationFrame(() => place(n + 1));
+      box.classList.remove('wbm-in'); map.getContainer().appendChild(box);
+    };
+    place(0);
+    try { apply(); } catch (e) {}
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-base]'); if (!b) return;
+      st.base = b.dataset.base; setBase(st.base);
+      (st.base === 'streets' ? addStreets() : Promise.resolve()).then(apply);
+    });
+    box.addEventListener('change', (e) => {
+      if (!e.target.matches('[data-parcels]')) return;
+      st.parcels = e.target.checked; lsSet('wb:parcels', st.parcels ? '1' : '0');
+      (st.parcels ? addParcels() : Promise.resolve()).then(apply);
+    });
+    map.on('zoomend', hint);
+    const boot = async () => {
+      if (st.base === 'streets') await addStreets();
+      if (st.parcels) await addParcels();
+      apply();
+      /* Mapbox labels arrive late; re-apply so they follow the chosen base */
+      let n = 0; const t = setInterval(() => { apply(); if (++n > 20 || MB.some((id) => map.getLayer(id))) { clearInterval(t); apply(); } }, 500);
+    };
+    if (map.style && map.style._loaded) boot(); else map.once('load', boot);
+  }
+
   window.WB = { sb, ready, band, marketToggle, fig, strip: () => loadStrip(), propertyHistory, closeHistory, marketLabel: (id) => (MARKETS.find((m) => m.id === id) || {}).short || (id ? id[0].toUpperCase() + id.slice(1) : id),
-    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, get markets() { return MARKETS; } };
+    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, mapControls, getBase, setBase, get markets() { return MARKETS; } };
 })();
