@@ -1249,7 +1249,7 @@
               <div class="csx-menu" role="menu" ${UI.menu ? '' : 'hidden'}>
                 ${UI.confirmDel
                   ? `<div class="csx-menuq">Delete “${E(cs.name)}” for everyone in ${E((window.__WBD && window.__WBD.title) || 'this market')}?</div><div class="csx-menurow"><button type="button" class="yx-btn csx-del2">Delete</button><button type="button" class="yx-btn csx-del-no">Keep</button></div>`
-                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><button type="button" role="menuitem" class="csx-umsx">Unit mix saturation (Excel)</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
+                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF · computer</button><button type="button" role="menuitem" class="csx-pdf csx-pdfp">Download PDF · phone</button><button type="button" role="menuitem" class="csx-umsx">Unit mix saturation (Excel)</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
               </div>
             </div>
           </div>
@@ -1426,7 +1426,7 @@
     if (UI.menu) setTimeout(() => document.addEventListener('click', function off() { document.removeEventListener('click', off); if (UI.menu) { UI.menu = false; UI.confirmDel = false; render(); } }), 0);
     const xl = $('.csx-xlsx'); if (xl) xl.onclick = () => { UI.menu = false; render(); try { window.wbCsExcel(compSets[UI.open]); } catch (e) { console.error(e); } };
     const um = $('.csx-umsx'); if (um) um.onclick = () => { UI.menu = false; render(); try { window.wbCsUms(compSets[UI.open]); } catch (e) { console.error(e); } };
-    const pd = $('.csx-pdf'); if (pd) pd.onclick = () => { UI.menu = false; render(); try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open]); else exportCompSetPdf(); } catch (e) { console.error(e); } };
+    document.querySelectorAll('#view-compsets .csx-pdf').forEach((pd) => { pd.onclick = () => { const size = pd.classList.contains('csx-pdfp') ? 'phone' : 'desktop'; UI.menu = false; render(); try { if (window.wbCsPrint) window.wbCsPrint(compSets[UI.open], { size }); else exportCompSetPdf(); } catch (e) { console.error(e); } }; });
     const del = $('.csx-del'); if (del) del.onclick = () => { UI.confirmDel = true; render(); };
     const no = $('.csx-del-no'); if (no) no.onclick = () => { UI.confirmDel = false; UI.menu = false; render(); };
     const yes = $('.csx-del2'); if (yes) yes.onclick = async () => {

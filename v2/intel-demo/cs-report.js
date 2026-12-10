@@ -21,7 +21,8 @@
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const letter = (i) => (i < LETTERS.length ? LETTERS[i] : LETTERS[Math.floor(i / LETTERS.length) - 1] + LETTERS[i % LETTERS.length]);
 
-  window.wbCsPrint = async function (cs) {
+  window.wbCsPrint = async function (cs, opts) {
+    const phone = !!(opts && opts.size === 'phone');
     if (!cs || typeof window.wbCsReport !== 'function') return;
     const btn = document.querySelector('.csx-pdfbtn'); const btnTxt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Building PDF…'; }
     let R;
@@ -180,8 +181,8 @@
     // ---------- print ----------
     document.getElementById('cs-report') && document.getElementById('cs-report').remove();
     document.getElementById('cs-report-css') && document.getElementById('cs-report-css').remove();
-    const st = document.createElement('style'); st.id = 'cs-report-css'; st.textContent = CSS; document.head.appendChild(st);
-    const el = document.createElement('div'); el.id = 'cs-report'; el.innerHTML = pages.join(''); document.body.appendChild(el);
+    const st = document.createElement('style'); st.id = 'cs-report-css'; st.textContent = phone ? CSS.replace('@page { size: 13.333in 7.5in; margin: 0; }', '') + PHONE_CSS : CSS; document.head.appendChild(st);
+    const el = document.createElement('div'); el.id = 'cs-report'; if (phone) el.className = 'phone'; el.innerHTML = pages.join(''); document.body.appendChild(el);
     el.style.cssText = 'display:block;position:fixed;left:-20000px;top:0;';
     // the cover map: a Mapbox static image (prints sharp every time); the free tile map is the fallback
     const host = document.getElementById('csr-map');
@@ -224,7 +225,7 @@
       el.style.cssText = '';
       const cleanup = () => { try { map && map.remove(); } catch (e) {} el.remove(); st.remove(); window.removeEventListener('afterprint', cleanup); };
       window.addEventListener('afterprint', cleanup);
-      const t = document.title; document.title = 'Willow Bridge - ' + cs.name + ' comp set';
+      const t = document.title; document.title = 'Willow Bridge - ' + cs.name + ' comp set' + (phone ? ' (phone)' : '');
       setTimeout(() => { window.print(); document.title = t; }, 250);
     };
     if (waitImg && await Promise.race([waitImg, new Promise((r) => setTimeout(() => r(false), 8000))])) { go(); return; }
@@ -235,6 +236,34 @@
     setTimeout(go, 7000);
   };
 
+  // Phone size (Dec 10): a tall narrow page that reads on a phone without zooming. Same sections, stacked;
+  // tables keep the columns that matter on a tour (rent $/SF first) and run onto the next page when long.
+  const PHONE_CSS = `
+  @page { size: 4.6in 10in; margin: 0; }
+  #cs-report.phone .pg { width:4.6in; height:auto; min-height:10in; padding:0.32in 0.28in 0.3in; overflow:visible; }
+  #cs-report.phone header { flex-direction:column; align-items:flex-start; gap:6px; }
+  #cs-report.phone header h2 { font-size:17pt; }
+  #cs-report.phone header img { display:none; }
+  #cs-report.phone footer { flex-direction:column; gap:4px; font-size:6.5pt; margin-top:0.2in; }
+  #cs-report.phone .strip { display:grid; grid-template-columns:1fr 1fr; gap:0.14in 0.16in; }
+  #cs-report.phone .strip > div { padding:0; border-left:0; border-top:1px solid #e3e1ea; padding-top:6px; }
+  #cs-report.phone .strip .v { font-size:15pt; }
+  #cs-report.phone table.t { table-layout:auto; font-size:8.5pt; }
+  #cs-report.phone table.t col { width:auto !important; }
+  #cs-report.phone table.t td, #cs-report.phone table.t th { padding:5px 4px; }
+  #cs-report.phone table.t td.nm { white-space:normal; }
+  #cs-report.phone table.t tr { break-inside:avoid; page-break-inside:avoid; }
+  #cs-report.phone table.t:not(.mix):not(.tl) thead th:nth-child(n+3):nth-child(-n+5), #cs-report.phone table.t:not(.mix):not(.tl) tbody td:nth-child(n+3):nth-child(-n+5) { display:none; }
+  #cs-report.phone table.t:not(.mix):not(.tl) thead th:nth-child(n+9), #cs-report.phone table.t:not(.mix):not(.tl) tbody td:nth-child(n+9) { display:none; }
+  #cs-report.phone .cover { flex-direction:column; min-height:10in; }
+  #cs-report.phone .cv-l { width:auto; padding:0.4in 0.32in 0.3in; }
+  #cs-report.phone .cover h1 { font-size:24pt; }
+  #cs-report.phone .cks { gap:0.14in 0.2in; }
+  #cs-report.phone .ck .v { font-size:15pt; }
+  #cs-report.phone .cv-r { flex:none; height:4in; }
+  #cs-report.phone .cv-key { left:0.15in; bottom:0.15in; font-size:7pt; gap:8px; }
+  #cs-report.phone table.tl th.tlh, #cs-report.phone table.tl td.tlc { display:none; }
+  `;
   const CSS = `
   @page { size: 13.333in 7.5in; margin: 0; }
   #cs-report { display:none; }
