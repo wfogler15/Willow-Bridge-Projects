@@ -637,6 +637,26 @@ html,body{background:#fff !important}
 .attv-fb img{display:block;width:100%;height:auto;background:#fff;border-radius:4px}
 .attv-fb iframe{display:block;width:100%;height:calc(100vh - 120px);border:0;background:#fff;border-radius:4px}
 .attv-b p{color:#D9D7E6;font:14px var(--font,inherit)}
+
+/* ---------- deal editor as a side panel, row status select (Dec 10 2026) ---------- */
+#dealEd.dlg{place-items:stretch end;padding:0;background:rgba(22,20,43,.18)}
+#dealEd .card{width:min(640px,100vw);max-height:none;height:100vh;border-radius:0;box-shadow:-18px 0 40px rgba(22,20,43,.12);animation:edin .18s ease-out}
+@keyframes edin{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#dealEd .card{animation:none}}
+#dealEd header{padding:20px 28px 14px} #dealEd header h2{font-size:22px}
+#dealEd .figs div{padding:10px 28px} #dealEd .body{padding:4px 28px 16px}
+#dealEd .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+#dealEd input,#dealEd select{height:36px;font-size:14px;padding:0 10px} #dealEd textarea{font-size:14px}
+#dealEd legend{font-size:12px;margin-bottom:10px}
+#dealEd footer{padding:14px 28px}
+#dealEd .addrfind{display:flex;align-items:center;gap:12px;margin-top:-2px;grid-column:1/-1}
+#dealEd .addrfind .findmsg{font-size:12.5px;color:#6E6886}
+#dealEd label.coord input{color:#6E6886;background:#FBFAF8}
+.rstage{appearance:none;-webkit-appearance:none;border:0;border-bottom:1px solid transparent;background:none;padding:2px 16px 2px 0;font:inherit;color:inherit;cursor:pointer;border-radius:0;
+  background-image:linear-gradient(45deg,transparent 50%,#9C97AE 50%),linear-gradient(135deg,#9C97AE 50%,transparent 50%);background-position:calc(100% - 7px) 55%,calc(100% - 3px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+.rstage:hover,.rstage:focus{border-bottom-color:#1D1247;outline:none}
+.rstage:disabled{opacity:.5}
+@media (max-width:640px){#dealEd .grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -667,7 +687,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101932"></script>
+<script src="../shared/wb.js?v=202612101935"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -1664,7 +1684,9 @@ const M = {
 const nameCell = d => '<td class="name"><b>' + esc(d.name) + "</b>" + (d.isNew ? '<span class="tnew">New</span>' : "")
   + "<small>" + esc([d.where || (RW(d).address || "").split(",")[0], lm === "all" ? d.market : "", lk === "asset" && RW(d).seller ? "Seller: " + RW(d).seller : ""].filter(Boolean).join(", ")) + "</small></td>";
 const kindTag = d => d.kind === "land" ? '<span class="chip land">Development</span>' : '<span class="chip">Investment</span>';
-const stCell = d => '<span class="stx">' + esc(STATUS(d)) + "</span>";
+/* status changes right in the row (Dec 10 2026): a plain-text select; the change is logged like the editor's */
+const stCell = d => d.outcome ? '<span class="stx">' + esc(STATUS(d)) + "</span>"
+  : '<select class="rstage" data-id="' + esc(d.id) + '" aria-label="Status of ' + esc(d.name) + '">' + STAGE_OPTS.map(([k, l]) => '<option value="' + k + '"' + ((d.stage === "under_contract" ? "contract" : d.stage) === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select>";
 
 /* [key, label, sort/export value, cell html, numeric] */
 const COLS = {
@@ -1715,7 +1737,7 @@ function inFilter(d, kind = lk, st = ls){
 function renderList(){
   /* Passed and dead: swap the CFO date for the check-back date, so the list doubles as the circle-back queue */
   const CB = ["checkBack", "Check back", d => RW(d).check_back_on || null, d => { const v = RW(d).check_back_on; return v ? '<span' + (v <= new Date().toLocaleDateString("en-CA") ? ' class="due"' : "") + ">" + fD(v) + "</span>" : ""; }];
-  const cols = COLS[lk].filter(c => (c[0] !== "stage" || ls !== "active") && (ls !== "pd" || c[0] !== "cfo")).concat(ls === "pd" ? [CB] : []);
+  const cols = COLS[lk].filter(c => (ls !== "pd" || c[0] !== "cfo")).concat(ls === "pd" ? [CB] : []);
   $("#lkind").innerHTML = [["land", "Development"], ["asset", "Investment"]].map(([k, l]) => '<button type="button" data-k="' + k + '" aria-pressed="' + (lk === k) + '">' + l + "<i>" + deals.filter(d => inFilter(d, k)).length + "</i></button>").join("");
   $("#lstat").innerHTML = SFILT.map(([k, l]) => '<button type="button" data-s="' + k + '" aria-pressed="' + (ls === k) + '">' + l + "<i>" + deals.filter(d => inFilter(d, lk, k)).length + "</i></button>").join("");
   const col = cols.find(c => c[0] === lsort.k) || cols[0];
@@ -1754,7 +1776,22 @@ $("#lmap").addEventListener("click", () => { const list = deals.filter(d => inFi
 function sortBy(th){ if(!th) return; const k = th.dataset.k; lsort = {k, d: lsort.k === k ? -lsort.d : (COLS[lk].find(c => c[0] === k) || [])[4] ? -1 : 1}; renderList(); }
 $("#lth").addEventListener("click", e => sortBy(e.target.closest("th")));
 $("#lth").addEventListener("keydown", e => { if(e.key === "Enter") sortBy(e.target.closest("th")); });
-$("#ltb").addEventListener("click", e => { const tr = e.target.closest("tr.r"); if(tr) openEditor(deals.find(d => d.id === tr.dataset.id)); });
+$("#ltb").addEventListener("click", e => { if(e.target.closest(".rstage")) return; const tr = e.target.closest("tr.r"); if(tr) openEditor(deals.find(d => d.id === tr.dataset.id)); });
+$("#ltb").addEventListener("change", async e => {
+  const sel = e.target.closest(".rstage"); if(!sel) return;
+  const d = deals.find(x => x.id === sel.dataset.id); if(!d) return;
+  const was = d.stage === "under_contract" ? "contract" : d.stage, to = sel.value, db = to === "contract" ? "under_contract" : to;
+  if(to === was) return;
+  const patch = {stage: db}; if(["lost", "closed"].includes(db) && !RW(d).outcome_date) patch.outcome_date = isoToday();
+  sel.disabled = true;
+  const { data: row, error } = await sb.schema("pipeline").from("deals").update(patch).eq("id", d.id).select().single();
+  sel.disabled = false;
+  if(error){ sel.value = was; WB.toast("Couldn't change the status: " + error.message, 5000); return; }
+  const note = {deal_id: d.id, kind: "stage", body: "Stage: " + (STAGES[was] || was) + " → " + (STAGES[to] || to) + "."};
+  await sb.schema("pipeline").from("deal_log").insert(note);
+  Object.assign(d, toDeal(row, [], d._parcels), {log: (d.log || []).concat([[isoToday(), note.body]])});
+  renderList(); WB.toast(d.name + " is now " + (STAGES[to] || to) + ".");
+});
 $("#ltb").addEventListener("keydown", e => { if(e.key === "Enter"){ const tr = e.target.closest("tr.r"); if(tr) openEditor(deals.find(d => d.id === tr.dataset.id)); } });
 $("#ladd").addEventListener("click", openAddDeal);
 $("#addb").addEventListener("click", openAddDeal);
@@ -1836,6 +1873,26 @@ function paintEditor(){
     + saleHtml(d, r)
     + "</div><footer><button type=\"button\" class=\"btn\" data-play>Open in the player</button><button type=\"button\" class=\"btn\" data-hist>Property history</button><button type=\"button\" class=\"btn del\" data-del title=\"Remove this deal and its log for good. To keep a record, set the stage to Passed or Dead instead.\">Delete</button><span class=\"msg\"></span><span style=\"flex:1\"></span>"
     + '<button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Save changes</button></footer></form>';
+  /* Find address: fills latitude and longitude from the address (Census, then OpenStreetMap), so nobody types coordinates */
+  { const ad = m.querySelector("[name=address]"), la = m.querySelector("[name=lat]"), lo = m.querySelector("[name=lng]");
+    if(ad && la && lo){
+      const row = document.createElement("div"); row.className = "full addrfind";
+      row.innerHTML = '<button type="button" class="btn" data-findaddr>Find address on the map</button><span class="findmsg" aria-live="polite">' + (la.value && lo.value ? "Located." : "Not located yet.") + "</span>";
+      ad.closest("label").after(row);
+      [la, lo].forEach(x => x.closest("label").classList.add("coord"));
+      row.querySelector("[data-findaddr]").onclick = async () => {
+        const q = ad.value.trim(), out = row.querySelector(".findmsg"); if(!q){ out.textContent = "Type an address or cross streets first."; ad.focus(); return; }
+        out.textContent = "Searching…";
+        const mk = WB.markets.find(x => x.id === (m.querySelector("[name=market_id]") || {}).value) || {};
+        const qq = /\b(TX|CO|AZ|FL)\b/i.test(q) ? q : q + ", " + (mk.label || "");
+        let hit = null;
+        try{ const j = await jsonp("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress", new URLSearchParams({address: qq, benchmark: "Public_AR_Current", format: "jsonp"}));
+          const a = j && j.result && j.result.addressMatches && j.result.addressMatches[0]; if(a) hit = {lat: a.coordinates.y, lng: a.coordinates.x, label: a.matchedAddress}; }catch(err){}
+        if(!hit){ try{ const r = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({format: "json", limit: "1", countrycodes: "us", q: qq})); const a = (await r.json())[0]; if(a) hit = {lat: +a.lat, lng: +a.lon, label: a.display_name.split(",").slice(0, 3).join(",")}; }catch(err){} }
+        if(!hit){ out.textContent = "Couldn't find that address. Try a street address, or set it on the map from the slide."; return; }
+        la.value = (+hit.lat).toFixed(6); lo.value = (+hit.lng).toFixed(6); out.textContent = "Located: " + hit.label + ". Save to keep it.";
+      };
+    } }
   m.querySelector("[data-play]").onclick = () => { const x = editing; closeEditor(); playDeal(deals.find(y => y.id === x.id)); };
   m.querySelector("[data-hist]").onclick = () => WB.propertyHistory(RW(editing).property_id || editing.property_id);
   m.querySelector("form").onsubmit = saveEditor;
