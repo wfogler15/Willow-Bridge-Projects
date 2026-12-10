@@ -150,6 +150,63 @@
   /* the summary line above the rent comps wraps into short pairs */
   .csx-sumline, .csx-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 
+
+  /* Property Index and Sale Comps on a phone: cards, same idea as rent comps */
+  html .main #table-properties { display: block !important; width: 100% !important; min-width: 0 !important; table-layout: auto !important; }
+  html .main #table-properties colgroup, html .main #table-properties thead, html .main #table-properties tfoot { display: none !important; }
+  html .main #table-properties tbody { display: block !important; }
+  html .main #table-properties tbody tr { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 3px; padding: 12px 4px !important; border-bottom: 1px solid #EEECF3; background: #fff !important; height: auto !important; }
+  html .main #table-properties tbody tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  html .main #table-properties tbody td { display: block !important; border: 0 !important; padding: 0 !important; position: static !important; box-shadow: none !important; max-width: none !important; min-width: 0 !important; width: auto !important; background: none !important; white-space: nowrap !important; font-size: 12.5px !important; color: #6B6880 !important; text-align: left !important; }
+  html .main #table-properties tbody td:nth-child(1) { order: 1; flex: 1 1 0; white-space: normal !important; color: #1D1247 !important; font-size: 14.5px !important; }
+  html .main #table-properties tbody td:nth-child(1) * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+  html .main #table-properties tbody td:nth-child(10) { order: 2; font-size: 19px !important; font-weight: 700; color: #1D1247 !important; }
+  html .main #table-properties tbody td:nth-child(10)::after { content: '/SF'; font-size: 11px; font-weight: 500; color: #8A86A0; margin-left: 1px; }
+  html .main #table-properties tbody td:nth-child(9) { order: 4; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-properties tbody td:nth-child(9)::after { content: '/mo'; font-weight: 400; color: #8A86A0; }
+  html .main #table-properties tbody td:nth-child(7) { order: 5; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-properties tbody td:nth-child(7)::after { content: ' occ'; font-weight: 400; color: #8A86A0; }
+  html .main #table-properties tbody td:nth-child(13) { order: 6; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-properties tbody td:nth-child(13)::after { content: ' free'; font-weight: 400; color: #8A86A0; }
+  html .main #table-properties tbody td:nth-child(6) { order: 7; }
+  html .main #table-properties tbody td:nth-child(6)::before { content: 'built '; font-weight: 400; color: #8A86A0; }
+  html .main #table-properties tbody td:nth-child(5) { order: 8; }
+  html .main #table-properties tbody td:nth-child(5)::after { content: ' units'; font-weight: 400; color: #8A86A0; }
+  html .main #table-properties tbody td:nth-child(4) { order: 9; }
+  html .main #table-properties tbody td:nth-child(3) { order: 10; }
+  html .main #table-properties tbody td:nth-child(2), html .main #table-properties tbody td:nth-child(8), html .main #table-properties tbody td:nth-child(11), html .main #table-properties tbody td:nth-child(12) { display: none !important; }
+
+  html .main #table-invcomps { display: block !important; width: 100% !important; min-width: 0 !important; table-layout: auto !important; }
+  html .main #table-invcomps colgroup, html .main #table-invcomps thead, html .main #table-invcomps tfoot { display: none !important; }
+  html .main #table-invcomps tbody { display: block !important; }
+  html .main #table-invcomps tbody tr { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 3px; padding: 12px 4px !important; border-bottom: 1px solid #EEECF3; background: #fff !important; height: auto !important; }
+  html .main #table-invcomps tbody tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  html .main #table-invcomps tbody td { display: block !important; border: 0 !important; padding: 0 !important; position: static !important; box-shadow: none !important; max-width: none !important; min-width: 0 !important; width: auto !important; background: none !important; white-space: nowrap !important; font-size: 12.5px !important; color: #6B6880 !important; text-align: left !important; }
+  html .main #table-invcomps tbody td:nth-child(1) { order: 1; flex: 1 1 0; white-space: normal !important; color: #1D1247 !important; font-size: 14.5px !important; }
+  html .main #table-invcomps tbody td:nth-child(1) * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+  html .main #table-invcomps tbody td:nth-child(9) { order: 2; font-size: 19px !important; font-weight: 700; color: #1D1247 !important; }
+  html .main #table-invcomps tbody td:nth-child(9)::after { content: '/unit'; font-size: 11px; font-weight: 500; color: #8A86A0; margin-left: 1px; }
+  html .main #table-invcomps tbody td:nth-child(7) { order: 4; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-invcomps tbody td:nth-child(8) { order: 5; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-invcomps tbody td:nth-child(11) { order: 6; color: #1D1247 !important; font-weight: 600; }
+  html .main #table-invcomps tbody td:nth-child(11)::after { content: ' cap'; font-weight: 400; color: #8A86A0; }
+  html .main #table-invcomps tbody td:nth-child(6) { order: 7; }
+  html .main #table-invcomps tbody td:nth-child(6)::after { content: ' units'; font-weight: 400; color: #8A86A0; }
+  html .main #table-invcomps tbody td:nth-child(5) { order: 8; }
+  html .main #table-invcomps tbody td:nth-child(5)::before { content: 'built '; font-weight: 400; color: #8A86A0; }
+  html .main #table-invcomps tbody td:nth-child(10) { order: 9; }
+  html .main #table-invcomps tbody td:nth-child(10)::after { content: '/SF'; font-weight: 400; color: #8A86A0; }
+  html .main #table-invcomps tbody td:nth-child(12) { order: 10; }
+  html .main #table-invcomps tbody td:nth-child(12)::before { content: 'to '; font-weight: 400; color: #8A86A0; }
+  html .main #table-invcomps tbody td:nth-child(2), html .main #table-invcomps tbody td:nth-child(3), html .main #table-invcomps tbody td:nth-child(4), html .main #table-invcomps tbody td:nth-child(13), html .main #table-invcomps tbody td:nth-child(14) { display: none !important; }
+  html .main #table-invcomps tbody td:nth-child(15) { order: 2; }
+  html .main #table-invcomps .sc-addbtn { opacity: 1 !important; width: 28px; height: 28px; }
+  html .main #table-invcomps tbody td:nth-child(12) { flex-basis: 100%; white-space: normal !important; }
+  .px-sum { flex-wrap: wrap !important; gap: 8px 16px !important; }
+  .px-sum > * { white-space: nowrap; }
+  /* on the go: exports stay on desktop */
+  .wbi-hero .wbi-acts { display: none !important; }
+
   /* map tools sit to the right of the zoom buttons */
   .mmgl-tools, .mmx-tools { left: 56px !important; right: 8px !important; flex-wrap: wrap; }
   .mm-legend, .mmx-legend { transform: scale(.88); transform-origin: left bottom; }
