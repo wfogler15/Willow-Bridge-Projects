@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101951');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101953');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -192,6 +192,18 @@
       </div>`).join('');
   }
 
+  function noCanopy(email) {
+    return new Promise(() => {
+      const el = document.createElement('div');
+      el.className = 'wb-login';
+      el.innerHTML = `<div class="card"><img src="${ROOT}shared/wb-mark.png" alt=""><h1>Willow Bridge Canopy</h1>
+        <p>${esc(email)} doesn't have access to Canopy. Ask Will if you need it.</p>
+        <p><a href="${ROOT}intel-demo/home.html">Go to Market Intel</a></p>
+        <button class="btn" type="button" id="wb-out">Sign in as someone else</button></div>`;
+      document.body.appendChild(el);
+      el.querySelector('#wb-out').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+    });
+  }
   function loginScreen(message, isErr) {
     return new Promise(() => {
       const el = document.createElement('div');
@@ -260,6 +272,10 @@
       await sb.auth.signOut();
       return loginScreen(`${session.user.email} isn't on the access list. Ask Will to add you.`, true);
     }
+    // Canopy has its own access list (core.canopy_access), separate from the Market Intel Demo's. Demo access alone
+    // doesn't open Canopy. No sign-out here: the Demo shares this login, and signing out would end that session too.
+    const { data: cv, error: cvErr } = await sb.schema('core').rpc('canopy_viewable');
+    if (cvErr || !Array.isArray(cv) || cv.length === 0) return noCanopy(session.user.email);
     MARKETS = data.filter((m) => m.active !== false).map((m) => ({ id: m.id, label: m.label, short: shortName(m.label, m.id), state: m.state || String(m.label || '').split(',').slice(1).join(',').trim(), center: Array.isArray(m.center) ? m.center : null }))
       .sort((x, y) => x.short.localeCompare(y.short));
     renderNav(active, session.user, opts);
