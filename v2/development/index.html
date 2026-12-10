@@ -444,7 +444,7 @@ tr.r td .racts:has([data-rk]){opacity:1}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612102003"></script>
+<script src="../shared/wb.js?v=202612102014"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -909,7 +909,7 @@ async function queryPoint(svc, lng, lat, fields){
   const mk = () => new URLSearchParams({geometry: JSON.stringify({x: lng, y: lat, spatialReference: {wkid: 4326}}), geometryType: "esriGeometryPoint",
     inSR: 4326, outSR: 4326, spatialRel: "esriSpatialRelIntersects", outFields: fields, returnGeometry: true, geometryPrecision: 6, resultRecordCount: 1, f: "json"});
   const viaFetch = fetch(svc + "/query?" + mk()).then(r => r.json());
-  const j = await Promise.race([viaFetch.catch(() => jsonp(svc + "/query", mk())), timeout(30000)]);
+  const j = await Promise.race([viaFetch.catch(() => jsonp(svc + "/query", mk())), timeout(12000)]);
   if(j && j.error) throw new Error(j.error.message || "service error");
   const f = j && j.features && j.features[0];
   if(!f || !f.geometry || !f.geometry.rings) return null;
@@ -919,6 +919,8 @@ async function queryPoint(svc, lng, lat, fields){
     coords: f.geometry.rings.map(r => r.map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]))};
 }
 async function parcelAt(market, lng, lat){
+  /* Denver and DFW: read the parcel straight from our tile files first (instant); county servers only as a fallback */
+  if((market === "denver" || market === "dfw") && window.WB && WB.parcelFromTiles && map){ try { const t = await WB.parcelFromTiles(map, lng, lat); if(t) return t; } catch(e){ console.warn("[parcel] tile lookup", e); } }
   if(!(PSRC[market] || []).length) return null;   // no county parcel source wired up for this market yet
   const tries = (PSRC[market] || []).filter(s => !s.b || (lat >= s.b[0] && lat <= s.b[2] && lng >= s.b[1] && lng <= s.b[3])).map(s => queryPoint(s.svc, lng, lat, s.fields));
   try{ return await Promise.any(tries.map(t => t.then(v => v || Promise.reject(new Error("none"))))); }
@@ -1361,20 +1363,30 @@ function setPick(on){
   if(!on && lookup){ clearInterval(lookup); lookup = 0; }
   picking = on; $("#pick").textContent = on ? "Done" : "Fix parcel"; $("#pick").setAttribute("aria-pressed", on);
   hint.hidden = !on; if(map) map.getCanvas().style.cursor = on ? "crosshair" : "";
-  if(on) hint.textContent = "Click a parcel to add it to this project; click it again to remove it.";
+  if(on) hint.textContent = "Click a parcel to add it to this project; click it again to remove it. If there's no parcel record, the pin goes where you click.";
 }
 $("#pick").addEventListener("click", () => setPick(!picking));
 async function onMapClick(e){
   if(!picking || lookup) return;
   const p = curSlide().p, t0 = Date.now();
-  const tick = () => { hint.textContent = "Looking up the parcel… " + Math.round((Date.now() - t0) / 1000) + "s" + (p.market_id === "denver" ? " (can take up to 15 seconds)" : ""); };
+  const tick = () => { hint.textContent = "Looking up the parcel… " + Math.round((Date.now() - t0) / 1000) + "s" + (p.market_id === "denver" || p.market_id === "dfw" ? "" : " (can take up to 12 seconds)"); };
   tick(); lookup = setInterval(tick, 1000);
   let f = null, bad = false;
   try{ f = await parcelAt(p.market_id, e.lngLat.lng, e.lngLat.lat); }catch(err){ bad = true; }
   clearInterval(lookup); lookup = 0;
   if(!picking) return;
-  if(bad){ hint.textContent = "The parcel services did not respond. Click the lot again to retry."; return; }
-  if(!f){ hint.textContent = "No parcel record at that point. Try clicking inside a lot."; return; }
+  if(bad || !f){
+    /* no parcel (service down or no record): still place the pin where Will clicked, marked estimated */
+    const lat = +e.lngLat.lat.toFixed(6), lng = +e.lngLat.lng.toFixed(6);
+    const patch = {lat, lng}; if(!parcelsOf(p).length) patch.location_quality = "estimated";
+    const { error } = await DB().from("dev_projects").update(patch).eq("id", p.id);
+    if(error){ hint.textContent = "Couldn't save the pin: " + error.message; return; }
+    Object.assign(p, patch); p._auto = null;
+    drawSite(p); { const cs = curSlide(); $("#slide").innerHTML = renderCase(p, cs && cs.h ? hlBlock(cs.h) : ""); }
+    if(typeof clearMarkers === "function" && typeof camera === "function"){ try { camera(curSlide()); } catch(x){} }
+    hint.textContent = (bad ? "The parcel service didn't respond" : "No parcel record there") + ", so the pin is placed where you clicked (estimated). Click elsewhere to move it, or Done.";
+    return;
+  }
   const list = parcelsOf(p).slice(), key = x => (x.apn || "") + "@" + x.coords[0][0].map(v => (+v).toFixed(5)).join(",");
   const i = list.findIndex(x => key(x) === key(f) || (f.apn && x.apn === f.apn));
   if(i >= 0) list.splice(i, 1); else list.push({apn: f.apn, coords: f.coords});

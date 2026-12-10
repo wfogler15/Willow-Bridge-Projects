@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612102003');
+    add(ROOT + 'shared/wb-chrome.css?v=202612102014');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -614,6 +614,28 @@
   /* ---------- the map control: base map gallery + layer list, same on Radar and Opportunities ----------
      A Layers button on the map opens a panel: Base map (Aerial, Hybrid, Streets, with real thumbnails)
      and Layers (Parcels, Investment sales, Land sales, Property comps) with switches and legend swatches. */
+  /* Parcel under a point, read from our own parcel tile files (Denver Front Range, DFW): instant, no county server.
+     Returns {apn, situs, owner, coords} or null. Needs the map zoomed to 13+ (the files start there). */
+  const PICK = (o, keys) => { const lc = {}; Object.keys(o || {}).forEach((k) => { lc[k.toLowerCase()] = o[k]; });
+    for (const k of keys) { const v = lc[k.toLowerCase()]; if (v != null && v !== '') return String(v); } return ''; };
+  async function parcelFromTiles(map, lng, lat) {
+    if (!map || !map.__wbAddParcels || map.getZoom() < 13) return null;
+    await map.__wbAddParcels();
+    const hits = Object.keys(PARCEL_FILES).map((k) => 'pc-hit-' + k);
+    Object.keys(PARCEL_FILES).forEach((k) => {
+      if (!map.getLayer('pc-hit-' + k) && map.getSource('pc-' + k)) map.addLayer({ id: 'pc-hit-' + k, type: 'fill', source: 'pc-' + k, 'source-layer': 'parcels', minzoom: 13, paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
+    });
+    const have = hits.filter((id) => map.getLayer(id)); if (!have.length) return null;
+    await new Promise((ok) => { let done = false; const fin = () => { if (!done) { done = true; ok(); } }; map.once('idle', fin); setTimeout(fin, 5000); map.triggerRepaint(); });
+    const pt = map.project([lng, lat]);
+    const f = map.queryRenderedFeatures(pt, { layers: have })[0]; if (!f || !f.geometry) return null;
+    const g = f.geometry, rings = g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates[0] : null; if (!rings) return null;
+    const a = f.properties || {};
+    return { apn: PICK(a, ['PROP_ID', 'parcel_id', 'parcelnb', 'parcel_no', 'parcelno', 'parcelid', 'pin', 'schednum', 'account', 'APN', 'GEO_ID']),
+      situs: PICK(a, ['SITUS_ADDR', 'situsAdd', 'situs', 'concataddr1', 'situs_addr', 'address', 'propaddr']),
+      owner: PICK(a, ['OWNER_NAME', 'owner', 'ownername', 'owner_name', 'ownername1']),
+      coords: rings.map((r) => r.map((q) => [+q[0].toFixed(6), +q[1].toFixed(6)])), source: 'tiles' };
+  }
   function mapControls(map, opts = {}) {
     if (!map || map.__wbctl) return; map.__wbctl = true;
     const st = { base: getBase(), parcels: lsGet('wb:parcels', '0') === '1', comps: new Set() };
@@ -663,6 +685,7 @@
         });
       } catch (e) { console.warn('[map] parcel tiles', e); }
     }
+    map.__wbAddParcels = addParcels;   // used by parcelFromTiles
     const box = document.createElement('div'); box.className = 'wbm';
     const sw = (c, line) => `<i class="wbm-sw${line ? ' ln' : ''}" style="--c:${c}"></i>`;
     const row = (id, label, swatch, note) => `<label class="wbm-row">${swatch}<span class="wbm-lb">${label}${note ? `<small class="${id === 'parcels' ? 'wbm-hint' : ''}"${id === 'parcels' ? ' hidden' : ''}>${note}</small>` : ''}</span>`
@@ -709,5 +732,5 @@
   }
 
   window.WB = { sb, ready, band, marketToggle, fig, strip: () => loadStrip(), propertyHistory, closeHistory, marketLabel: (id) => (MARKETS.find((m) => m.id === id) || {}).short || (id ? id[0].toUpperCase() + id.slice(1) : id),
-    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, mapControls, satStyle, getBase, setBase, get markets() { return MARKETS; } };
+    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, mapControls, satStyle, parcelFromTiles, getBase, setBase, get markets() { return MARKETS; } };
 })();
