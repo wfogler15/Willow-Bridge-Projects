@@ -687,7 +687,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101943"></script>
+<script src="../shared/wb.js?v=202612101944"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -716,7 +716,10 @@ const { sb, user } = await WB.ready("pipeline");
    DATA: read live from Supabase (pipeline.deals, deal_log, deal_parcels, core.parcels).
    Each row is mapped to the deal shape the report below expects.
    ============================================================ */
-const MKT = {denver: "Denver", phoenix: "Phoenix"};
+const MKT = new Proxy({}, {get: (_, k) => typeof k === "string" ? WB.marketLabel(k) : undefined});   /* every market, incl. DFW and Austin */
+/* the market picked in the top bar, as a label ("all" for All markets) */
+function selM(){ const g = WB.getMarket(); return !g || g === "all" ? "all" : MKT[g]; }
+const inSel = d => selM() === "all" || d.market === selM();
 /* The Thursday pipeline call: "new" means first seen since the last meeting (the most recent Thursday before today). */
 const LAST_MEETING = (() => { const t = new Date(); const back = ((t.getDay() - 4 + 7) % 7) || 7; t.setDate(t.getDate() - back); return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); })();
 const isoToday = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -780,7 +783,7 @@ async function loadReport(){
     const p = pById.get(x.parcel_id); if(!p) return [];
     return ringsOf(p.geom).map(rings => ({id: p.id, apn: p.apn, coords: rings}));
   })));
-  return {market: "Southwest", title: "Opportunities", date: isoToday(), markets: ["Denver", "Phoenix"], deals,
+  return {market: "Southwest", title: "Opportunities", date: isoToday(), markets: (() => { const have = new Set(deals.map(d => d.market)), order = (WB.markets || []).map(m => MKT[m.id]); return [...order.filter(m => have.has(m)), ...[...have].filter(m => !order.includes(m))]; })(), deals,
     trades: trades.map(c => ({...c, market: MKT[c.market_id] || c.market_id, lat: num(c.lat), lon: num(c.lng)})),
     strip: Object.fromEntries((strip || []).map(x => [MKT[x.market_id] || x.market_id, x]))};
 }
@@ -1160,13 +1163,13 @@ let SLIDES = [];
 function buildSlides(){
   SLIDES.length = 0;
   SLIDES.push({t:"cover", ms:9000});
-  REPORT.markets.forEach(m => {
+  REPORT.markets.filter(m => selM() === "all" || m === selM()).forEach(m => {
     const list = active.filter(d => d.market === m).sort(byMeeting);
     if(!list.length) return;
     SLIDES.push({t:"market", m, ms:11000});
     list.forEach(d => SLIDES.push({t:"deal", d, ms:15000}));
   });
-  arch.forEach(d => SLIDES.push({t:"deal", d, ms:15000, skip:true}));
+  arch.filter(inSel).forEach(d => SLIDES.push({t:"deal", d, ms:15000, skip:true}));
 }
 buildSlides();
 { const uw = active.filter(d => UWS.has(d.stage)).length, nw = active.filter(d => d.isNew).length, el = document.querySelector(".wb-band .lede");
@@ -1190,14 +1193,14 @@ const agRow = d => '<button type="button" class="ag-row ag5" draggable="true" da
   + '<span class="ag-num">' + (agPu(d) ? usd(agPu(d)) : "–") + "</span></button>";
 function renderCover(){
   /* the opening card is the agenda: every deal on the board by market. Each row jumps to its slide. */
-  const groups = REPORT.markets.map(m => {
+  const groups = REPORT.markets.filter(m => selM() === "all" || m === selM()).map(m => {
     const list = active.filter(d => d.market === m).sort(byMeeting);
     if(!list.length) return "";
     return agHead(esc(m)) + list.map(agRow).join("") + "</div>";
-  }).join("");
+  }).join("") || '<p class="meta">No active deals in ' + esc(selM()) + ' yet. Add one from the Deal log.</p>';
   return '<div class="brandrow"><img src="' + WB_MARK + '" alt="Willow Bridge"><div class="eyebrow">Willow Bridge<small>' + fmtDate(REPORT.date) + '</small></div></div>'
     + '<h1 class="cover">' + esc(REPORT.title) + '</h1>'
-    + '<h2 class="accent">' + esc(REPORT.market) + ' Development &amp; Investment</h2>'
+    + '<h2 class="accent">' + esc(selM() === "all" ? REPORT.market : selM()) + ' Development &amp; Investment</h2>'
     + groups;
 }
 function renderMarket(m){
@@ -1455,10 +1458,10 @@ function camera(s){
     return;
   }
   if(s.t === "cover" || s.t === "market"){
-    const list = s.t === "market" ? active.filter(d => d.market === s.m) : active;
+    const list = s.t === "market" ? active.filter(d => d.market === s.m) : active.filter(inSel);
     const o = {bounds:allBounds(list), padding:pad(), maxZoom:11};
     move(() => map.fitBounds(o.bounds, {padding:o.padding, maxZoom:o.maxZoom, duration:3200, essential:true}), o);
-    arch.filter(d => s.t !== "market" || d.market === s.m).forEach(d => addMarker(d, true));
+    arch.filter(d => s.t === "market" ? d.market === s.m : inSel(d)).forEach(d => addMarker(d, true));
     list.forEach(d => addMarker(d));
     return;
   }
@@ -1507,14 +1510,19 @@ function drawCompSet(d){
 /* ---------- player ---------- */
 let idx = 0, elapsed = 0, last = 0, playing = false, ready = false, swapT = 0, picking = false;
 const bar = $("#bar");
-SLIDES.forEach((s, i) => {
-  const b = document.createElement("button"); b.type = "button";
-  b.setAttribute("aria-label", "Go to slide " + (i + 1) + (s.d ? ": " + s.d.name : ""));
-  b.innerHTML = "<span><i></i></span>"; b.addEventListener("click", () => go(i));
-  if(s.skip) b.hidden = true;
-  bar.appendChild(b);
-});
-const fills = [...bar.querySelectorAll("i")];
+let fills = [];
+function buildBar(){
+  bar.innerHTML = "";
+  SLIDES.forEach((s, i) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.setAttribute("aria-label", "Go to slide " + (i + 1) + (s.d ? ": " + s.d.name : ""));
+    b.innerHTML = "<span><i></i></span>"; b.addEventListener("click", () => go(i));
+    if(s.skip) b.hidden = true;
+    bar.appendChild(b);
+  });
+  fills = [...bar.querySelectorAll("i")];
+}
+buildBar();
 let fromList = false;   /* a deal opened from the List view goes back to the List */
 function go(i){
   if(picking) setPick(false);
@@ -1653,13 +1661,12 @@ refreshCopy();
 
 /* ---------- list view ---------- */
 /* ---------- All deals: Development and Investment as separate tables, a deal editor, and an Excel export ---------- */
-let lk = "land", ls = "active", lm = WB.getMarket() === "all" ? "all" : (MKT[WB.getMarket()] || "all"), lq = "", lsort = {k: "name", d: 1};
+let lk = "land", ls = "active", lm = selM(), lq = "", lsort = {k: "name", d: 1};
 window.addEventListener("wb:market", e => {
-  lm = e.detail === "all" ? "all" : (MKT[e.detail] || "all");
+  lm = selM();
   if(!$("#list").hidden){ renderList(); return; }
-  /* on the map, picking a market jumps to that market's card (All goes back to the overview card) */
-  const i = lm === "all" ? 0 : SLIDES.findIndex(x => x.t === "market" && x.m === lm);
-  if(i >= 0){ setPlaying(false); go(i); }
+  /* on the map, the slides show only the picked market (All shows every market); start again from the cover */
+  setPlaying(false); buildSlides(); buildBar(); go(0);
 });
 
 const RW = d => d._row || {};
