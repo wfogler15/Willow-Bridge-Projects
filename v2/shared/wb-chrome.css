@@ -264,3 +264,29 @@ main.page{animation:wb-in .35s ease backwards}
 /* demo mode (?present=1): hide the other tabs and the account chip */
 .wb-nav.present nav,.wb-nav.present .me{display:none}
 .wb-nav.present .brand{pointer-events:none}
+
+/* ---------- ribbon market menu (Dec 10 2026): one market for the whole app ---------- */
+.wb-mm{position:relative}
+/* minimal direction: a text control with a hairline, no chip */
+.wb-mm-btn{height:30px;display:inline-flex;align-items:center;gap:7px;padding:0 2px;border:0;border-bottom:1px solid var(--wb-rule);border-radius:0;background:none;
+  color:var(--wb-ink);font:13px var(--wb-font);cursor:pointer;white-space:nowrap;transition:border-color .12s}
+.wb-mm-btn:hover,.wb-mm.open .wb-mm-btn{border-bottom-color:var(--wb-ink)}
+.wb-mm-btn:focus-visible{outline:2px solid var(--wb-purple);outline-offset:2px}
+.wb-mm-k{color:var(--wb-muted);font-weight:400}
+.wb-mm-v{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.wb-mm-btn svg{width:10px;height:10px;color:var(--wb-muted);transition:transform .15s}
+.wb-mm.open .wb-mm-btn svg{transform:rotate(180deg)}
+.wb-mm-pop{position:absolute;right:0;top:40px;min-width:240px;padding:6px;background:#fff;border:1px solid var(--wb-rule);border-radius:10px;
+  box-shadow:0 14px 34px rgba(22,20,43,.14),0 2px 6px rgba(22,20,43,.06);display:none;z-index:6000;transform-origin:top right}
+.wb-mm.open .wb-mm-pop{display:block;animation:wbmm .14s ease-out}
+@keyframes wbmm{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wb-mm.open .wb-mm-pop{animation:none}.wb-mm-btn svg{transition:none}}
+.wb-mm-pop button{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:6px;width:100%;padding:8px 10px 8px 6px;border:0;border-radius:6px;
+  background:none;text-align:left;font:14px var(--wb-font);color:var(--wb-ink);cursor:pointer}
+.wb-mm-pop button:hover,.wb-mm-pop button:focus-visible{background:var(--wb-ground,#F6F5FA);outline:none}
+.wb-mm-pop button[aria-selected="true"] .nm{font-weight:600}
+.wb-mm-pop .ck{display:flex;color:var(--wb-ink)}
+.wb-mm-pop .ck svg{width:12px;height:12px}
+.wb-mm-pop .sub{color:var(--wb-muted);font-size:12px;white-space:nowrap}
+.wb-mm-pop .sep{height:1px;background:var(--wb-rule-2,#EEEDF3);margin:5px 6px}
+@media (max-width:900px){.wb-mm-k{display:none}.wb-mm-v{max-width:120px}}

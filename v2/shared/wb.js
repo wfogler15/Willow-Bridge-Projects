@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101907');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101919');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -59,27 +59,60 @@
   // ---------- market context shared across tabs ----------
   let MARKETS = [];   // [{id, label, short}]
   const shortName = (label, id) => String(label || id || '').split(',')[0];
-  // Each tab keeps its own market (no app-wide switch). The toggle is a small segmented control a page places where it wants.
+  // One market for the whole app (Will, Dec 10 2026): the picker lives in the top ribbon and every tab follows it.
+  // "All markets" is the default. Tools that work one market at a time (Site Scout, Market Intel) show the last
+  // single market picked while the app is on All markets.
   let PAGE = 'home', SINGLE = false;
-  const valid = (m) => m === 'all' ? !SINGLE : MARKETS.some((x) => x.id === m);
-  function getMarket() { const m = store.get('market:' + PAGE); return m && valid(m) ? m : (SINGLE ? (MARKETS[0] || {}).id : 'all'); }
+  const isMkt = (m) => MARKETS.some((x) => x.id === m);
+  const valid = (m) => m === 'all' || isMkt(m);
+  function chosen() { const g = store.get('market:global'); if (g && valid(g)) return g; const old = store.get('market:' + PAGE); return old && valid(old) ? old : 'all'; }
+  function getMarket() {
+    const g = chosen();
+    if (!SINGLE) return g;
+    if (g !== 'all') return g;
+    const last = store.get('market:single'); return last && isMkt(last) ? last : (MARKETS[0] || {}).id;
+  }
   function activeMarket() { return getMarket(); }
-  function paintToggles(id) { document.querySelectorAll('select.wb-mkt').forEach((s) => { if ([...s.options].some((o) => o.value === id)) s.value = id; }); }
-  function showMarket(id) { paintToggles(id); }
+  function paintToggles() { paintMarketMenu(); }
+  function showMarket(id) { if (SINGLE && isMkt(id)) store.set('market:single', id); paintMarketMenu(); }
   function setMarket(id) {
     if (!valid(id)) return;
-    store.set('market:' + PAGE, id); paintToggles(id); paintStrip();
-    window.dispatchEvent(new CustomEvent('wb:market', { detail: id }));
+    store.set('market:global', id); if (id !== 'all') store.set('market:single', id);
+    paintMarketMenu(); paintStrip();
+    window.dispatchEvent(new CustomEvent('wb:market', { detail: getMarket() }));
   }
-  /** The market picker: a drop-down fed by core.markets (All + every active market; no All on single-market tabs).
-      New markets appear here as soon as they're added to core.markets. Returns the element; the page puts it where it fits. */
-  function marketToggle() {
-    const el = document.createElement('select'); el.className = 'wb-mkt'; el.setAttribute('aria-label', 'Market'); el.title = 'Market';
-    const cur = getMarket();
-    const opts = (SINGLE ? [] : [{ id: 'all', short: 'All markets' }]).concat(MARKETS.length ? MARKETS : [{ id: 'denver', short: 'Denver' }, { id: 'phoenix', short: 'Phoenix' }]);
-    el.innerHTML = opts.map((m) => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.short)}</option>`).join('');
-    el.addEventListener('change', () => { if (el.value !== getMarket()) setMarket(el.value); });
-    return el;
+  /** Kept for pages that still place their own picker: the ribbon's menu replaces it, so this returns an empty node. */
+  function marketToggle() { const el = document.createElement('span'); el.className = 'wb-mkt-gone'; el.hidden = true; return el; }
+  // ---------- ribbon market menu ----------
+  const CHK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+  const CHEV = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg>';
+  function marketMenuHtml() {
+    return `<div class="wb-mm"><button type="button" class="wb-mm-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Market"><span class="wb-mm-k">Market</span><span class="wb-mm-v"></span>${CHEV}</button>`
+      + `<div class="wb-mm-pop" role="listbox" aria-label="Market" tabindex="-1"></div></div>`;
+  }
+  function paintMarketMenu() {
+    const root = $('.wb-mm'); if (!root) return;
+    const sel = chosen(), shown = getMarket();
+    const name = (id) => id === 'all' ? 'All markets' : (MARKETS.find((m) => m.id === id) || {}).short || id;
+    $('.wb-mm-v', root).textContent = SINGLE && sel === 'all' ? name(shown) : name(sel);
+    const row = (id, label, sub) => `<button type="button" role="option" data-mkt="${esc(id)}" aria-selected="${id === sel}">${`<span class="ck">${id === sel ? CHK : ''}</span>`}<span class="nm">${esc(label)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</button>`;
+    $('.wb-mm-pop', root).innerHTML = row('all', 'All markets', SINGLE ? 'This tool shows one at a time' : '')
+      + '<div class="sep" role="presentation"></div>'
+      + MARKETS.map((m) => row(m.id, m.short, m.state || '')).join('');
+  }
+  function wireMarketMenu(nav) {
+    const root = $('.wb-mm', nav); if (!root) return;
+    const btn = $('.wb-mm-btn', root), pop = $('.wb-mm-pop', root);
+    const open = (on) => { root.classList.toggle('open', on); btn.setAttribute('aria-expanded', on); if (on) { const cur = $('[aria-selected="true"]', pop) || $('button', pop); cur && cur.focus(); } };
+    btn.onclick = (e) => { e.stopPropagation(); open(!root.classList.contains('open')); };
+    pop.onclick = (e) => { const b = e.target.closest('[data-mkt]'); if (!b) return; e.stopPropagation(); open(false); btn.focus(); if (b.dataset.mkt !== chosen()) setMarket(b.dataset.mkt); };
+    pop.onkeydown = (e) => {
+      const items = [...pop.querySelectorAll('[data-mkt]')], i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; n && n.focus(); }
+      else if (e.key === 'Escape') { open(false); btn.focus(); }
+    };
+    document.addEventListener('click', (e) => { if (!root.contains(e.target)) open(false); });
+    paintMarketMenu();
   }
   const ICON = {
     strip: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 10V6M5 10V2M8 10V5M11 10V7"/></svg>',
@@ -96,6 +129,7 @@
       <a class="brand" href="${ROOT}"><img src="${ROOT}shared/wb-mark.png" alt=""><span>${esc(opts.brand || 'Willow Bridge Canopy')}</span></a>
       <nav>${PAGES.map((p) => `<a href="${ROOT}${p.href}" class="${p.id === active ? 'on' : ''}">${p.label}</a>`).join('')}</nav>
       <div class="right">
+        ${marketMenuHtml()}
 
         ${`<button type="button" class="ctl strip-btn" aria-pressed="false" title="Show the market snapshot">${ICON.strip}<span>Market snapshot</span></button>`}
         <div class="me"><button type="button" aria-haspopup="true" title="${esc(user.email)}">${esc(initials)}</button>
@@ -108,6 +142,7 @@
     $('button', me).onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
     document.addEventListener('click', () => menu.classList.remove('open'));
     $('[data-signout]', nav).onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    wireMarketMenu(nav);
 
     // market strip: inline on Overview, a drop-down sheet on the tools
     const strip = document.createElement('section');
@@ -124,7 +159,7 @@
     if (opts.navAutoHide) {
       nav.classList.add('autohide');
       let peek = false;
-      const sync = () => nav.classList.toggle('hid', window.scrollY > 60 && !peek && !nav.matches(':hover') && !$('.menu.open', nav) && !$('.wb-strip.drop.open'));
+      const sync = () => nav.classList.toggle('hid', window.scrollY > 60 && !peek && !nav.matches(':hover') && !$('.menu.open', nav) && !$('.wb-mm.open', nav) && !$('.wb-strip.drop.open'));
       window.addEventListener('scroll', sync, { passive: true });
       document.addEventListener('mousemove', (e) => { const p = e.clientY < 8 || (peek && e.clientY < 56); if (p !== peek) { peek = p; sync(); } }, { passive: true });
       nav.addEventListener('mouseleave', () => setTimeout(sync, 300));
@@ -148,7 +183,6 @@
     el.classList.toggle('compact', !!o.compact);
     el.innerHTML = `<div class="in"><div class="top"><div>${o.eyebrow ? `<div class="eyebrow">${o.eyebrow}</div>` : ''}<h1>${o.title || ''}</h1>${o.lede ? `<p class="lede">${o.lede}</p>` : ''}</div>`
       + `<div class="acts">${o.actions || ''}</div></div>${(Array.isArray(o.figs) ? o.figs : o.figs ? [o.figs] : []).map((f) => `<div class="figs"${o.figsCols ? ` style="grid-template-columns:${o.figsCols}"` : ''}>${f}</div>`).join('')}${o.tabs ? `<div class="tabs" role="tablist">${o.tabs}</div>` : ''}</div>`;
-    if (o.market !== false) el.querySelector('.acts').prepend(marketToggle());
     return el;
   }
   const fig = (v, l, sub) => `<div class="fig"><div class="v">${v}${sub ? `<span>${sub}</span>` : ''}</div><div class="l">${l}</div></div>`;
@@ -232,12 +266,13 @@
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return loginScreen();
     // Approved list check: the markets table only answers members.
-    const { data, error } = await sb.schema('core').from('markets').select('id,label,active:config->active,center:config->center').order('id');
+    const { data, error } = await sb.schema('core').from('markets').select('id,label,active:config->active,center:config->center,state:config->>state').order('id');
     if (error || !data || data.length === 0) {
       await sb.auth.signOut();
       return loginScreen(`${session.user.email} isn't on the access list. Ask Will to add you.`, true);
     }
-    MARKETS = data.filter((m) => m.active !== false).map((m) => ({ id: m.id, label: m.label, short: shortName(m.label, m.id), center: Array.isArray(m.center) ? m.center : null }));
+    MARKETS = data.filter((m) => m.active !== false).map((m) => ({ id: m.id, label: m.label, short: shortName(m.label, m.id), state: m.state || String(m.label || '').split(',').slice(1).join(',').trim(), center: Array.isArray(m.center) ? m.center : null }))
+      .sort((x, y) => x.short.localeCompare(y.short));
     renderNav(active, session.user, opts);
     return { sb, user: session.user };
   }
