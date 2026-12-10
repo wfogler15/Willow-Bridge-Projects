@@ -141,7 +141,7 @@
 
 /* =================== full page =================== */
 #modal.prop-page { align-items: flex-start !important; justify-content: center !important; overflow-y: auto !important; background: #F3F2F7 !important; backdrop-filter: none !important; }
-#modal.prop-page #modal-content.pcx { width: min(1320px, calc(100vw - 48px)) !important; max-width: none !important; max-height: none !important; height: auto !important; overflow: visible !important;
+#modal.prop-page #modal-content.pcx { width: min(1320px, calc(100% - 48px)) !important; max-width: none !important; max-height: none !important; height: auto !important; overflow: visible !important;
   margin: 16px auto 64px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
 #modal.prop-page .pcx-head { padding: 28px 32px 24px !important; }
 #modal.prop-page .pcx-head .modal-title { font-size: 30px !important; }
@@ -532,7 +532,7 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .wbs-list .wbs-none { padding: 14px 12px; font-size: 13px; color: #6c6782; }
 
 /* the full property page lives in the content area: the app bar and sidebar stay */
-#modal.prop-page { inset: var(--shell-top, 48px) 0 0 var(--shell-left, 0px) !important; z-index: 4000 !important; background: var(--c-canvas, #F6F5FA) !important; }
+#modal.prop-page { inset: var(--shell-top, 48px) 0 0 var(--shell-left, 0px) !important; width: auto !important; height: auto !important; z-index: 4000 !important; background: var(--c-canvas, #F6F5FA) !important; }
 #modal.prop-page #modal-content.pcx { width: 100% !important; max-width: 1600px !important; margin: 0 auto !important; padding: 20px 28px 64px !important; box-sizing: border-box; }
 #modal.prop-page .pcx-head { flex-wrap: wrap; row-gap: 14px; border-radius: 14px 14px 0 0 !important; }
 /* breadcrumb trail + previous / next */
