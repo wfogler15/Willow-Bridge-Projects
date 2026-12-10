@@ -1163,12 +1163,17 @@ if(MARKETS[currentMarket].tileUrl) parcelTiles.addTo(map);
 // not secrets. A value pasted into Settings (stored per-browser) still overrides the default.
 const DEFAULT_TILES = {
   denver: 'https://pub-100561ec884a4d388d7f6e389d4c3a87.r2.dev/frontrange.pmtiles?v=1',
-  phoenix: ''   // Phoenix uses live Maricopa tiles — no PMTiles file yet
+  phoenix: '',   // Phoenix uses live Maricopa tiles — no PMTiles file yet
+  // Texas StratMap 2026, all 13 counties, zoom 13–14 (built Dec 10 2026). Until the file is in the bucket the header read
+  // fails and DFW quietly stays on the StratMap image outlines and live county queries (see tilesFailed).
+  dfw: 'https://pub-100561ec884a4d388d7f6e389d4c3a87.r2.dev/dfw.pmtiles?v=1'
 };
+const TILES_STRICT = new Set(['dfw']);   // markets whose tile file may be missing: never draw a blank layer
+const tilesFailed = new Set();
 function tilesUrlFor(m){ try{ const v=(localStorage.getItem('wb_tiles_'+m)||'').trim(); return v || DEFAULT_TILES[m] || ''; }catch(e){ return DEFAULT_TILES[m] || ''; } }
 function currentTilesUrl(){ return tilesUrlFor(currentMarket); }
 function tileLibReady(){ return typeof protomapsL !== 'undefined' && !!(protomapsL && protomapsL.leafletLayer); }
-function useTiles(){ return !!currentTilesUrl() && tileLibReady(); }
+function useTiles(){ return !!currentTilesUrl() && tileLibReady() && !tilesFailed.has(currentMarket); }
 let pmLayer = null;
 function buildTileLayer(url, maxDataZoom){
   // PolygonSymbolizer draws FILL ONLY — outlines need a separate LineSymbolizer, or single
@@ -1209,6 +1214,12 @@ function refreshTileLayer(){
         console.log('[tiles] header — minZoom:', h && h.minZoom, 'maxZoom:', mz);
         if(!built && !pmLayer){ pmLayer = buildTileLayer(url, mz); built = true; }
       }).catch(e=>{
+        if(TILES_STRICT.has(currentMarket)){
+          console.warn('[tiles] no tile file for', currentMarket, '— using live parcel data', e);
+          tilesFailed.add(currentMarket);
+          const m = mkt(); if(m.tileUrl && parcelsOn && !map.hasLayer(parcelTiles)) map.addLayer(parcelTiles);
+          loadParcels(); return;
+        }
         console.warn('[tiles] header read failed, defaulting maxDataZoom 16', e);
         if(!built && !pmLayer){ pmLayer = buildTileLayer(url, 16); built = true; }
       });
