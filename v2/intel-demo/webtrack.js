@@ -121,7 +121,9 @@
       const plan = s.level === 'plan';   // the site shows floor plans with "starting at" prices, not individual units
       const ready = pc && pc.days >= MIN_DAYS && pc.perWeek != null;
       const paceCell = plan ? g('Leasing pace', '—', '', 'needs a unit list; this site shows floor plans only') : ready
-        ? g('Leasing pace', pc.perWeek.toFixed(1), ' /wk', `${pc.leases} leased · ${pc.pending} pending${pc.capped ? ' · <span class="wbw-err">site caps units shown</span>' : ''}`)
+        ? (pc.confirmDays >= 30   // a month of confirmable reads: switch to leases per month (lease-up convention)
+          ? g('Leasing pace', (pc.leases / pc.confirmDays * 30.4).toFixed(1), ' /mo', `${pc.leases} leased · ${pc.pending} pending · ${(pc.perWeek).toFixed(1)}/wk${pc.capped ? ' · <span class="wbw-err">site caps units shown</span>' : ''}`)
+          : g('Leasing pace', pc.perWeek.toFixed(1), ' /wk', `${pc.leases} leased · ${pc.pending} pending · switches to /mo after 30 days${pc.capped ? ' · <span class="wbw-err">site caps units shown</span>' : ''}`))
         : g('Leasing pace', 'Building', '', `day ${Math.max(1, Math.round(days) + 1)} of ${MIN_DAYS} · needs two weeks of reads`);
       const rows = Object.keys(s.byBeds || {}).sort().map((k) => { const b = s.byBeds[k];
         return `<tr><td>${BEDS[k] || k + ' Bed'}</td><td class="num">${b.n}</td><td class="num">${b.sf ? Math.round(b.sf).toLocaleString('en-US') : '—'}</td><td class="num"><b>${psf(b.psf)}</b></td><td class="num">${money(b.rent)}</td><td class="num">${money(b.min)}</td></tr>`; }).join('');
