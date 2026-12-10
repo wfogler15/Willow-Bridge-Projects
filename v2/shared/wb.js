@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612102002');
+    add(ROOT + 'shared/wb-chrome.css?v=202612102003');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -377,6 +377,36 @@
     try { const { data } = await sb.schema('core').from('public_settings').select('value').eq('key', 'mapbox_token').maybeSingle(); return (data && data.value) || null; }
     catch (e) { return null; }
   })());
+  /* Mapbox roads and names drawn over imagery: one definition for Radar, Opportunities and Site Scout */
+  function mbLabelLayers() {
+    const LBL = { 'text-color': '#ffffff', 'text-halo-color': 'rgba(10,8,25,.82)', 'text-halo-width': 1.4, 'text-halo-blur': 0.4 };
+    const F = ['Open Sans Semibold', 'Arial Unicode MS Bold'];
+    return [
+      { id: 'mb-roads', type: 'line', source: 'mbst', 'source-layer': 'road', filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
+        paint: { 'line-color': 'rgba(255,255,255,.42)', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 1.4, 16, 3] } },
+      { id: 'mb-road-names', type: 'symbol', source: 'mbst', 'source-layer': 'road', minzoom: 12,
+        filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street'], true, false],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 13], 'text-letter-spacing': 0.02 }, paint: LBL },
+      { id: 'mb-poi', type: 'symbol', source: 'mbst', 'source-layer': 'poi_label', minzoom: 15, filter: ['<=', ['get', 'filterrank'], 2],
+        layout: { 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-max-width': 8 }, paint: { ...LBL, 'text-color': '#f3f0ff' } },
+      { id: 'mb-places', type: 'symbol', source: 'mbst', 'source-layer': 'place_label', filter: ['match', ['get', 'class'], ['settlement', 'settlement_subdivision'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 13, 15],
+          'text-transform': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 'uppercase', 'none'], 'text-letter-spacing': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 0.12, 0.01] }, paint: LBL },
+    ];
+  }
+  /* Full style for maplibre: Esri imagery plus (optionally) Mapbox roads and names. Site Scout uses it through
+     the maplibre-gl-leaflet layer so its Aerial and Hybrid look exactly like Radar and Opportunities. */
+  function satStyle(tok, labels) {
+    const st = { version: 8, sources: {
+      img: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
+      layers: [{ id: 'img', type: 'raster', source: 'img', paint: { 'raster-contrast': 0.08, 'raster-saturation': 0.1, 'raster-fade-duration': 200 } }] };
+    if (labels && tok) {
+      st.glyphs = 'https://api.mapbox.com/fonts/v1/mapbox/{fontstack}/{range}.pbf?access_token=' + tok;
+      st.sources.mbst = { type: 'vector', maxzoom: 16, attribution: '© Mapbox © OpenStreetMap', tiles: ['https://api.mapbox.com/v4/mapbox.mapbox-streets-v8/{z}/{x}/{y}.vector.pbf?access_token=' + tok] };
+      st.layers.push(...mbLabelLayers());
+    }
+    return st;
+  }
   async function mapboxLabels(map, opts = {}) {
     const tok = await mapboxToken(); if (!tok || !map) return false;
     const add = () => {
@@ -386,20 +416,7 @@
         map.addSource('mbst', { type: 'vector', maxzoom: 16, attribution: '© Mapbox © OpenStreetMap',
           tiles: ['https://api.mapbox.com/v4/mapbox.mapbox-streets-v8/{z}/{x}/{y}.vector.pbf?access_token=' + tok] });
         const before = opts.before && map.getLayer(opts.before) ? opts.before : undefined;
-        const LBL = { 'text-color': '#ffffff', 'text-halo-color': 'rgba(10,8,25,.82)', 'text-halo-width': 1.4, 'text-halo-blur': 0.4 };
-        const F = ['Open Sans Semibold', 'Arial Unicode MS Bold'];
-        [
-          { id: 'mb-roads', type: 'line', source: 'mbst', 'source-layer': 'road', filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
-            paint: { 'line-color': 'rgba(255,255,255,.42)', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 1.4, 16, 3] } },
-          { id: 'mb-road-names', type: 'symbol', source: 'mbst', 'source-layer': 'road', minzoom: 12,
-            filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street'], true, false],
-            layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 13], 'text-letter-spacing': 0.02 }, paint: LBL },
-          { id: 'mb-poi', type: 'symbol', source: 'mbst', 'source-layer': 'poi_label', minzoom: 15, filter: ['<=', ['get', 'filterrank'], 2],
-            layout: { 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-max-width': 8 }, paint: { ...LBL, 'text-color': '#f3f0ff' } },
-          { id: 'mb-places', type: 'symbol', source: 'mbst', 'source-layer': 'place_label', filter: ['match', ['get', 'class'], ['settlement', 'settlement_subdivision'], true, false],
-            layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 13, 15],
-              'text-transform': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 'uppercase', 'none'], 'text-letter-spacing': ['case', ['==', ['get', 'class'], 'settlement_subdivision'], 0.12, 0.01] }, paint: LBL },
-        ].forEach((l) => map.addLayer(l, /symbol/.test(l.type) ? undefined : before));
+        mbLabelLayers().forEach((l) => map.addLayer(l, /symbol/.test(l.type) ? undefined : before));
         if (map.getLayer('ref')) map.setLayoutProperty('ref', 'visibility', 'none');
         let failed = false;
         map.on('error', (e) => {
@@ -692,5 +709,5 @@
   }
 
   window.WB = { sb, ready, band, marketToggle, fig, strip: () => loadStrip(), propertyHistory, closeHistory, marketLabel: (id) => (MARKETS.find((m) => m.id === id) || {}).short || (id ? id[0].toUpperCase() + id.slice(1) : id),
-    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, mapControls, getBase, setBase, get markets() { return MARKETS; } };
+    marketCenter: (id) => (MARKETS.find((m) => m.id === id) || {}).center || null, fetchAll, toast, esc, fmt, median, ROOT, SB_URL, getMarket, setMarket, activeMarket, showMarket, mapboxToken, mapboxLabels, mapControls, satStyle, getBase, setBase, get markets() { return MARKETS; } };
 })();

@@ -693,6 +693,7 @@ function syncHybridRaster(force){
   if(currentBM!=='hybrid' && !force) return;
   if(_vectorLayer && map.hasLayer(_vectorLayer)) return;
   if(typeof _mbHybrid!=='undefined' && _mbHybrid && map.hasLayer(_mbHybrid)) return;
+  if(typeof _gl!=='undefined' && _gl && map.hasLayer(_gl)) return;
   const regional = map.getZoom() < 13;
   [basemaps.roads, basemaps.labels, basemaps.cleanLabels].forEach(l=>map.removeLayer(l));
   if(regional) basemaps.cleanLabels.addTo(map);
@@ -752,14 +753,30 @@ function mapboxStreetsLayer(){
   }
   return null;
 }
+// Hybrid on the GPU: a MapLibre layer inside Leaflet with the shared style (Esri imagery + Mapbox roads and names),
+// so Site Scout matches Radar and Opportunities without the freeze. Falls back to Esri rasters if anything is missing.
+let _gl=null, _glTok, _glOff=false;
+function glHybrid(){
+  if(_glOff || typeof L.maplibreGL!=='function' || !window.maplibregl || !(window.WB && WB.satStyle && WB.mapboxToken)) return null;
+  if(_gl) return _gl;
+  if(_glTok===undefined){ _glTok=null; WB.mapboxToken().then(t=>{ _glTok=t||''; if(!t) _glOff=true; if(currentBM==='hybrid') applyBasemap('hybrid'); }); return null; }
+  if(!_glTok) return null;
+  try{
+    _gl = L.maplibreGL({ style: WB.satStyle(_glTok, true), attributionControl:false, preserveDrawingBuffer:true, interactive:false });
+  }catch(e){ console.warn('[hybrid] MapLibre layer failed, using Esri', e); _glOff=true; _gl=null; }
+  return _gl;
+}
 function applyBasemap(bm){
   [basemaps.aerial, basemaps.labels, basemaps.roads, basemaps.cleanLabels, basemaps.streets, basemaps.streetsLabels].forEach(l=>map.removeLayer(l));
   if(_mbStreets) map.removeLayer(_mbStreets);
   if(_mbHybrid) map.removeLayer(_mbHybrid);
+  if(_gl && map.hasLayer(_gl)) map.removeLayer(_gl);
   if(_vectorLayer) map.removeLayer(_vectorLayer);
   if(_streetsVec) map.removeLayer(_streetsVec);
   if(bm==='aerial') basemaps.aerial.addTo(map);
   else if(bm==='hybrid'){
+    const gl = glHybrid();
+    if(gl){ gl.addTo(map); map.getContainer().classList.add('hybrid-mode'); currentBM = bm; return; }
     basemaps.aerial.addTo(map);
     const mh = mapboxHybridLayer();
     const vl = mh || buildVectorLayer();
