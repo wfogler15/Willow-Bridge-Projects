@@ -721,3 +721,5 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .fp-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px var(--pad,20px) 26px;color:#1D1247;font-size:13px}
 .fp-empty[hidden]{display:none}
 .fp-empty span{color:#6b6880;max-width:560px;line-height:1.5}
+.fp-empty .fp-btn{margin-top:4px;background:#432890;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:500 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+.fp-empty .fp-btn:hover{background:#1D1247}

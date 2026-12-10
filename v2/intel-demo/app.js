@@ -12827,7 +12827,7 @@ async function initPropertyModalMap(p) {
 function wbFloorPlansHtml(p) {
   if (!Array.isArray(p.floorplans) || !p.floorplans.length) {
     const can = (() => { try { return !window.wbCsCanEdit || window.wbCsCanEdit(); } catch (e) { return true; } })();
-    return `<div class="fp-table fp-empty"${window.__wbFullMix ? '' : ' hidden'}><b>No floor plans loaded for this property yet.</b><span>Copy the property's Unit Mix page from CoStar and paste it into the property's edit view. Every floor plan comes in with its size, units, rents and concessions.</span>${can ? '<button type="button" class="modal-btn" onclick="toggleEditMode()">Edit and paste from CoStar</button>' : ''}</div>`;
+    return `<div class="fp-table fp-empty"${window.__wbFullMix ? '' : ' hidden'}><b>No floor plans loaded for this property yet.</b><span>Copy the property's Unit Mix page from CoStar and paste it into the property's edit view. Every floor plan comes in with its size, units, rents and concessions.</span>${can ? '<button type="button" class="fp-btn" onclick="toggleEditMode()">Edit and paste from CoStar</button>' : ''}</div>`;
   }
   const fps = p.floorplans.slice().sort((a, b) => (a.b - b.b) || ((a.sf || 0) - (b.sf || 0)));
   const tot = fps.reduce((t, x) => t + (x.u || 0), 0);
