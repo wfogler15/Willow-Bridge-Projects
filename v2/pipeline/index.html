@@ -40,7 +40,8 @@ html,body{height:100%;margin:0;background:#0f0c1d;color:var(--text);font-family:
 #map{position:fixed;inset:0;background:#0f0c1d}
 #scrim{display:none}
 #veil{position:fixed;inset:0;pointer-events:none;background:#0f0c1d;opacity:0;transition:opacity 1.4s ease}
-#veil.dim{opacity:.25}
+#veil.dim{opacity:0}
+#veil{display:none !important}   /* no purple film over the map (Will, Dec 10) */
 
 /* the panel: fixed card, inner scroller, progress bar pinned at its foot */
 #panel{position:fixed;left:var(--gap);top:var(--gap);max-height:calc(100% - var(--gap) * 2);width:var(--panel);
@@ -679,7 +680,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101949"></script>
+<script src="../shared/wb.js?v=202612101951"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");

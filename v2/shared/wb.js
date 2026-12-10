@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101949');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101951');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -575,7 +575,7 @@
   const THUMB = {
     aerial: `url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${TH.z}/${TH.y}/${TH.x})`,
     hybrid: `url(https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${TH.z}/${TH.y}/${TH.x}), url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${TH.z}/${TH.y}/${TH.x})`,
-    streets: `url(https://a.basemaps.cartocdn.com/rastertiles/voyager/${TH.z}/${TH.x}/${TH.y}.png)`,
+    streets: `url(https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${TH.z}/${TH.y}/${TH.x})`,
   };
   const ICON_LAYERS = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.5 2.5 6.5 10 10.5l7.5-4L10 2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m2.5 10 7.5 4 7.5-4M2.5 13.5l7.5 4 7.5-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
@@ -606,9 +606,9 @@
       if (map.getSource('streets')) return;
       const tok = await mapboxToken();
       const tiles = tok ? ['https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=' + tok]
-        : ['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png'];
+        : ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'];
       try {
-        map.addSource('streets', { type: 'raster', tiles, tileSize: tok ? 512 : 256, maxzoom: tok ? 22 : 20, attribution: tok ? '© Mapbox © OpenStreetMap' : '© OpenStreetMap © CARTO' });
+        map.addSource('streets', { type: 'raster', tiles, tileSize: tok ? 512 : 256, maxzoom: tok ? 22 : 20, attribution: tok ? '© Mapbox © OpenStreetMap' : '© Esri' });
         map.addLayer({ id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }, map.getLayer('ref') ? 'ref' : undefined);
       } catch (e) { console.warn('[map] streets', e); }
     }
