@@ -111,6 +111,21 @@
   /* maps fill the screen between the bars */
   #view-submarkets .map-container, #view-submarkets .mm-wrap, #view-submarkets #market-map, #view-submarkets .mmgl { height: calc(100dvh - 210px - env(safe-area-inset-bottom)) !important; min-height: 380px !important; }
 
+  /* YOC matrix: header stacks, legend runs across, the table scrolls sideways with the page */
+  #view-yoc .yx-card-head { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
+  #view-yoc .yx-card-head > div:first-child { width: 100% !important; min-width: 0 !important; }
+  #view-yoc .yx-title-line { flex-wrap: wrap !important; gap: 8px !important; }
+  #view-yoc .yx-title-line select, #view-yoc .yx-title-line .yx-pick, #view-yoc .yx-title-line button { max-width: 100%; }
+  #view-yoc .yoc-legend { flex-direction: row !important; align-items: center !important; width: 100% !important; gap: 8px !important; height: auto !important; }
+  #view-yoc .yoc-legend-row { flex-direction: row !important; height: auto !important; width: 100% !important; }
+  #view-yoc .yx-expand { display: none !important; }
+  #view-yoc .yoc-table-scroll { max-height: none !important; overflow-x: auto !important; overflow-y: visible !important; }
+  #view-yoc .yoc-table tbody td.yoc-submarket, #view-yoc .yoc-table thead th:first-child { min-width: 128px !important; max-width: 140px !important; white-space: normal !important; }
+  #view-yoc .yoc-table tbody td.yoc-cell { min-width: 92px !important; height: 50px !important; }
+  #view-yoc .yx-filterbar { flex-wrap: wrap !important; }
+  #view-yoc .yx-filterbar select { min-width: 0 !important; width: 100% !important; }
+  #view-yoc .yx-grid { grid-template-columns: minmax(0, 1fr) !important; }
+
   /* comp sets */
   .csx-kpis, .csx-blks, .csx-ygrid, .csx-sc2grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .csx-navbar { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
@@ -211,33 +226,54 @@
   #view-salecomps .sc-table-wrap, #view-properties .table-scroll, #view-properties .px-table-wrap { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
   .px-sum { flex-wrap: wrap !important; gap: 8px 16px !important; }
   .px-sum > * { white-space: nowrap; }
-  /* on the go: exports stay on desktop */
-  .wbi-hero .wbi-acts { display: none !important; }
+  /* on the go: no export or download buttons anywhere on the phone */
+  .wbi-hero .wbi-acts, .yx-exp, .yx-exp-btn, #overview-report-btn, .csx-xlsx, .csx-pdf, .csx-umsx, .wbm-hide, [id*="export" i]:is(button, a), [class*="export" i]:is(button, a) { display: none !important; }
 
   /* map tools sit to the right of the zoom buttons */
   .mmgl-tools, .mmx-tools { left: 56px !important; right: 8px !important; flex-wrap: wrap; }
   .mm-legend, .mmx-legend { transform: scale(.88); transform-origin: left bottom; }
 
-  /* ---------- property / sale cards and other modals: full screen ---------- */
-  #modal, #sc-modal, .modal-backdrop { padding: 0 !important; align-items: stretch !important; }
-  #modal .modal, #modal-content, #sc-modal-content, .modal-backdrop > .modal {
-    width: 100vw !important; max-width: 100vw !important; min-width: 0 !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important; }
-  #modal-content .pcx-head, #sc-modal-content .pcx-head { padding: calc(14px + env(safe-area-inset-top)) 16px 16px !important; }
+  /* ---------- cards and dialogs: bottom sheets ----------
+     Slide up from the bottom, rounded top, a grab bar to swipe down, the page dimmed behind. The full property page is separate (below). */
+  #modal:not(.prop-page), #sc-modal, #cp-modal, #cm-modal, .yx-modal, .csx-modal { padding: 0 !important; align-items: flex-end !important; justify-content: stretch !important; place-items: end stretch !important; }
+  #modal:not(.prop-page) > #modal-content, #sc-modal > #sc-modal-content, #cp-modal > .modal, #cm-modal > .modal, .yx-modal > .yx-modal-card, .csx-modal > * {
+    width: 100vw !important; max-width: 100vw !important; min-width: 0 !important; height: auto !important; max-height: 92dvh !important; margin: 0 !important;
+    border-radius: 18px 18px 0 0 !important; border: 0 !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom) !important;
+    animation: wbm-up .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(29,18,71,.25) !important; position: relative; }
+  #modal:not(.prop-page) > #modal-content::before, #sc-modal > #sc-modal-content::before, #cp-modal > .modal::before, #cm-modal > .modal::before, .yx-modal > .yx-modal-card::before, .csx-modal > *::before {
+    content: ''; position: sticky; top: 0; display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); margin: 0 auto -5px; z-index: 5; transform: translateY(7px); }
+  .yx-modal > .yx-modal-card::before, #cp-modal > .modal::before, #cm-modal > .modal::before, .csx-modal > *::before { background: #D6D1E6; }
+  @keyframes wbm-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .wbm-drag { transition: none !important; }
+  #modal-content .pcx-head, #sc-modal-content .pcx-head { padding: 22px 16px 16px !important; }
+  #modal-content .modal-title, #sc-modal-content .modal-title { font-size: 21px !important; }
   html #modal-content .modal-header, html #sc-modal-content .modal-header { flex-wrap: wrap !important; align-items: flex-start !important; gap: 10px !important; }
   html #modal-content .modal-header > div:first-child, html #sc-modal-content .modal-header > div:first-child { order: 2; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
-  html #modal-content .modal-header > .modal-actions, html #sc-modal-content .modal-header > .modal-actions { order: 1; width: 100%; justify-content: flex-end !important; }
+  html #modal-content .modal-header > .modal-actions, html #sc-modal-content .modal-header > .modal-actions { order: 1; width: 100%; justify-content: flex-end !important; flex-wrap: nowrap; gap: 6px; }
   html #modal-content .modal-header .badge, html #modal-content .modal-header .csx-mtag, html #sc-modal-content .modal-header .badge { white-space: nowrap !important; }
   html #modal-content .modal-header > div:first-child > div, html #sc-modal-content .modal-header > div:first-child > div { flex-wrap: wrap; }
-  #modal-content .modal-title, #sc-modal-content .modal-title { font-size: 22px !important; }
-  #modal-content .modal-actions, #sc-modal-content .modal-actions { flex-wrap: wrap; gap: 6px; }
-  html body #modal-content .pcg, html body #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px 12px !important; }
+  html body #modal-content .pcg, html body #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px 14px !important; padding: 16px !important; }
   html body #modal-content .pcg-c, html body #sc-modal-content .pcg-c { border: 0 !important; padding: 0 !important; }
   #modal-content .pc-grid, #sc-modal-content .pc-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
-  #modal-content .modal-body, #sc-modal-content .modal-body { padding: 12px 10px calc(24px + env(safe-area-inset-bottom)) !important; }
+  #modal-content .modal-body, #sc-modal-content .modal-body { padding: 12px 10px 24px !important; }
   #modal-content .unit-mix-table, #sc-modal-content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  #sc-modal-map, #modal-content .pc-map { height: 260px !important; min-height: 260px !important; }
+  #sc-modal-map { height: 240px !important; min-height: 240px !important; flex: none !important; }
+  .yx-modal-head { padding: 22px 16px 12px !important; position: sticky; top: 0; background: #fff; z-index: 4; }
+  .yx-modal-body { padding: 4px 6px 16px !important; overflow: visible !important; }
+  .yx-modal td, .yx-modal th { padding: 10px 8px !important; font-size: 12.5px !important; }
+  /* menus and pickers inside cards open as sheets too */
+  .px-pop { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: auto !important; max-width: none !important; max-height: 70dvh; overflow-y: auto; border-radius: 18px 18px 0 0 !important; padding-bottom: calc(14px + env(safe-area-inset-bottom)) !important; z-index: 9700 !important; box-shadow: 0 -10px 40px rgba(29,18,71,.25) !important; animation: wbm-up .24s cubic-bezier(.2,.8,.2,1); }
+  .modal-menu { position: fixed !important; left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; width: auto !important; border-radius: 14px !important; z-index: 10050 !important; }
+  .modal-menu .modal-menu-item { padding: 14px 16px !important; font-size: 15px !important; }
 
   /* full property page sits under the app bar, above the tab bar */
+  html body #modal.prop-page #modal-content .pcg, html body #modal.prop-page #modal-content .pcg.pcg4 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 18px 14px !important; padding: 18px 16px !important; }
+  html body #modal.prop-page #modal-content .pcg > .pcg-c { border: 0 !important; padding: 0 !important; grid-column: auto !important; }
+  html body #modal.prop-page .pc-crumbs > :not(:first-child):not(.pc-crright) { display: none !important; }
+  html body #modal.prop-page .pc-crumbs { display: flex !important; align-items: center !important; justify-content: space-between !important; margin-bottom: 10px; }
+  html body #modal.prop-page .pc-crright { display: flex; gap: 6px; }
+  html body #modal.prop-page .pc-stack { display: flex; flex-direction: column; gap: 12px; padding: 12px 10px 0; }
+  html body #modal.prop-page .pc-stack > .pc-sec { margin: 0 !important; border-radius: 14px !important; overflow: hidden; }
   #modal.prop-page { inset: var(--shell-top, 52px) 0 0 0 !important; padding: 0 !important; }
   #modal.prop-page #modal-content.pcx { width: 100% !important; margin: 0 !important; height: auto !important; max-height: none !important; padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
   #modal.prop-page .pcx-head { padding: 16px !important; border-radius: 0 !important; }

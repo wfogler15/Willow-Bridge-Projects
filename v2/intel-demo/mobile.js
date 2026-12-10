@@ -63,6 +63,37 @@
     if (window.wbShellFit) window.wbShellFit();
     return true;
   }
+  // no export / download buttons on the phone: anything labelled that way is hidden (desktop keeps them)
+  const EXP = /^\s*[↓⤓⬇]?\s*(export|download)\b/i;
+  function hideExports(root) {
+    if (!mq.matches) return;
+    (root || document).querySelectorAll('button, a[role="button"], a.btn, a[download]').forEach((b) => { if (!b.classList.contains('wbm-hide') && EXP.test(b.textContent || '')) b.classList.add('wbm-hide'); });
+  }
+  new MutationObserver(() => { clearTimeout(hideExports.t); hideExports.t = setTimeout(() => hideExports(), 120); }).observe(document.documentElement, { childList: true, subtree: true });
+
+  // swipe a bottom sheet down to close it
+  const SHEETS = '#modal:not(.prop-page) > #modal-content, #sc-modal > #sc-modal-content, #cp-modal > .modal, #cm-modal > .modal, .yx-modal > .yx-modal-card, .csx-modal > *';
+  let drag = null;
+  document.addEventListener('touchstart', (e) => {
+    if (!mq.matches) return;
+    const sh = e.target.closest && e.target.closest(SHEETS); if (!sh || sh.scrollTop > 0) return;
+    const y = e.touches[0].clientY, top = sh.getBoundingClientRect().top;
+    if (y - top > 90) return;   // only from the top strip (grab bar and header)
+    drag = { sh, y0: y, dy: 0 }; sh.classList.add('wbm-drag');
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (!drag) return; drag.dy = Math.max(0, e.touches[0].clientY - drag.y0); drag.sh.style.transform = `translateY(${drag.dy}px)`; }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!drag) return; const { sh, dy } = drag; drag = null; sh.classList.remove('wbm-drag');
+    if (dy > 110) {
+      const box = sh.parentElement;
+      const x = sh.querySelector('.modal-close, .yx-modal-x, .csx-x, [data-close], [aria-label="Close"]');
+      sh.style.transform = '';
+      if (box && box.id === 'modal' && typeof closeModal === 'function') closeModal();
+      else if (box && box.id === 'sc-modal' && typeof closeSaleCompModal === 'function') closeSaleCompModal();
+      else if (x) x.click(); else if (box) box.click();
+    } else { sh.style.transition = 'transform .2s'; sh.style.transform = ''; setTimeout(() => { sh.style.transition = ''; }, 220); }
+  });
+
   let n = 0; (function wait() { if (build() || ++n > 120) return; setTimeout(wait, 250); })();
   mq.addEventListener ? mq.addEventListener('change', () => { open(false); if (window.wbShellFit) window.wbShellFit(); }) : null;
 })();
