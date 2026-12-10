@@ -2053,4 +2053,4 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .sc-row:hover .sc-addbtn,.sc-addbtn:focus{opacity:1}
 .sc-addbtn:hover{background:#432890;color:#fff;border-color:#432890}
 /* Sale Comps page: table fills the window */
-#view-salecomps .sc-table-wrap{max-height:calc(100vh - 230px)!important;min-height:420px}
+#view-salecomps .sc-table-wrap{max-height:calc(100vh - 290px)!important;min-height:420px}
