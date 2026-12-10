@@ -346,7 +346,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101727"></script>
+<script src="../shared/wb.js?v=202612101737"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -457,6 +457,7 @@ const HCAT = {
   sale: ["Sale", "c-up", 70], land: ["Land sale", "c-up", 60],
   start: ["Started", "c-ok", 60], delivered: ["Delivered", "", 45], stalled: ["Stalled", "c-warn", 50], confirmed: ["Under construction", "c-mut", 15],
   new: ["New case", "", 35], note: ["Note", "", 40], agenda: ["Discuss", "", 45],
+  refi: ["Refi", "c-up", 55], news: ["Market news", "", 45], distress: ["Distress", "c-warn", 60],
 };
 const TAG = {"c-ok": "t-ok", "c-warn": "t-warn", "c-up": "t-up"};
 const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/[\s,;:.]+\S*$/, "") + "…" : s; };
@@ -881,7 +882,7 @@ function renderWeekCover(m, nav){
   const {items, shown} = weekItems(m), up = upcoming(m);
   const n = (...ks) => shown.filter(i => ks.includes(i.cat)).length;   /* agenda rows aren't counted as news */
   const sum = [[n("approved"), "approval"], [n("denied"), "denial"], [n("rec"), "recommendation"], [n("sale", "land"), "sale"], [n("start"), "start"], [n("delivered"), "delivery", "deliveries"],
-    [n("stalled"), "project stalled", "projects stalled"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
+    [n("stalled"), "project stalled", "projects stalled"], [n("refi"), "refinancing"], [n("distress"), "distress item"], [n("news"), "market news item"], [n("new"), "new case"], [n("note", "continued", "hearing", "confirmed"), "other item"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])).join(", ");
   const inv = items.filter(i => i.cat === "sale" && !i.hidden), vol = inv.reduce((t, i) => t + (i.c ? +i.c.sale_price || 0 : 0), 0);   /* a sale added by hand has no comp behind it */
   const dec = items.filter(i => i.cat === "approved" || i.cat === "denied").length;
   const nxt = week < curWeek;
@@ -1412,7 +1413,7 @@ function openAddItem(){
   d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgt" style="width:min(640px,100%)"><header><div><h2 id="dlgt">Add to the agenda</h2><p>' + esc(weekLabel()) + '. Pick a Radar project or old deal, or write a note for anything else: a big lease, a policy change, a deal you heard about.</p></div><button type="button" class="x" data-close aria-label="Close">×</button></header>'
     + '<div class="body"><fieldset><div class="grid">'
     + '<label><span>Market</span><select id="h_m">' + WB.markets.map(x => '<option value="' + esc(x.id) + '"' + (x.id === m0 ? " selected" : "") + ">" + esc(x.short) + "</option>").join("") + "</select></label>"
-    + '<label><span>Kind</span><select id="h_c">' + ["note", "approved", "denied", "sale", "land", "start", "delivered"].map(k => '<option value="' + k + '">' + HCAT[k][0] + "</option>").join("") + "</select></label><span></span>"
+    + '<label><span>Kind</span><select id="h_c">' + ["news", "sale", "refi", "land", "distress", "start", "delivered", "stalled", "approved", "denied", "note"].map(k => '<option value="' + k + '">' + HCAT[k][0] + "</option>").join("") + "</select></label><span></span>"
     + '<label class="full"><span>Radar project or old deal (optional)</span><input id="h_p" list="h_pl" placeholder="Start typing a name" autocomplete="off"><datalist id="h_pl">'
     + agPick(null).map(p => '<option value="' + esc(p.name) + '">' + esc("Radar · " + (TRACK_LABEL[p.track] || "") + " · " + MKT[p.market_id]) + "</option>").join("")
     + oldDeals(null).map(d => '<option value="' + esc(d.name) + '">' + esc("Old deal · " + MKT[d.market_id]) + "</option>").join("") + "</datalist></label>"
