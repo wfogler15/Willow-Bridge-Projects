@@ -92,6 +92,7 @@
   /* Trends: two cards per row, sparkline under the number */
   .tx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
   .tx-kpi { padding: 14px !important; min-width: 0; }
+  .tx-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tx-kbody { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
   .tx-kbody > * { max-width: 100%; }
   .tx-spark { width: 100% !important; max-width: none !important; min-width: 0 !important; height: 34px !important; }
