@@ -94,6 +94,8 @@
       const ORDER = ['mix', 'leaseup', 'website', 'after-website', 'realpage', 'trends', 'map', 'sales', 'owner', 'history', 'other'];
       const keys = ORDER.concat(Object.keys(byKey).filter((k) => !ORDER.includes(k)));
       const stage = document.createElement('div'); stage.className = 'pc-stage pc-stack'; body.appendChild(stage);
+      const hd = document.querySelector('#modal-content .pcx-head');
+      if (hd && !hd.querySelector('.pc-mback')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pc-mback'; b.setAttribute('aria-label', 'Back'); b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span>'; b.onclick = () => window.wbPropBack(); hd.prepend(b); }
       keys.forEach((k) => (byKey[k] || []).forEach((sec) => stage.appendChild(sec)));
       setTimeout(() => { try { const mm = document.querySelector('#prop-modal-map'); if (mm && mm.__gl) mm.__gl.resize(); if (mm && mm.__lmap) mm.__lmap.invalidateSize(); } catch (e) { /* no map */ } }, 60);
       return;
