@@ -542,14 +542,6 @@ html,body{background:#F3F2EF !important}
 .lyr input{width:14px;height:14px;margin:0;accent-color:#1D1247}
 .lyr i{width:9px;height:9px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(29,18,71,.3)}
 body.listing .lyr{display:none}
-.lyr-pop .maplibregl-popup-content{font:13px/1.4 var(--font);color:#1D1247;border-radius:8px;padding:10px 12px 10px;box-shadow:0 8px 24px rgba(16,10,40,.22)}
-.lyr-pop h4{margin:0 16px 1px 0;font-size:14px;font-weight:600}
-.lyr-pop p{margin:0 0 6px;color:#6E6886;font-size:12px}
-.lyr-pop .r{display:flex;justify-content:space-between;gap:14px;padding:2px 0;border-top:1px solid #EEECE8}
-.lyr-pop .r span{color:#6E6886}
-.lyr-pop .r b{font-weight:600;white-space:nowrap}
-.lyr-pop a{display:inline-block;margin-top:6px;color:#432890;font-weight:600;font-size:12px}
-.lyr-pop .maplibregl-popup-close-button{font-size:16px;color:#6E6886;padding:2px 6px}
 /* ---------- minimal direction: map mode is full bleed, the panel is a plain white column ---------- */
 :root{--side:0px !important;--g:0px !important;--pw:clamp(560px, 36vw, 700px) !important}   /* wide enough for full deal names (Will, Dec 10) */
 @media (max-width:900px){:root{--pw:100vw !important}}
@@ -687,7 +679,7 @@ html,body{background:#fff !important}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101944"></script>
+<script src="../shared/wb.js?v=202612101949"></script>
 <script>
 (async () => {
 const { sb, user } = await WB.ready("pipeline");
@@ -1409,7 +1401,7 @@ function initMap(){
         site:{type:"geojson", data:{type:"FeatureCollection", features:[]}}
       },
       layers:[
-        {id:"img", type:"raster", source:"img", paint:{"raster-brightness-max":0.86, "raster-saturation":-0.12, "raster-fade-duration":500}},
+        {id:"img", type:"raster", source:"img", paint:{"raster-contrast":0.08, "raster-saturation":0.1, "raster-fade-duration":500}},
         {id:"ref", type:"raster", source:"ref", paint:{"raster-opacity":0.55}},
         {id:"site-fill", type:"fill", source:"site", paint:{"fill-color":["match",["get","kind"],"land","#CCECC3","#C7C9FE"], "fill-opacity":0.2}},
         {id:"site-case", type:"line", source:"site", paint:{"line-color":"#1D1247", "line-width":5.5, "line-opacity":0.55}},
@@ -1420,7 +1412,7 @@ function initMap(){
   map.on("error", e => { if(e && e.sourceId === "img") fail("Satellite imagery is not loading. The slides still run; check the network connection."); });
   map.on("click", onMapClick);
   WB.mapboxLabels(map, {before: "site-fill"});
-  WB.mapControls(map, {before: "site-fill", mount: ".lyr"});  /* base map and Parcels sit at the top of the map layers box */
+  WB.mapControls(map, {before: "site-fill", parcelAt});  /* Layers button: base map gallery, Parcels and the comp layers */
   map.on("load", () => { if(ready){ camera(SLIDES[idx]); return; } ready = true; go(START); if(!START) loop(); });
   setTimeout(() => { if(!ready){ ready = true; go(START); if(!START) loop(); } }, 4000);
 }
@@ -2080,157 +2072,7 @@ if(la) setTimeout(() => setList(true), 0);
 { const q = new URLSearchParams(location.search); if(q.get("edit") === "1" && q.get("deal")) setTimeout(() => { const d = deals.find(x => x.id === q.get("deal")); if(d){ setList(true); openEditor(d); } }, 0); }
 
 /* ---------- comps layers on the map: investment sales, land sales, and property comps (rent, occupancy) ---------- */
-(function layers(){
-  const LAYERS = [
-    {id: "inv", label: "Investment sales", color: "#432890"},
-    {id: "land", label: "Land sales", color: "#2F6B3A"},
-    {id: "prop", label: "Property comps", color: "#8C8FE6"},
-  ];
-  const box = document.createElement("div"); box.className = "lyr";
-  box.innerHTML = '<div class="lyr-h">Comps on the map</div>' + LAYERS.map(l => '<label><input type="checkbox" data-l="' + l.id + '"><i style="background:' + l.color + '"></i>' + l.label + "</label>").join("");
-  document.body.appendChild(box);
-  const data = {}, E = WB.esc;
-  const n = v => v == null || v === "" || isNaN(+v) ? null : +v;
-  const M = v => v == null ? "–" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : "$" + Math.round(v / 1e3) + "K";
-  const dt = s => { if(!s) return ""; const [y, m, d] = s.split("-"); return +m + "/" + +d + "/" + y.slice(2); };
-  const fc = feats => ({type: "FeatureCollection", features: feats});
-  const pt = (lng, lat, props) => ({type: "Feature", geometry: {type: "Point", coordinates: [lng, lat]}, properties: props});
-
-  async function load(id){
-    if(data[id]) return data[id];
-    if(id === "prop"){
-      const rows = await WB.fetchAll("core", "properties", "id,name,address,units,year_built,status,class,star_rating,stories,style,developer,manager,wb_submarket,avg_unit_sf,lat,lng,rent_sf:attrs->avgAskingSF,rent_mo:attrs->avgAskingUnit,vac:attrs->vacancy,conc:attrs->concessions",
-        q => q.neq("kind", "land").not("lat", "is", null));
-      data[id] = fc(rows.filter(r => r.lat != null && r.lng != null).map(r => pt(+r.lng, +r.lat, {
-        id: r.id, name: r.name || r.address || "Property", address: r.address, units: r.units, yb: r.year_built, status: r.status,
-        cls: r.class, stars: r.star_rating, stories: r.stories, style: r.style, dev: r.developer, mgr: r.manager, sub: r.wb_submarket, asf: n(r.avg_unit_sf),
-        rsf: n(r.rent_sf), rmo: n(r.rent_mo), occ: n(r.vac) == null ? null : 100 - n(r.vac), conc: n(r.conc) == null ? null : n(r.conc) / 100 * 52})));
-    } else {
-      const rows = await WB.fetchAll("comps", "sale_comps", "id,name,address,city,comp_type,sale_date,sale_price,units,proposed_units,acres,year_built,price_per_unit,price_per_land_sf,price_per_sf,cap_rate,buyer,seller,broker,product_type,construction_type,submarket,lat,lng",
-        q => q.eq("comp_type", id === "inv" ? "investment" : "land").not("lat", "is", null));
-      data[id] = fc(rows.filter(r => r.lat != null && r.lng != null).map(r => pt(+r.lng, +r.lat, {
-        id: r.id, name: r.name || "Sale", address: r.address, city: r.city, date: r.sale_date, price: n(r.sale_price), units: r.units, pu: r.proposed_units, acres: n(r.acres), yb: r.year_built,
-        ppu: n(r.price_per_unit) ?? (n(r.sale_price) && (r.units || r.proposed_units) ? r.sale_price / (r.units || r.proposed_units) : null),
-        psf: n(r.price_per_land_sf) ?? (n(r.sale_price) && n(r.acres) ? r.sale_price / (r.acres * 43560) : null),
-        bsf: n(r.price_per_sf), cap: n(r.cap_rate), buyer: r.buyer, seller: r.seller, broker: r.broker, product: r.product_type, cons: r.construction_type, sub: r.submarket})));
-    }
-    return data[id];
-  }
-  function popupHtml(id, p){
-    const row = (k, v) => v == null || v === "" ? "" : '<div class="r"><span>' + k + "</span><b>" + v + "</b></div>";
-    const num = v => v == null ? null : (+v).toLocaleString("en-US");
-    if(id === "prop") return "<h4>" + E(p.name) + "</h4><p>" + E([p.address, p.style].filter(Boolean).join(" · ")) + "</p>"
-      + row("Asking rent / SF", p.rsf != null ? "$" + (+p.rsf).toFixed(2) : null) + row("Asking rent / month", p.rmo != null ? "$" + Math.round(p.rmo).toLocaleString("en-US") : null)
-      + row("Occupancy", p.occ != null ? (+p.occ).toFixed(1) + "%" : null) + row("Concessions", p.conc != null && p.conc > 0 ? (+p.conc).toFixed(1) + " wks free" : (p.conc === 0 ? "None" : null))
-      + row("Units", num(p.units)) + row("Built", p.yb) + row("Class", p.cls ? E(p.cls) + (p.stars ? " · " + p.stars + "-star" : "") : (p.stars ? p.stars + "-star" : null))
-      + row("Stories", num(p.stories)) + row("Avg unit SF", p.asf ? num(Math.round(p.asf)) : null) + row("Submarket", p.sub ? E(p.sub) : null)
-      + row("Developer", p.dev ? E(p.dev) : null) + row("Manager", p.mgr ? E(p.mgr) : null) + row("Status", p.status ? E(p.status) : null);
-    if(id === "land") return "<h4>" + E(p.name) + "</h4><p>" + E([p.city, p.address, dt(p.date)].filter(Boolean).join(" · ")) + "</p>"
-      + row("Price", M(p.price)) + row("Acres", p.acres != null ? (+p.acres).toFixed(2) : null) + row("Planned units", num(p.pu))
-      + row("Per door", p.ppu ? M(p.ppu) : null) + row("Per acre", p.price && p.acres ? M(p.price / p.acres) : null)
-      + row("Per land SF", p.psf ? "$" + (+p.psf).toFixed(2) : null) + row("Product", p.product ? E(p.product) : null)
-      + row("Seller", p.seller ? E(p.seller) : null) + row("Buyer", p.buyer ? E(p.buyer) : null) + row("Broker", p.broker ? E(p.broker) : null)
-      + '<a href="../comps/?comp=' + p.id + '">Open in Sale Comps</a>';
-    return "<h4>" + E(p.name) + "</h4><p>" + E([p.address || p.city, dt(p.date)].filter(Boolean).join(" · ")) + "</p>"
-      + row("Price", M(p.price)) + row("Per unit", p.ppu ? M(p.ppu) : null) + row("Per SF", p.bsf ? "$" + (+p.bsf).toFixed(0) : null)
-      + row("Cap rate", p.cap ? (+p.cap).toFixed(2) + "%" : null) + row("Units", num(p.units)) + row("Built", p.yb)
-      + row("Product", p.product ? E(p.product) : null) + row("Construction", p.cons ? E(p.cons) : null) + row("Submarket", p.sub ? E(p.sub) : null)
-      + row("Seller", p.seller ? E(p.seller) : null) + row("Buyer", p.buyer ? E(p.buyer) : null) + row("Broker", p.broker ? E(p.broker) : null)
-      + '<a href="../comps/?comp=' + p.id + '">Open in Sale Comps</a>';
-  }
-  /* ---------- parcel outlines for comps in view (looked up by point, cached in this browser) ---------- */
-  const PZ = 13, PKEY = "wb_comp_parcels_v1", on = new Set();
-  let PC = {}; try { PC = JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch(e){ PC = {}; }
-  let saveT = null, drawT = null, queue = [], busy = 0, hinted = false;
-  const savePC = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(PKEY, JSON.stringify(PC)); } catch(e){ /* storage full: keep in memory only */ } }, 800); };
-  const colorExpr = ["match", ["get", "t"], "inv", "#432890", "land", "#2F6B3A", "#8C8FE6"];
-  function ensureParcelLayers(map){
-    if(map.getSource("lyr-parcels")) return;
-    map.addSource("lyr-parcels", {type: "geojson", data: fc([])});
-    map.addLayer({id: "lyr-parcels-fill", type: "fill", source: "lyr-parcels", minzoom: 12, paint: {"fill-color": colorExpr, "fill-opacity": .14}});
-    map.addLayer({id: "lyr-parcels-line", type: "line", source: "lyr-parcels", minzoom: 12, paint: {"line-color": colorExpr, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 16, 2.2], "line-opacity": .95}});
-    map.on("click", "lyr-parcels-fill", e => {
-      const f = e.features && e.features[0]; if(!f) return;
-      const t = f.properties.t, src = data[t] && data[t].features.find(x => String(x.properties.id) === String(f.properties.id));
-      if(src) openPopup(map, t, src.geometry.coordinates, src.properties);
-    });
-    map.on("mouseenter", "lyr-parcels-fill", () => { map.getCanvas().style.cursor = "pointer"; });
-    map.on("mouseleave", "lyr-parcels-fill", () => { map.getCanvas().style.cursor = ""; });
-  }
-  function drawParcels(){
-    clearTimeout(drawT);
-    drawT = setTimeout(() => {
-      const map = window.__pmap; if(!map || !map.getSource("lyr-parcels")) return;
-      const feats = [];
-      on.forEach(t => (data[t] ? data[t].features : []).forEach(f => {
-        const c = PC[t + ":" + f.properties.id];
-        if(c) feats.push({type: "Feature", properties: {t, id: f.properties.id}, geometry: {type: "Polygon", coordinates: c}});
-      }));
-      map.getSource("lyr-parcels").setData(fc(feats));
-    }, 120);
-  }
-  function pump(){
-    while(busy < 4 && queue.length){
-      const job = queue.shift(); busy++;
-      parcelAt(job.lng, job.lat).then(r => {
-        PC[job.k] = r && r.coords ? r.coords.map(ring => ring.map(xy => [+xy[0].toFixed(6), +xy[1].toFixed(6)])) : 0;
-        savePC(); drawParcels();
-      }).catch(() => {}).finally(() => { busy--; pump(); });
-    }
-  }
-  function fetchInView(){
-    const map = window.__pmap; if(!map || !on.size) return;
-    if(map.getZoom() < PZ){ if(!hinted){ hinted = true; WB.toast("Zoom in to see comp parcels"); } return; }
-    const b = map.getBounds(), c = map.getCenter(), seen = new Set(queue.map(j => j.k));
-    const want = [];
-    on.forEach(t => (data[t] ? data[t].features : []).forEach(f => {
-      const [lng, lat] = f.geometry.coordinates, k = t + ":" + f.properties.id;
-      if(k in PC || seen.has(k) || !b.contains([lng, lat])) return;
-      want.push({k, lng, lat, d: (lng - c.lng) ** 2 + (lat - c.lat) ** 2});
-    }));
-    queue = queue.concat(want.sort((a, z) => a.d - z.d).slice(0, 60));
-    pump();
-  }
-  let popup = null;
-  function openPopup(map, id, coords, props){
-    if(popup) popup.remove();
-    popup = new maplibregl.Popup({closeButton: true, maxWidth: "280px", className: "lyr-pop"}).setLngLat(coords).setHTML(popupHtml(id, props)).addTo(map);
-  }
-  let moveHooked = false;
-  function onSet(id, v){ if(v) on.add(id); else { on.delete(id); queue = queue.filter(j => !j.k.startsWith(id + ":")); } drawParcels(); if(v) fetchInView(); }
-  async function toggle(id, show){
-    const map = window.__pmap; if(!map) return;
-    const src = "lyr-" + id;
-    if(!show){ if(map.getLayer(src)) map.setLayoutProperty(src, "visibility", "none"); onSet(id, false); return; }
-    const el = box.querySelector('[data-l="' + id + '"]'); el.disabled = true;
-    try {
-      const fcData = await load(id);
-      const add = () => {
-        if(!map.getSource(src)){
-          map.addSource(src, {type: "geojson", data: fcData});
-          ensureParcelLayers(map);
-          const L = LAYERS.find(l => l.id === id);
-          map.addLayer({id: src, type: "circle", source: src, paint: {
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, id === "prop" ? 2.5 : 3.5, 14, id === "prop" ? 6 : 8],
-            "circle-color": L.color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.2, "circle-opacity": .95}});
-          map.on("click", src, e => {
-            const f = e.features && e.features[0]; if(!f) return;
-            openPopup(map, id, f.geometry.coordinates, f.properties);
-          });
-          map.on("mouseenter", src, () => { map.getCanvas().style.cursor = "pointer"; });
-          map.on("mouseleave", src, () => { map.getCanvas().style.cursor = ""; });
-        } else map.setLayoutProperty(src, "visibility", "visible");
-        if(!moveHooked){ moveHooked = true; map.on("moveend", fetchInView); }
-        onSet(id, true);
-      };
-      await new Promise(ok => { const go = () => (map.style && map.style._loaded) ? ok() : setTimeout(go, 120); go(); });
-      add();
-      WB.toast(fcData.features.length.toLocaleString("en-US") + " " + LAYERS.find(l => l.id === id).label.toLowerCase() + " on the map");
-    } catch(err){ WB.toast(err.message || String(err)); el.checked = false; }
-    el.disabled = false;
-  }
-  box.addEventListener("change", e => { const c = e.target.closest("[data-l]"); if(c) toggle(c.dataset.l, c.checked); });
-})();
+/* comps layers now live in the shared map control (WB.mapControls in shared/wb.js) */
 
 /* render the first slide as soon as the data is in; the satellite basemap catches up and camera() fires on its load */
 ready = true; go(START); if(!START) loop();
