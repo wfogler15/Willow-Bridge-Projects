@@ -19731,6 +19731,7 @@ function txRenderBoard() {
   renderTrends = function () {
     populateTrendsSubmarketPicker(); attachTrendsHandlers();
     txRender();
+    try { renderTrendsHeatmap(); } catch (e) { console.warn('[heatmap]', e); }   // the heatmap doesn't depend on the comp set; draw it on every route in
   };
   window.__txLegacyRenderTrends = legacyRender;
 })();
