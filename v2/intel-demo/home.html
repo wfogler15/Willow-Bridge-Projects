@@ -13,7 +13,7 @@
 
 <title>Markets · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612100500">
+<link rel="stylesheet" href="shared/wb.css?v=202612100504">
 <style>
   .page{max-width:1400px}
   /* ---------- top row: regions + settings ---------- */
@@ -234,8 +234,8 @@
   }
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
-<script src="shared/wb.js?v=202612100500"></script>
-<script src="access.js?v=202612100500"></script>
+<script src="shared/wb.js?v=202612100504"></script>
+<script src="access.js?v=202612100504"></script>
 </head>
 <body>
 <main class="page">
@@ -574,8 +574,8 @@
 
   // ---------- Settings ----------
   const panel = document.getElementById('st'), scrim = document.getElementById('st-scrim');
-  let tab = editsAny ? 'data' : 'people', dirty = false;
-  const TABS = [editsAny && ['data', 'Data'], isAdmin && ['regions', 'Regions'], ['people', 'People and access'], ['account', 'Account']].filter(Boolean);
+  let tab = editsAny ? 'data' : isAdmin ? 'people' : 'account', dirty = false;
+  const TABS = [editsAny && ['data', 'Data'], isAdmin && ['regions', 'Regions'], isAdmin && ['people', 'People and access'], ['account', 'Account']].filter(Boolean);   // Regions and People and access: admins only
   function openSettings() {
     panel.hidden = scrim.hidden = false;
     requestAnimationFrame(() => { panel.classList.add('on'); scrim.classList.add('on'); });
@@ -607,6 +607,7 @@
             <div class="lk">${m.config && m.config.pending ? '<a href="upload.html">Load data</a>' : `<a href="upload.html?market=${encodeURIComponent(m.id)}">Refresh data</a><a href="setup.html?market=${encodeURIComponent(m.id)}">Submarkets &amp; product types</a>`}</div>`).join('')}</div>` : ''}</div>`;
       return;
     }
+    if (tab === 'people' && !isAdmin) tab = 'account';
     if (tab === 'people') {
       bd.innerHTML = `<div class="hset-sec"><h3>People and access</h3><div id="wb-access"></div></div>`;
       window.__WBA_REGIONS = Object.fromEntries(markets.map((m) => [m.id, regionOf(m) === OTHER ? '' : regionOf(m)]));

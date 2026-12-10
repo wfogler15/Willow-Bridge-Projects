@@ -186,10 +186,16 @@
   function paint(box) { box.innerHTML = html(); if (lines) wire(box); }
 
   /** Called by renderSettingsModal() after it draws; fills the People and access section. */
+  // Dec 10: only admins see People and access at all; everyone else never sees the section (the database already
+  // limits non-admins to their own access lines, this keeps the screen out of sight too)
+  const hideFor = (box) => { const t = box.previousElementSibling; if (t && t.classList.contains('detail-section-title')) t.remove(); const sec = box.closest('.hset-sec'); (sec || box).remove(); };
   window.wbRenderAccess = async function () {
     const box = document.getElementById('wb-access'); if (!box) return;
-    paint(box);
-    try { await load(); } catch (e) { box.innerHTML = `<p class="wba-lead" style="color:var(--negative)">Couldn't load the access list: ${esc(e.message || e)}</p>`; return; }
-    const now = document.getElementById('wb-access'); if (now) paint(now);
+    box.style.visibility = 'hidden';
+    try { await load(); } catch (e) { hideFor(box); return; }
+    const now = document.getElementById('wb-access'); if (!now) return;
+    if (!isAdmin()) { hideFor(now); return; }
+    now.style.visibility = ''; paint(now);
   };
+  window.wbIsAccessAdmin = async () => { try { await load(); } catch (e) { return false; } return isAdmin(); };
 })();
