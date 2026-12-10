@@ -13,7 +13,7 @@
 
 <title>Markets · Market Intel Demo · Willow Bridge</title>
 <link rel="icon" href="shared/wb-mark.png">
-<link rel="stylesheet" href="shared/wb.css?v=202612100456">
+<link rel="stylesheet" href="shared/wb.css?v=202612100458">
 <style>
   .page{max-width:1400px}
   /* ---------- top row: regions + settings ---------- */
@@ -188,6 +188,12 @@
     .ml .c-ex,.ml .c-sd,.ml .c-rf,.ml-grp{display:none}
     .ml-head h2{display:block}
   }
+  @media (max-width:900px){
+    .wb-nav .brand{gap:8px;text-decoration:none}
+    .wb-nav .brand span{display:flex!important;flex-direction:column;font:700 0/1.05 Inter,Aptos,system-ui,sans-serif;color:#1D1247;white-space:nowrap}
+    .wb-nav .brand span::before{content:'Willow Bridge';font:600 9.5px/1.2 Inter,Aptos,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D7994}
+    .wb-nav .brand span::after{content:'Market Intel';font:700 15.5px/1.05 Inter,Aptos,system-ui,sans-serif;letter-spacing:-.01em;color:#1D1247}
+  }
   @media (max-width:720px){
     .hm-hero,.hm-hero.two{padding:26px 22px;display:block}
     .hm-ctl{margin-top:16px}
@@ -225,8 +231,8 @@
   }
 </style>
 <script src='vendor/supabase-0b460f03.js'></script>
-<script src="shared/wb.js?v=202612100456"></script>
-<script src="access.js?v=202612100456"></script>
+<script src="shared/wb.js?v=202612100458"></script>
+<script src="access.js?v=202612100458"></script>
 </head>
 <body>
 <main class="page">
@@ -235,7 +241,6 @@
     <button class="hm-gear" id="hm-gear" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 1.8v2.3M10 15.9v2.3M1.8 10h2.3M15.9 10h2.3M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6"/></svg><span>Settings</span></button>
   </div>
   <section class="hm-hero" id="hm-hero">
-    <div class="hm-eyebrow">Willow Bridge Market Intel</div>
     <h1>Markets</h1>
     <p class="lead">&nbsp;</p>
   </section>
@@ -391,7 +396,7 @@
     // two columns: who and what on the left, the RealPage chart filling the right
     const hero = document.getElementById('hm-hero');
     hero.classList.toggle('two', !!chart);
-    hero.innerHTML = `${ARCS}<div class="hm-left"><div class="hm-eyebrow hm-brand"><img src="shared/wb-mark.png" alt="">Willow Bridge Market Intel</div><h1>${esc(regionTitle(region))}</h1><p class="lead">${esc(lead || 'No markets yet')}</p>
+    hero.innerHTML = `${ARCS}<div class="hm-left"><h1>${esc(regionTitle(region))}</h1><p class="lead">${esc(lead || 'No markets yet')}</p>
       ${stamps(lv)}
       ${chart ? `<div class="hm-ctl"><div class="hc-leg" id="hc-leg"></div></div>` : ''}</div>
       ${chart ? `<div class="hc"><div class="hc-top"><div class="hc-t">RealPage · ${metric === 'yR' ? 'Effective rent growth by year' : 'Occupancy by year'}<small>Each market’s metro. Solid is actual, dashed is RealPage’s forecast.</small></div>
