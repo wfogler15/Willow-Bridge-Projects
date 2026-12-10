@@ -474,7 +474,8 @@
       tip.style.top = (r.top - box.top + 8) + 'px'; tip.style.opacity = 1;
     };
     hit.style.touchAction = 'pan-y';
-    hit.onpointerleave = hit.onpointercancel = () => { tip.style.opacity = 0; guide.setAttribute('opacity', 0); };
+    hit.onpointerleave = hit.onpointercancel = (e) => { if (e && e.pointerType === 'touch') return;   // on a phone the values stay up after the tap
+      tip.style.opacity = 0; guide.setAttribute('opacity', 0); };
   }
   let rsz; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (chartMs.length) drawChart(chartMs, true); }, 120); });
   const COLS = [['name', 'Market', ''], ['psf', 'Asking', 'c-ask'], ['occ', 'Occupancy', 'c-occ'], ['exU', 'Existing', 'c-ex'], ['ucPct', 'Under construction', 'c-uc'], ['rpHist', 'Rent growth<br>actual', 'c-rp'], ['rpFc', 'Rent growth<br>forecast', 'c-rf'], ['rpNet', 'Demand vs supply<br>forecast', 'c-sd']];
