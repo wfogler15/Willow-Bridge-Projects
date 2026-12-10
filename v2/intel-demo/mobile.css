@@ -19,10 +19,16 @@
   .wbs-search input { font-size: 16px !important; min-width: 0; }   /* 16px stops iOS zooming in on focus */
   .wbs-search kbd { display: none !important; }
   .wbs-list { position: fixed !important; left: 8px !important; right: 8px !important; top: calc(56px + env(safe-area-inset-top)) !important; width: auto !important; max-height: 70vh; }
-  .wb-nav .wbi-acts { gap: 2px !important; flex: none; }
-  .wb-nav .wbi-acts button, .wb-nav .wbi-navacts > button { font-size: 0 !important; letter-spacing: 0 !important; padding: 0 !important; width: 38px; min-width: 38px; height: 38px; justify-content: center; border: 0 !important; background: none !important; }
-  .wb-nav .wbi-acts button svg, .wb-nav .wbi-navacts > button svg { width: 19px !important; height: 19px !important; margin: 0 !important; }
-  .wb-nav .wbi-acts button:not(:has(svg))::before { content: '⚙'; font-size: 18px; color: #1D1247; }
+  .wb-nav .brand { flex: none !important; width: 30px !important; margin: 0 2px !important; }
+  .wb-nav .right, .wb-nav .wbi-navacts { flex: 1 1 auto !important; min-width: 0 !important; display: flex !important; justify-content: flex-start !important; }
+  .wb-nav .wbs-search { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; padding: 0 10px !important; }
+  .wb-nav .wbs-search input { display: block !important; flex: 1 1 auto; width: 100% !important; }
+  .wb-nav .wbi-acts { flex: 0 0 auto !important; width: auto !important; gap: 0 !important; margin-left: 4px !important; }
+  .wb-nav #overview-report-btn { display: none !important; }
+  .wb-nav #settings-btn { font-size: 0 !important; width: 40px !important; min-width: 40px !important; height: 40px !important; padding: 0 !important; border: 0 !important; background: none !important; justify-content: center !important; }
+  .wb-nav #settings-btn > * { display: none !important; }
+  .wb-nav #settings-btn::before { content: ''; width: 21px; height: 21px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231D1247' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E"); }
+  .wbs-gear-menu { right: 0 !important; }
   .wb-strip { display: none !important; }
 
   /* ---------- drawer (the old left rail) ---------- */
@@ -62,6 +68,12 @@
   .wbi-hero-kpis { margin-top: 14px !important; padding-top: 14px !important; }
   .wbi-hero-kpis .kpi-row, .main .kpi-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px 14px !important; }
   .wbi-hero-kpis .kpi, .main .kpi-row .kpi { border: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  .wbi-hero-kpis .kpi::before, .wbi-hero-kpis .kpi::after, .main .kpi-row .kpi::before, .main .kpi-row .kpi::after { display: none !important; }
+  /* the comp set pill drops to its own line instead of running off the band */
+  .wbi-ttl { min-width: 0 !important; flex: 1 1 100% !important; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .wbi-ttl > * { max-width: 100%; }
+  .wbi-sum > * { white-space: nowrap; }
+  .wbi-hero .csx-hpill, .wbi-hero [class*="cspill"], .wbi-hero [class*="cs-pill"] { max-width: 100%; }
   .wbi-hero-kpis .kpi-value, .main .kpi-row .kpi-value { font-size: 23px !important; }
   .wbi-hero-kpis .kpi-sub, .main .kpi-row .kpi-sub { font-size: 11px !important; }
   .main .grid, .main .grid-2, .main .grid-3, .main [class*="-grid"] { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
@@ -76,6 +88,20 @@
   .main table th, .main table td { white-space: nowrap; }
   .main input, .main select, .main textarea { font-size: 16px !important; }
   .main .toolbar, .main .px-toolbar, .main .sc-toolbar { flex-wrap: wrap !important; gap: 8px !important; }
+
+  /* Trends: two cards per row, sparkline under the number */
+  .tx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .tx-kpi { padding: 14px !important; min-width: 0; }
+  .tx-kbody { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
+  .tx-kbody > * { max-width: 100%; }
+  .tx-spark { width: 100% !important; max-width: none !important; min-width: 0 !important; height: 34px !important; }
+  /* Property Index / Sale Comps filter sentence: wraps like a sentence, search on its own line */
+  .px-tool, .sc-tool, .main [class$="-tool"]:has(.px-q) { flex-wrap: wrap !important; gap: 10px !important; align-items: center !important; }
+  .px-q { flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; display: block !important; line-height: 1.9 !important; font-size: 15px !important; }
+  .px-q > * { display: inline !important; white-space: nowrap; }
+  .px-search-slot { flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  .px-search-slot input { width: 100% !important; }
+  .px-acts2 { flex: 1 1 100% !important; justify-content: flex-start !important; }
 
   /* maps fill the screen between the bars */
   #view-submarkets .map-container, #view-submarkets .mm-wrap, #view-submarkets #market-map, #view-submarkets .mmgl { height: calc(100dvh - 210px - env(safe-area-inset-bottom)) !important; min-height: 380px !important; }
