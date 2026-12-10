@@ -162,10 +162,12 @@
       put('I', `=IFERROR(SUMPRODUCT(I${s0}:I${s1},F${s0}:F${s1})/$F$${r},"")`); put('J', `=IFERROR(I${r}/H${r},"")`);
       put('K', `=IFERROR(SUMPRODUCT(K${s0}:K${s1},F${s0}:F${s1})/$F$${r},"")`); put('L', `=IFERROR(K${r}/H${r},"")`);
       totRows.push(r);
-      cf.push({ ref: `C${s0}:L${s1}`, rules: [{ type: 'expression', priority: i + 1, formulae: [`$C${s0}=${S}!$B$3`], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFE7E1F4' } }, font: { color: { argb: 'FF1D1247' }, bold: true } } }] });
+      cf.push({ ref: `C${s0}:L${s1}`, rules: [{ type: 'expression', priority: i + 1, formulae: [`$C${s0}=$AE$2`], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFE7E1F4' } }, font: { color: { argb: 'FF1D1247' }, bold: true } } }] });
       r += 3;
     });
     so.conditionalFormattings = cf;
+    // Excel won't take a conditional format that points at another sheet (it calls the file corrupt): the subject's name sits here instead
+    { const h = so.getCell('AE2'); h.value = F(`${S}!$B$3`); h.font = { color: { argb: 'FFFFFFFF' }, size: 8 }; so.getColumn('AE').hidden = true; }
     [['C', 'Total / Average'], ['E', 'SUMIF(E8:E23,"<>–")'], ['F', 'SUMIF(F8:F23,"<>–")'], ['H', 'IFERROR(SUMPRODUCT(H8:H23,F8:F23)/F24,"–")'], ['I', 'IFERROR(SUMPRODUCT(I8:I23,$F$8:$F$23)/$F$24,"–")'],
       ['J', 'IFERROR(I24/H24,"–")'], ['K', 'IFERROR(SUMPRODUCT(K8:K23,$F$8:$F$23)/$F$24,"–")'], ['L', 'IFERROR(K24/H24,"–")']].forEach(([c, f], k) => { const cell = so.getCell(c + 24); cell.value = k ? F(f) : f; cell.style = clone(totStyle24[c]); });
     BUCKETS.forEach((bk, i) => {
@@ -227,6 +229,11 @@
       })));
       // conditional formats on Summary use RentView only; Sort's were written with the name already
     }
+    // ExcelJS writes <outlinePr> after <pageSetUpPr>, which Excel rejects: drop the outline settings (defaults are the same)
+    wb.eachSheet((w) => { if (w.properties) delete w.properties.outlineProperties; });
+    // footers still name the original deal; Summary opens selected
+    const foot = String((D.setName || D.subjectName || 'Comp set')).replace(/&/g, '&&');
+    wb.eachSheet((w) => { const h = w.headerFooter; if (h) ['oddFooter', 'evenFooter', 'firstFooter', 'oddHeader'].forEach((k) => { if (typeof h[k] === 'string') h[k] = h[k].replace(/Littleton Equine/g, foot); }); (w.views || []).forEach((v) => { v.tabSelected = w.name === 'Summary'; }); });
     // order: Summary, Sort, Master Data, Affordable Housing, Directory, Lookups, subject, comps
     return wb;
   }
