@@ -8,7 +8,7 @@
   body { background: #F6F5FA; }
 
   /* ---------- app bar ---------- */
-  .wb-nav { padding: 0 10px 0 6px !important; gap: 6px !important; height: 52px !important; padding-top: env(safe-area-inset-top) !important; box-sizing: content-box; }
+  .wb-nav { z-index: 5000; padding: 0 10px 0 6px !important; gap: 6px !important; height: 52px !important; padding-top: env(safe-area-inset-top) !important; box-sizing: content-box; }
   .wb-nav .brand span, .wb-nav > nav { display: none !important; }
   .wb-nav .brand img { width: 26px; height: 26px; }
   .wbm-burger { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; background: none; color: #1D1247; border-radius: 10px; flex: none; cursor: pointer; }
@@ -19,12 +19,14 @@
   .wbs-search input { font-size: 16px !important; min-width: 0; }   /* 16px stops iOS zooming in on focus */
   .wbs-search kbd { display: none !important; }
   .wbs-list { position: fixed !important; left: 8px !important; right: 8px !important; top: calc(56px + env(safe-area-inset-top)) !important; width: auto !important; max-height: 70vh; }
-  .wb-nav .wbi-navacts > button, .wb-nav .wbs-gear > button { font-size: 0 !important; padding: 0 9px !important; min-width: 38px; height: 38px; }
-  .wb-nav .wbi-navacts > button svg, .wb-nav .wbs-gear > button svg { width: 18px; height: 18px; }
+  .wb-nav .wbi-acts { gap: 2px !important; flex: none; }
+  .wb-nav .wbi-acts button, .wb-nav .wbi-navacts > button { font-size: 0 !important; letter-spacing: 0 !important; padding: 0 !important; width: 38px; min-width: 38px; height: 38px; justify-content: center; border: 0 !important; background: none !important; }
+  .wb-nav .wbi-acts button svg, .wb-nav .wbi-navacts > button svg { width: 19px !important; height: 19px !important; margin: 0 !important; }
+  .wb-nav .wbi-acts button:not(:has(svg))::before { content: '⚙'; font-size: 18px; color: #1D1247; }
   .wb-strip { display: none !important; }
 
   /* ---------- drawer (the old left rail) ---------- */
-  .app { display: block !important; grid-template-columns: none !important; }
+  .app { display: block !important; grid-template-columns: none !important; z-index: auto !important; }
   .app > .sidebar { position: fixed !important; top: 0 !important; left: 0 !important; bottom: 0 !important; height: auto !important; width: min(84vw, 320px) !important; max-width: none !important;
     z-index: 9600 !important; transform: translateX(-104%); transition: transform .24s cubic-bezier(.2,.8,.2,1); overflow-y: auto !important; background: #fff !important;
     box-shadow: 0 0 40px rgba(29,18,71,.25); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
@@ -81,18 +83,32 @@
   /* comp sets */
   .csx-kpis, .csx-blks, .csx-ygrid, .csx-sc2grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .csx-navbar { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
-  .csx-hacts { flex-wrap: wrap; justify-content: flex-start !important; }
+  .csx-hacts, .csx-luctl, .csx-scacts { flex-wrap: wrap !important; justify-content: flex-start !important; max-width: 100%; }
+  .csx-chip, .wbi-hero .csx-setpill, .wbi-hero [class*="pill"] { white-space: nowrap; }
+  /* wide tables: the name column stays put while the numbers scroll */
+  .main .csx-dense th:first-child, .main .csx-dense td:first-child, .main #table-invcomps th:first-child, .main #table-invcomps td:first-child,
+  .main #table-landcomps th:first-child, .main #table-landcomps td:first-child, .main #table-properties th:first-child, .main #table-properties td:first-child {
+    position: sticky; left: 0; z-index: 1; background: #fff; max-width: 150px; min-width: 120px; white-space: normal !important; box-shadow: 1px 0 0 #eeecf3; }
+  .main .csx-dense td:first-child *, .main #table-invcomps td:first-child * { white-space: normal !important; }
   .csgl { height: 340px !important; }
+  /* map tools sit to the right of the zoom buttons */
+  .mmgl-tools, .mmx-tools { left: 56px !important; right: 8px !important; flex-wrap: wrap; }
+  .mm-legend, .mmx-legend { transform: scale(.88); transform-origin: left bottom; }
 
   /* ---------- property / sale cards and other modals: full screen ---------- */
   #modal, #sc-modal, .modal-backdrop { padding: 0 !important; align-items: stretch !important; }
   #modal .modal, #modal-content, #sc-modal-content, .modal-backdrop > .modal {
     width: 100vw !important; max-width: 100vw !important; min-width: 0 !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important; }
   #modal-content .pcx-head, #sc-modal-content .pcx-head { padding: calc(14px + env(safe-area-inset-top)) 16px 16px !important; }
+  html #modal-content .modal-header, html #sc-modal-content .modal-header { flex-wrap: wrap !important; align-items: flex-start !important; gap: 10px !important; }
+  html #modal-content .modal-header > div:first-child, html #sc-modal-content .modal-header > div:first-child { order: 2; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important; }
+  html #modal-content .modal-header > .modal-actions, html #sc-modal-content .modal-header > .modal-actions { order: 1; width: 100%; justify-content: flex-end !important; }
+  html #modal-content .modal-header .badge, html #modal-content .modal-header .csx-mtag, html #sc-modal-content .modal-header .badge { white-space: nowrap !important; }
+  html #modal-content .modal-header > div:first-child > div, html #sc-modal-content .modal-header > div:first-child > div { flex-wrap: wrap; }
   #modal-content .modal-title, #sc-modal-content .modal-title { font-size: 22px !important; }
   #modal-content .modal-actions, #sc-modal-content .modal-actions { flex-wrap: wrap; gap: 6px; }
-  #modal-content .pcg, #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px 12px !important; }
-  #modal-content .pcg-c, #sc-modal-content .pcg-c { border: 0 !important; padding: 0 !important; }
+  html body #modal-content .pcg, html body #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px 12px !important; }
+  html body #modal-content .pcg-c, html body #sc-modal-content .pcg-c { border: 0 !important; padding: 0 !important; }
   #modal-content .pc-grid, #sc-modal-content .pc-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
   #modal-content .modal-body, #sc-modal-content .modal-body { padding: 12px 10px calc(24px + env(safe-area-inset-bottom)) !important; }
   #modal-content .unit-mix-table, #sc-modal-content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
