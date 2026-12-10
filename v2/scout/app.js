@@ -705,6 +705,9 @@ map.on('zoomend', ()=>syncHybridRaster(false));
 // Opportunities and Market Intel. Falls back to the Esri/CARTO rasters when there's no token.
 let _mbHybrid=null, _mbHybTried=false;
 function mapboxHybridLayer(){
+  // Off (Dec 10 2026): drawing Mapbox street names through protomaps-leaflet froze Site Scout over Phoenix.
+  // Hybrid stays on the Esri roads and labels. Kept for reference; don't turn back on without a lighter renderer.
+  return null;
   if(_mbHybrid) return _mbHybrid;
   if(_mbHybTried || !(window.WB && WB.mapboxToken) || typeof protomapsL==='undefined' || !protomapsL.leafletLayer) return null;
   _mbHybTried=true;
@@ -5916,8 +5919,11 @@ function setMarket(mkt){
   document.body.classList.remove('drawer-open');
 }
 document.querySelectorAll('#marketSeg button, #marketSegModal button').forEach(b=>{
-  b.addEventListener('click', ()=> setMarket(b.dataset.mkt));
+  b.addEventListener('click', ()=> (window.WB && WB.setMarket) ? WB.setMarket(b.dataset.mkt) : setMarket(b.dataset.mkt));
 });
+// Follow the market picker in the top bar (and open on its market, not always Phoenix).
+window.addEventListener('wb:market', e=>{ const m=e.detail; if(m && MARKETS[m] && m!==currentMarket) setMarket(m); });
+window.addEventListener('load', ()=>{ try{ const m = window.WB && WB.getMarket ? WB.getMarket() : null; if(m && MARKETS[m] && m!==currentMarket) setMarket(m); }catch(e){} });
 
 // ---------- Boot ----------
 renderTracked();
