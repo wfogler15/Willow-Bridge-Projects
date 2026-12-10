@@ -325,6 +325,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 }
 @media (prefers-reduced-motion:reduce){.slide,#veil{transition:none}.dot.cur::after{animation:none}}
 
+.noteloc{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:12.5px;color:var(--muted,#6E6886)}
 /* ---------- project panel and Log an update (Dec 10 2026) ---------- */
 #pdrScrim{position:fixed;inset:0;background:rgba(22,20,43,.18);z-index:5400}
 #pdr{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:#fff;border-left:1px solid var(--rule);box-shadow:-18px 0 40px rgba(22,20,43,.10);z-index:5500;
@@ -444,7 +445,7 @@ tr.r td .racts:has([data-rk]){opacity:1}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612102014"></script>
+<script src="../shared/wb.js?v=202612102019"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -1022,7 +1023,20 @@ function renderSale(s){
     + sec("Sources", c.source_url ? '<div class="srcs"><a href="' + esc(c.source_url) + '" target="_blank" rel="noopener">' + esc(c.source || "Source") + "</a></div>" : "")
     + histLink(c);
 }
-const renderNote = s => eyebrow({market_id: s.h.market}) + '<div class="hd"><h1>' + esc(s.h.title) + "</h1></div>" + hlBlock(s.h);
+const renderNote = s => eyebrow({market_id: s.h.market}) + '<div class="hd"><h1>' + esc(s.h.title) + "</h1></div>" + hlBlock(s.h)
+  + '<div class="noteloc"><button type="button" class="ha" data-mapnote="' + esc(s.h.key) + '">+ Put on the map</button><span>Makes this a project you can place and track; it stays on the agenda.</span></div>';
+/* a news item with no project: turn it into one (a value driver by default), place it, and link the agenda row to it */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mapnote]"); if(!b) return;
+  const r = HLROWS.find(x => x.item_key === b.dataset.mapnote); if(!r) return;
+  openEditor(null);
+  const cons = ["start", "delivered", "stalled"].includes(r.category);
+  Object.assign(PD.v, {name: r.title || "", market_id: r.market_id, kind: "driver", track: r.category === "stalled" ? "stalled" : cons ? "construction" : "entitlement",
+    note: r.line || null, sources: r.url ? [{label: srcLabel(r.url), url: r.url}] : []});
+  PD.linkHl = r.item_key;
+  paintPanel(true);
+  const m = $("#pdrLoc"); if(m) m.textContent = "Type an address and click Find address, or use Pick on map, then Add project.";
+});
 const agHead = (t, c2, c3) => '<div class="agenda"><div class="ag-row ag-head"><span>' + t + "</span><span>" + c2 + "</span><span>" + c3 + "</span></div>";
 const agRow = (p, c2, c3) => '<button type="button" class="ag-row" data-go="' + SLIDES.findIndex(s => s.p === p) + '"><span class="ag-name">' + esc(p.name) + (p.review === "new" ? "<em>New</em>" : "") + '</span><span class="ag-num">' + c2 + '</span><span class="ag-num">' + c3 + "</span></button>";
 const visAll = () => vis;
@@ -1958,6 +1972,8 @@ async function savePanel(o = {}){
     const { data, error } = await DB().from("dev_projects").insert(row).select("id").single();
     if(error){ msg.textContent = "Couldn't add: " + error.message; return false; }
     id = data.id;
+    if(PD.linkHl){ const { error: le } = await DB().from("weekly_highlights").update({project_id: id}).eq("item_key", PD.linkHl).is("project_id", null);
+      if(le) WB.toast("Saved the project, but couldn't link it to the agenda item: " + le.message, 5000); else await loadHL(); }
   }
   /* history: update in place (keeps logged dates), add new, remove deleted */
   const old = new Map((EV.get(id) || []).map(e => [e.id, e])), fail = m => { msg.textContent = "Saved the project, but not the timeline: " + m; return false; };
