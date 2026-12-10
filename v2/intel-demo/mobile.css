@@ -202,6 +202,8 @@
   html .main #table-invcomps tbody td:nth-child(15) { order: 2; }
   html .main #table-invcomps .sc-addbtn { opacity: 1 !important; width: 28px; height: 28px; }
   html .main #table-invcomps tbody td:nth-child(12) { flex-basis: 100%; white-space: normal !important; }
+  /* lists scroll with the page, not inside a box */
+  #view-salecomps .sc-table-wrap, #view-properties .table-scroll, #view-properties .px-table-wrap { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
   .px-sum { flex-wrap: wrap !important; gap: 8px 16px !important; }
   .px-sum > * { white-space: nowrap; }
   /* on the go: exports stay on desktop */
