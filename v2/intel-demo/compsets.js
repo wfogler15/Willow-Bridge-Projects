@@ -377,7 +377,7 @@
   const defBlend = (name) => { const m = (window.__WBD && window.__WBD.WB_RP_MAPPING) || {}; return ((name && m[name]) || []).map((b) => ({ rp: b.rp, weight: +b.weight || 0 })); };
   function blendOf(cs, name) {
     const c = cs && cs.settings && cs.settings.rpBlend;
-    if (c && c.base === name && Array.isArray(c.mix)) return { mix: c.mix.filter((b) => b.rp && +b.weight > 0), custom: true };
+    if (c && c.base === name && Array.isArray(c.mix)) return { mix: c.mix.filter((b) => b.rp), custom: true };
     return { mix: defBlend(name), custom: false };
   }
   function blendForecast(mix) {
@@ -387,7 +387,7 @@
       out[y] = {}; Object.keys(acc).forEach((k) => { out[y][k] = w[k] ? acc[k] / w[k] : null; }); });
     return out;
   }
-  const blendLabel = (mix) => { const tot = mix.reduce((t, b) => t + +b.weight, 0) || 1; const sig = mix.filter((b) => b.weight / tot >= 0.005).sort((a, b) => b.weight - a.weight); return sig.length === 1 ? sig[0].rp : sig.map((b) => `${b.rp} (${Math.round((b.weight / tot) * 100)}%)`).join(' + '); };
+  const blendLabel = (mix) => { const tot = mix.reduce((t, b) => t + +b.weight, 0) || 1; const sig = mix.filter((b) => b.weight / tot >= 0.001).sort((a, b) => b.weight - a.weight); return sig.length === 1 ? sig[0].rp : sig.map((b) => `${b.rp} (${Math.round((b.weight / tot) * 100)}%)`).join(' + '); };
   function rpFor(name, cs) {
     const f = name ? blendForecast(blendOf(cs, name).mix) : null;
     const Y = typeof CURRENT_YEAR !== 'undefined' ? CURRENT_YEAR : new Date().getFullYear();
@@ -443,27 +443,39 @@
     const uc = pi.filter((p) => !isProposed(p) && !isStalled(p)), pr = pi.filter((p) => isProposed(p)), st = pi.filter((p) => isStalled(p));
     return { subs, exU: u(exP), ucU: u(uc), prU: u(pr), stU: u(st), ucN: uc.length, compU: u(ps.filter(isComp)), luU: u(ps.filter((p) => phaseOf(p) === 'lease')) };
   }
+  // Blend editor: type a % for every bucket but the last; the last is always 100 minus the rest (shown, not typed)
+  const pctMix = (mix) => { const t = mix.reduce((x, b) => x + (+b.weight || 0), 0) || 1; return mix.map((b) => ({ rp: b.rp, w: Math.round(((+b.weight || 0) / t) * 1000) / 10 })); };
   function rpBlendEditor(cs, name, BL) {
-    const ed = canEdit(), tot = BL.mix.reduce((t, b) => t + +b.weight, 0) || 1, have = new Set(BL.mix.map((b) => b.rp));
+    const ed = canEdit(), M = pctMix(BL.mix), have = new Set(M.map((b) => b.rp));
     const opts = Object.keys(RPF()).filter((k) => !have.has(k)).sort();
-    const rows = BL.mix.map((b, i) => `<span class="csx-rpb" data-i="${i}"><b>${E(b.rp)}</b>${ed ? `<input type="number" class="csx-in csx-rpw" value="${Math.round((b.weight / tot) * 100)}" min="0" max="100" step="5" aria-label="Weight for ${E(b.rp)}"><u>%</u><button type="button" class="csx-x csx-rprm" title="Take ${E(b.rp)} out of the blend">×</button>` : `<u>${Math.round((b.weight / tot) * 100)}%</u>`}</span>`).join('');
-    return `<div class="csx-rpblend"><span class="csx-rpbl">Blend</span>${rows || '<span class="csx-none2">No RealPage submarkets</span>'}
-      ${ed ? `<select class="csx-in csx-rpadd" aria-label="Add a RealPage submarket"><option value="">+ Add RealPage submarket</option>${opts.map((o) => `<option>${E(o)}</option>`).join('')}</select>${BL.custom ? '<button type="button" class="csx-link csx-rpreset">Reset to default</button>' : ''}` : ''}
-      <span class="csx-rphint">Weights are rescaled to 100%. This set only.</span></div>`;
+    const n = M.length, rest = n ? Math.max(0, 100 - M.slice(0, -1).reduce((t, b) => t + b.w, 0)) : 0;
+    const f1 = (v) => (Math.round(v * 10) / 10).toString();
+    const rows = M.map((b, i) => { const last = i === n - 1;
+      return `<div class="rpb-row" data-i="${i}"><span class="rpb-n">${E(b.rp)}</span>
+        ${ed && !last ? `<input type="text" inputmode="decimal" class="rpb-w" value="${f1(b.w)}" aria-label="Weight for ${E(b.rp)}"><i>%</i>` : `<span class="rpb-auto" title="${last && n > 1 ? 'Whatever is left so the blend totals 100%' : ''}">${f1(last ? rest : b.w)}%</span>${last && n > 1 ? '<em>auto</em>' : ''}`}
+        ${ed && n > 1 ? `<button type="button" class="rpb-x" title="Remove ${E(b.rp)}" aria-label="Remove ${E(b.rp)}">×</button>` : ''}</div>`; }).join('');
+    return `<div class="rpb"><div class="rpb-h"><span>RealPage blend</span>${ed ? `<span class="rpb-acts">${BL.custom ? '<button type="button" class="rpb-reset">Reset</button>' : ''}<label class="rpb-add">+ Add<select aria-label="Add a RealPage submarket"><option value=""></option>${opts.map((o) => `<option>${E(o)}</option>`).join('')}</select></label></span>` : ''}</div>
+      ${rows || '<div class="rpb-row"><span class="rpb-n csx-none2">No RealPage submarkets</span></div>'}<div class="rpb-msg" hidden></div></div>`;
   }
   function rpBlendWire(cs, name) {
     const v = document.getElementById('view-compsets'); if (!v || !canEdit()) return;
-    const box = v.querySelector('.csx-rpblend'); if (!box) return;
-    const cur = () => blendOf(cs, name).mix.map((b) => ({ ...b }));
-    const save = (mix) => { cs.settings = { ...(cs.settings || {}), rpBlend: mix ? { base: name, mix } : undefined }; if (!mix) delete cs.settings.rpBlend; UI.smYrs = true; touch(cs); render(); };
-    box.querySelectorAll('.csx-rpb').forEach((el) => {
-      const i = +el.dataset.i, w = el.querySelector('.csx-rpw'), x = el.querySelector('.csx-rprm');
-      if (w) w.onchange = () => { const m = cur(), tot = m.reduce((t, b) => t + +b.weight, 0) || 1; m.forEach((b) => { b.weight = (b.weight / tot) * 100; }); m[i].weight = Math.max(0, +w.value || 0); save(m.filter((b) => b.weight > 0)); };
-      if (x) x.onclick = (e) => { e.preventDefault(); const m = cur(); m.splice(i, 1); save(m); };
-    });
-    const add = box.querySelector('.csx-rpadd'); if (add) add.onchange = () => { if (!add.value) return; const m = cur(), tot = m.reduce((t, b) => t + +b.weight, 0); m.push({ rp: add.value, weight: m.length ? tot / m.length : 1 }); save(m); };
-    const rs = box.querySelector('.csx-rpreset'); if (rs) rs.onclick = () => save(null);
+    const box = v.querySelector('.rpb'); if (!box) return;
     box.onclick = (e) => e.stopPropagation();
+    const cur = () => pctMix(blendOf(cs, name).mix);
+    const save = (M) => { cs.settings = { ...(cs.settings || {}), rpBlend: M ? { base: name, mix: M.map((b) => ({ rp: b.rp, weight: b.w })) } : undefined }; if (!M) delete cs.settings.rpBlend; UI.smYrs = true; touch(cs); render(); };
+    const fix = (M) => { const n = M.length; if (n) M[n - 1].w = Math.max(0, Math.round((100 - M.slice(0, -1).reduce((t, b) => t + b.w, 0)) * 10) / 10); return M; };
+    const inputs = [...box.querySelectorAll('.rpb-w')], auto = box.querySelector('.rpb-row:last-of-type .rpb-auto'), msg = box.querySelector('.rpb-msg');
+    const typed = () => inputs.map((x) => { const n = parseFloat(String(x.value).replace(/[%\s]/g, '')); return isNaN(n) ? 0 : Math.max(0, n); });
+    const live = () => { const sum = typed().reduce((t, x) => t + x, 0); if (auto) auto.textContent = (Math.round(Math.max(0, 100 - sum) * 10) / 10) + '%'; const over = sum > 100; msg.hidden = !over; msg.textContent = over ? `The others add up to ${Math.round(sum * 10) / 10}%. Bring them to 100% or less.` : ''; return !over; };
+    inputs.forEach((x) => {
+      x.oninput = live;
+      x.onkeydown = (e) => { if (e.key === 'Enter') x.blur(); if (e.key === 'Escape') { x.value = x.defaultValue; live(); x.blur(); } };
+      x.onchange = () => { if (!live()) return; const M = cur(), t = typed(); inputs.forEach((el, k) => { M[+el.closest('.rpb-row').dataset.i].w = t[k]; }); save(fix(M)); };
+      x.onfocus = () => x.select();
+    });
+    box.querySelectorAll('.rpb-x').forEach((bt) => { bt.onclick = () => { const M = cur(); M.splice(+bt.closest('.rpb-row').dataset.i, 1); save(fix(M)); }; });
+    const add = box.querySelector('.rpb-add select'); if (add) add.onchange = () => { if (!add.value) return; const M = cur(); if (M.length) { const half = Math.round((M[M.length - 1].w / 2) * 10) / 10; M[M.length - 1].w = half; } M.push({ rp: add.value, w: 0 }); save(fix(M)); };
+    const rs = box.querySelector('.rpb-reset'); if (rs) rs.onclick = () => save(null);
   }
   window.wbCsRpForecast = (cs, name) => { const BL = blendOf(cs, name); return { f: blendForecast(BL.mix), label: blendLabel(BL.mix) }; };
   function baselineBlock(cs, ps) {
