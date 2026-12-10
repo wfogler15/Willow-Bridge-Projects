@@ -12122,9 +12122,9 @@ function renderModal() {
       })()}
 
       ${unitMixRows.length ? `
-        <div class="detail-section-title">Unit Mix · Rent Detail${!editing && Array.isArray(p.floorplans) && p.floorplans.length ? `<button type="button" class="mx-full${window.__wbFullMix ? ' on' : ''}" onclick="wbMixToggle(this)" aria-pressed="${window.__wbFullMix ? 'true' : 'false'}">${window.__wbFullMix ? 'Summary' : 'Full mix · ' + p.floorplans.length + ' plans'}</button>` : ''}</div>
+        <div class="detail-section-title">Unit Mix · Rent Detail${!editing ? (() => { const n = Array.isArray(p.floorplans) ? p.floorplans.length : 0, lab = n ? 'Full mix · ' + n + ' plans' : 'Full mix'; return `<button type="button" class="mx-full${window.__wbFullMix ? ' on' : ''}" data-lab="${lab}" onclick="wbMixToggle(this)" aria-pressed="${window.__wbFullMix ? 'true' : 'false'}">${window.__wbFullMix ? 'Summary' : lab}</button>`; })() : ''}</div>
         ${editing ? '<div class="edit-hint" style="margin:-2px 0 8px">Enter rents and sizes here. The property’s average unit size and rents are calculated from this table when you save.</div>' : ''}
-        <table class="unit-mix-table mx-sumtbl"${!editing && window.__wbFullMix && Array.isArray(p.floorplans) && p.floorplans.length ? ' hidden' : ''}>
+        <table class="unit-mix-table mx-sumtbl"${!editing && window.__wbFullMix ? ' hidden' : ''}>
           ${(() => {
             // Effective rents by unit type. CoStar's own effective rent per type when the rents and concessions are
             // CoStar's; when someone entered weeks free or changed rents by hand, asking × the property's
@@ -12173,7 +12173,7 @@ function renderModal() {
           })() : ''}
         </table>
       ` : ''}
-      ${!editing && Array.isArray(p.floorplans) && p.floorplans.length ? wbFloorPlansHtml(p) : ''}
+      ${!editing && unitMixRows.length ? wbFloorPlansHtml(p) : ''}
 
       ${(() => {
         // Lease-Up Performance section — only renders when the property was
@@ -12825,6 +12825,10 @@ async function initPropertyModalMap(p) {
 
 // ---- Floor plans (Dec 9): every plan from a CoStar Unit Mix paste, behind a toggle because the list is long ----
 function wbFloorPlansHtml(p) {
+  if (!Array.isArray(p.floorplans) || !p.floorplans.length) {
+    const can = (() => { try { return !window.wbCsCanEdit || window.wbCsCanEdit(); } catch (e) { return true; } })();
+    return `<div class="fp-table fp-empty"${window.__wbFullMix ? '' : ' hidden'}><b>No floor plans loaded for this property yet.</b><span>Copy the property's Unit Mix page from CoStar and paste it into the property's edit view. Every floor plan comes in with its size, units, rents and concessions.</span>${can ? '<button type="button" class="modal-btn" onclick="toggleEditMode()">Edit and paste from CoStar</button>' : ''}</div>`;
+  }
   const fps = p.floorplans.slice().sort((a, b) => (a.b - b.b) || ((a.sf || 0) - (b.sf || 0)));
   const tot = fps.reduce((t, x) => t + (x.u || 0), 0);
   const meta = (typeof userEdits !== 'undefined' && userEdits[p.id] && userEdits[p.id]._meta && userEdits[p.id]._meta.floorplans) || null;
@@ -12847,7 +12851,7 @@ function wbMixToggle(btn) {
   sec.querySelectorAll('.mx-sumtbl').forEach((t) => { t.hidden = on; });
   sec.querySelectorAll('.fp-table').forEach((t) => { t.hidden = !on; });
   btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.textContent = on ? 'Summary' : 'Full mix · ' + sec.querySelectorAll('.fp-table tbody tr').length + ' plans';
+  btn.textContent = on ? 'Summary' : (btn.dataset.lab || 'Full mix');
 }
 window.wbMixToggle = wbMixToggle;
 window.wbFloorPlansHtml = wbFloorPlansHtml;

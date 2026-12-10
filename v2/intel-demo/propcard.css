@@ -717,3 +717,7 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #sc-modal-content.scx:not(.scx-edit) .pc-grid > .pc-col:first-child { display: flex; flex-direction: column; }
 #sc-modal-content.scx:not(.scx-edit) .pc-grid > .pc-col:first-child > .pc-sec { flex: 1 1 auto; display: flex; flex-direction: column; }
 #sc-modal-content.scx:not(.scx-edit) #sc-modal-map { flex: 1 1 auto; height: auto !important; min-height: 360px; }
+
+.fp-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px var(--pad,20px) 26px;color:#1D1247;font-size:13px}
+.fp-empty[hidden]{display:none}
+.fp-empty span{color:#6b6880;max-width:560px;line-height:1.5}
