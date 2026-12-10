@@ -266,7 +266,7 @@ main.page{animation:wb-in .35s ease backwards}
 .wb-nav.present .brand{pointer-events:none}
 
 /* ---------- ribbon market menu (Dec 10 2026): one market for the whole app ---------- */
-.wb-mm{position:relative}
+.wb-mm{position:relative;margin-right:10px}
 /* minimal direction: a text control with a hairline, no chip */
 .wb-mm-btn{height:30px;display:inline-flex;align-items:center;gap:7px;padding:0 2px;border:0;border-bottom:1px solid var(--wb-rule);border-radius:0;background:none;
   color:var(--wb-ink);font:13px var(--wb-font);cursor:pointer;white-space:nowrap;transition:border-color .12s}

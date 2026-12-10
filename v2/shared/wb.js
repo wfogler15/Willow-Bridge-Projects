@@ -51,7 +51,7 @@
   // Shared chrome stylesheet, loaded once per page.
   (function chrome() {
     const add = (href) => { const abs = new URL(href, location.href).href; if ([...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href === abs)) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
-    add(ROOT + 'shared/wb-chrome.css?v=202612101919');
+    add(ROOT + 'shared/wb-chrome.css?v=202612101920');
     // one favicon everywhere (the Canopy mark), unless a page brings its own
     if (!document.querySelector('link[rel~="icon"]')) { const i = document.createElement('link'); i.rel = 'icon'; i.href = ROOT + 'shared/wb-mark.png'; document.head.appendChild(i); }
   })();
@@ -131,7 +131,6 @@
       <div class="right">
         ${marketMenuHtml()}
 
-        ${`<button type="button" class="ctl strip-btn" aria-pressed="false" title="Show the market snapshot">${ICON.strip}<span>Market snapshot</span></button>`}
         <div class="me"><button type="button" aria-haspopup="true" title="${esc(user.email)}">${esc(initials)}</button>
           <div class="menu"><div class="who">Signed in as<br>${esc(user.email)}</div><button type="button" data-signout>Sign out</button></div></div>
       </div>`;
@@ -144,17 +143,7 @@
     $('[data-signout]', nav).onclick = async () => { await sb.auth.signOut(); location.reload(); };
     wireMarketMenu(nav);
 
-    // market strip: inline on Overview, a drop-down sheet on the tools
-    const strip = document.createElement('section');
-    strip.className = 'wb-strip drop';
-    strip.setAttribute('aria-label', 'Market snapshot');
-    nav.after(strip);
-    const btn = $('.strip-btn', nav);
-    if (btn) {
-      btn.onclick = (e) => { e.stopPropagation(); const open = !strip.classList.contains('open'); strip.classList.toggle('open', open); btn.setAttribute('aria-pressed', open); };
-      document.addEventListener('click', (e) => { if (!strip.contains(e.target)) { strip.classList.remove('open'); btn.setAttribute('aria-pressed', 'false'); } });
-    }
-    loadStrip();
+    // the market snapshot drop-down was removed from the ribbon (Will, Dec 10 2026)
     // dense tools (Market intel) give the app bar's space back once you scroll; it returns at the top of the page or when the pointer touches the top edge
     if (opts.navAutoHide) {
       nav.classList.add('autohide');
