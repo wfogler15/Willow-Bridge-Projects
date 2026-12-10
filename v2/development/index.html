@@ -323,6 +323,103 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
   .vsel{margin-right:10px}
 }
 @media (prefers-reduced-motion:reduce){.slide,#veil{transition:none}.dot.cur::after{animation:none}}
+
+/* ---------- project panel and Log an update (Dec 10 2026) ---------- */
+#pdrScrim{position:fixed;inset:0;background:rgba(22,20,43,.18);z-index:5400}
+#pdr{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:#fff;border-left:1px solid var(--rule);box-shadow:-18px 0 40px rgba(22,20,43,.10);z-index:5500;
+  display:flex;flex-direction:column;transform:translateX(24px);opacity:0;transition:transform .18s ease,opacity .18s ease}
+#pdr.on{transform:none;opacity:1}
+#pdr.away{transform:translateX(105%);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#pdr{transition:none}}
+#pdr .ph{position:relative;padding:20px 28px 14px;border-bottom:1px solid var(--hair)}
+#pdr .pey,#pup .pey{font-size:12px;color:var(--muted);margin-bottom:6px;padding-right:40px}
+#pdr .pname{width:100%;border:0;border-bottom:1px solid transparent;padding:2px 0 4px;font:600 22px/1.2 var(--display);letter-spacing:-.01em;color:var(--ink);background:none;outline:none}
+#pdr .pname:hover{border-bottom-color:var(--rule)} #pdr .pname:focus{border-bottom-color:var(--ink)}
+.px{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:6px}
+.px:hover{color:var(--ink);background:var(--hover)} .px.big{position:absolute;top:14px;right:18px;font-size:24px}
+#pdr .prev{display:flex;align-items:center;gap:10px;padding:10px 28px;background:#FBFAF6;border-bottom:1px solid var(--hair);font-size:13px;color:var(--ink2)}
+#pdr .prev span{flex:1}
+#pdr .pacts{display:flex;gap:8px;padding:12px 28px;border-bottom:1px solid var(--hair)}
+#pdr .pbody{flex:1;overflow-y:auto;padding:4px 28px 28px;overscroll-behavior:contain}
+#pdr section{padding:18px 0 4px;border-bottom:1px solid var(--hair)}
+#pdr section:last-of-type{border-bottom:0}
+#pdr h3{margin:0 0 12px;font:600 12px var(--font);color:var(--ink);letter-spacing:.01em}
+#pdr .psh{display:flex;align-items:baseline;justify-content:space-between} #pdr .psh h3{margin-bottom:10px}
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-bottom:12px}
+.pg .full,.pf.full{grid-column:1/-1}
+.pf{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pf>span{font-size:12px;color:var(--muted)}
+.pf small{font-size:11.5px;color:var(--faint)}
+.pf input,.pf select,.pf textarea{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font:14px var(--font);color:var(--ink);background:#fff;transition:border-color .12s,box-shadow .12s}
+.pf textarea{resize:vertical;line-height:1.45}
+.pf input:hover,.pf select:hover,.pf textarea:hover{border-color:#CFCBDA}
+.pf input:focus,.pf select:focus,.pf textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(29,18,71,.07)}
+.pck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);cursor:pointer}
+.pck input{width:16px;height:16px;accent-color:var(--ink)}
+.pseg{display:inline-flex;gap:18px;border-bottom:1px solid var(--rule);margin-bottom:14px;max-width:100%;overflow-x:auto}
+.pf .pseg{margin-bottom:0;height:37px;align-items:flex-end}
+.pseg button{border:0;background:none;padding:6px 0 8px;font:14px var(--font);color:var(--muted);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.pseg button:hover{color:var(--ink)}
+.pseg button[aria-checked="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.pseg button:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.pbtn{height:34px;padding:0 14px;border:1px solid var(--rule);border-radius:6px;background:#fff;font:500 13px var(--font);color:var(--ink);cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
+.pbtn:hover:not(:disabled){border-color:#CFCBDA;background:var(--hover)}
+.pbtn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.pbtn.primary:hover:not(:disabled){background:#2B1D63;border-color:#2B1D63}
+.pbtn:disabled{opacity:.45;cursor:default}
+.pbtn:focus-visible,.plnk:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.plnk{border:0;background:none;padding:2px 0;font:500 13px var(--font);color:var(--ink2);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .12s,color .12s}
+.plnk:hover{color:var(--ink);text-decoration-color:currentColor} .plnk.danger{color:var(--brick)}
+.ploc{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-2px 0 6px;font-size:13px;color:var(--ink2)}
+.ploc .t{flex:1;min-width:150px} .ploc .dot{width:8px;height:8px;border-radius:50%;background:#D8D4E2;flex:none}
+.ploc.ok .dot{background:var(--forest)}
+.pmsg{min-height:16px;margin:0 0 8px;font-size:12.5px;color:var(--muted)}
+.ptl{list-style:none;margin:0 0 14px;padding:0}
+.ptl li{display:grid;grid-template-columns:62px 1fr auto;gap:12px;padding:10px 0;border-top:1px solid var(--hair);align-items:start}
+.ptl li:first-child{border-top:0}
+.ptl time{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums} .ptl time small{display:block;font-size:11.5px;color:var(--faint)}
+.ptl .b{min-width:0;font-size:13px;line-height:1.45;color:var(--ink2)} .ptl .b b{display:block;color:var(--ink);font-weight:600}
+.ptl .b .o{font-weight:400;color:var(--ink2);margin-left:6px}
+.ptl .b a{display:inline-block;margin-top:2px;font-size:12px;color:var(--purple);text-decoration:none} .ptl .b a:hover{text-decoration:underline}
+.ptl li .plnk{opacity:0;transition:opacity .12s} .ptl li:hover .plnk,.ptl li:focus-within .plnk{opacity:1}
+.ptl li.ed{display:block;background:#FBFAF6;margin:0 -12px;padding:12px}
+.prow{display:flex;align-items:center;gap:12px}
+.pempty{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.psrc{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.psr{display:grid;grid-template-columns:150px 1fr 22px 26px;gap:8px;align-items:center}
+.psr input{border:1px solid var(--rule);border-radius:6px;padding:7px 9px;font:13px var(--font);color:var(--ink);min-width:0}
+.psr input:focus{outline:none;border-color:var(--ink)}
+.psr .pgo{color:var(--purple);text-decoration:none;text-align:center}
+.pmore{padding:16px 0 4px} .pmore summary{cursor:pointer;font:600 12px var(--font);color:var(--ink);list-style:none;display:flex;align-items:center;gap:6px}
+.pmore summary::-webkit-details-marker{display:none} .pmore summary::before{content:"›";display:inline-block;transition:transform .15s;color:var(--muted)}
+.pmore[open] summary::before{transform:rotate(90deg)} .pmore .pg{margin-top:14px}
+#pdr .pf2{display:flex;align-items:center;gap:12px;padding:14px 28px;border-top:1px solid var(--rule);background:#fff}
+#pdr .pf2 .pmsg{margin:0;max-width:220px}
+/* Log an update */
+#pup{position:fixed;inset:0;z-index:5600;background:rgba(22,20,43,.28);display:flex;align-items:flex-start;justify-content:center;padding:9vh 16px 16px;overflow-y:auto}
+.pupc{position:relative;width:min(560px,100%);background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(22,20,43,.22);padding:22px 24px 20px;animation:pupin .16s ease-out}
+@keyframes pupin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pupc{animation:none}}
+.pupc header{margin-bottom:16px} .pupc h2{margin:0;font:600 20px/1.2 var(--display);color:var(--ink)}
+.upick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.upick button{text-align:left;border:1px solid var(--rule);border-radius:10px;background:#fff;padding:14px 14px 13px;cursor:pointer;transition:border-color .12s,background .12s,transform .06s}
+.upick button:hover{border-color:var(--ink);background:var(--hover)} .upick button:active{transform:translateY(1px)}
+.upick button:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.upick b{display:block;font:600 14px var(--font);color:var(--ink);margin-bottom:3px} .upick span{font-size:12.5px;color:var(--muted);line-height:1.35}
+.pupc .pseg{flex-wrap:wrap;gap:6px 18px;height:auto;border-bottom:0}
+.pupc .pseg button{border-bottom:2px solid var(--hair)}
+.uag{display:flex;flex-direction:column;gap:8px;padding:12px;margin-top:2px;background:#FBFAF6;border-radius:8px}
+.uag input[name=line]{border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font:13px var(--font)}
+@media (max-width:640px){.pg,.upick{grid-template-columns:1fr} .psr{grid-template-columns:1fr 1fr 22px 26px} #pdr .ph,#pdr .pbody,#pdr .pacts,#pdr .pf2,#pdr .prev{padding-left:18px;padding-right:18px}}
+/* log rows: quick actions, shorter status */
+td .racts{display:flex;gap:12px;margin-top:6px;opacity:0;transition:opacity .12s}
+tr.r:hover .racts,tr.r:focus-within .racts{opacity:1}
+tr.r td .racts:has([data-rk]){opacity:1}
+.ra{border:0;background:none;padding:0;font:500 12.5px var(--font);color:var(--ink2);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.ra:hover{color:var(--ink);text-decoration-color:currentColor} .ra[data-rk="confirmed"]{color:var(--forest)}
+#ltb td .st,#ltb td{vertical-align:top}
+#ltb td:not(:first-child){max-width:0}
+#ltb td .st{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 </style>
 </head>
 <body>
@@ -346,7 +443,7 @@ button.ag-row:hover,button.ag-row:focus-visible{background:#F7F6FB;outline:none}
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="../shared/wb.js?v=202612101930"></script>
+<script src="../shared/wb.js?v=202612101932"></script>
 <script>
 (async () => {
 const { sb } = await WB.ready("dev");
@@ -1103,7 +1200,7 @@ function initMap(){
       ]},
     center: [-104.99, 39.74], zoom: 9});
   map.on("error", e => { if(e && e.sourceId === "img") fail("Satellite imagery is not loading. The cards still work; check the network connection."); });
-  map.on("click", onMapClick);
+  map.on("click", e => placing ? placeClick(e) : onMapClick(e));
   map.on("load", () => { if(!ready){ ready = true; go(idx); } else camera(SLIDES[idx]); });
   setTimeout(() => { if(!ready){ ready = true; go(idx); } }, 4000);
 }
@@ -1217,7 +1314,7 @@ $("#next").addEventListener("click", () => { extra = null; go(idx + 1); });
 $("#prev").addEventListener("click", () => { extra = null; go(idx - 1); });
 $("#home").addEventListener("click", () => { const i = coverIdx(); extra = null; go(i); });
 addEventListener("keydown", e => {
-  if(!$("#list").hidden || !$("#dlg").hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if(!$("#list").hidden || !$("#dlg").hidden || PD || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if(e.key === "ArrowRight"){ extra = null; go(idx + 1); } else if(e.key === "ArrowLeft"){ extra = null; go(idx - 1); }
 });
 $("#slide").addEventListener("click", e => {
@@ -1297,7 +1394,9 @@ const STATUS = {
   all: [["all", "All", p => live(p)], ["stl", "Stalled", p => live(p) && p.track === "stalled"], ["ent", "Entitlements", p => live(p) && p.track === "entitlement"],
     ["uc", "Under construction", p => live(p) && p.track === "construction"], ["review", "Needs review", p => p.review === "new"], ["dismissed", "Dismissed", p => p.review === "dismissed"]],
 };
-const nameCell = p => '<td><b>' + esc(p.name) + "</b>" + (p.review === "new" ? '<span class="new">New</span>' : "") + "<small>" + esc(p.place || "") + "</small></td>";
+const nameCell = p => '<td><b>' + esc(p.name) + "</b>" + (p.review === "new" ? '<span class="new">New</span>' : "") + "<small>" + esc(p.place || "") + "</small>"
+  + '<span class="racts">' + (p.review === "new" ? '<button type="button" class="ra" data-rk="confirmed">Keep</button><button type="button" class="ra" data-rk="dismissed">Dismiss</button>' : "")
+  + '<button type="button" class="ra" data-rupd>Log update</button></span></td>';
 const MKTCOL = ["market", "Market", p => mIdx(p.market_id), p => esc(MKT[p.market_id] || ""), 0, .8];
 const entStatusCell = p => { const s = entState(p); return '<span class="st ' + (s === "upcoming" ? "s-up" : "") + '">' + esc(p.status_text || (s === "watch" ? "Watch" : "")) + "</span>"; };
 /* [key, label, value, cell, numeric, width] */
@@ -1507,7 +1606,17 @@ $("#lq").addEventListener("input", e => { lq = e.target.value; renderList(); });
 const sortBy = th => { if(!th || track === "week") return; const k = th.dataset.k, c = COLS[track].find(x => x[0] === k); lsort = {k, d: lsort.k === k ? -lsort.d : (c[4] || k === "date" ? -1 : 1)}; renderList(); };
 $("#lth").addEventListener("click", e => sortBy(e.target.closest("th")));
 $("#lth").addEventListener("keydown", e => { if(e.key === "Enter") sortBy(e.target.closest("th")); });
-$("#ltb").addEventListener("click", e => { const tr = e.target.closest("tr.r"); if(tr) openEditor(P.find(p => p.id === tr.dataset.id)); });
+$("#ltb").addEventListener("click", async e => {
+  const tr = e.target.closest("tr.r"); if(!tr) return;
+  const p = P.find(x => x.id === tr.dataset.id); if(!p) return;
+  const rk = e.target.closest("[data-rk]");
+  if(rk){ e.stopPropagation(); rk.disabled = true;
+    const { error } = await DB().from("dev_projects").update({review: rk.dataset.rk}).eq("id", p.id);
+    if(error){ WB.toast("Couldn't save: " + error.message, 5000); rk.disabled = false; return; }
+    p.review = rk.dataset.rk; rebuild(); renderList(); WB.toast(rk.dataset.rk === "dismissed" ? "Dismissed. It stays under Dismissed, and the search won't re-add it." : "Kept."); return; }
+  if(e.target.closest("[data-rupd]")){ openEditor(p, {update: true}); return; }
+  openEditor(p);
+});
 $("#ltb").addEventListener("keydown", e => { if(e.key === "Enter"){ const tr = e.target.closest("tr.r"); if(tr) openEditor(P.find(p => p.id === tr.dataset.id)); } });
 $("#ladd").addEventListener("click", () => track === "week" ? openAddItem() : openEditor(null));
 $("#lmap").addEventListener("click", () => {
@@ -1571,88 +1680,392 @@ function evRow(e){
   return '<div class="ev" data-ev="' + (e && e.id || "") + '"><input type="date" value="' + esc(e && e.on_date || "") + '"><select>' + ["hearing", "evidence", "status", "note"].map(k => '<option' + ((e ? e.kind : "note") === k ? " selected" : "") + ">" + k + "</option>").join("")
     + '</select><input placeholder="What happened (e.g. Planning Board)" value="' + esc(e && e.body || "") + '"><input placeholder="Outcome or link" value="' + esc(e && (e.outcome || e.url) || "") + '"><button type="button" title="Remove" data-del>×</button></div>';
 }
-function openEditor(p){
-  const d = $("#dlg"), isNew = !p;
-  const sub = p ? [MKT[p.market_id], p.found_by ? "added from " + p.found_by : "", p.first_seen ? "first seen " + fDate(p.first_seen) : ""].filter(Boolean).join(" · ") : "Fill what you know; the market is set from the location.";
-  d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="dlgt"><header><div><h2 id="dlgt">' + (p ? esc(p.name) : "Add a project") + "</h2><p>" + esc(sub) + '</p></div><button type="button" class="x" data-close aria-label="Close">×</button></header><div class="body">'
-    + FIELDS.map(([leg, fs, only]) => '<fieldset data-only="' + (only || "") + '"><legend>' + leg + '</legend><div class="grid">' + fs.map(f => fieldHtml(p, f)).join("") + "</div></fieldset>").join("")
-    + '<fieldset><legend>History</legend><div class="evs" id="evs">' + (p ? (EV.get(p.id) || []).map(evRow).join("") : "") + '</div><p style="margin:8px 0 0"><button type="button" class="btn ghost" id="evadd">Add an entry</button></p></fieldset>'
-    + '</div><footer>' + (p && p.review === "new" ? '<button type="button" class="btn" data-review="confirmed">Confirm</button>' : "")
-    + (p && p.review !== "dismissed" ? '<button type="button" class="btn" data-review="dismissed" title="Hide it everywhere but keep it under Dismissed, so the search never re-adds it">Dismiss</button>' : "")
-    + (p && p.review === "dismissed" ? '<button type="button" class="btn" data-review="confirmed">Restore</button>' : "")
-    + (p ? '<button type="button" class="btn ghost danger" data-delete title="Remove it and its history for good">Delete</button>' : "")
-    + '<span class="msg" id="dmsg"></span><span style="flex:1"></span>' + (p && p.property_id ? '<button type="button" class="btn ghost" data-hist="' + p.property_id + '">Property history</button>' : "") + (p ? '<button type="button" class="btn ghost" data-showmap>Show on map</button>' : "")
-    + '<button type="button" class="btn ghost" data-close>Cancel</button><button type="button" class="btn primary" data-save>' + (isNew ? "Add project" : "Save") + "</button></footer></div>";
-  d.hidden = false;
-  const syncTrack = () => { const t = $("#f_track").value; d.querySelectorAll("fieldset[data-only]").forEach(fs => { fs.hidden = !!fs.dataset.only && !fs.dataset.only.split(" ").includes(t); }); };
-  $("#f_track").addEventListener("change", syncTrack); syncTrack();
-  $("#evadd").onclick = () => $("#evs").insertAdjacentHTML("beforeend", evRow(null));
-  $("#evs").onclick = e => { const b = e.target.closest("[data-del]"); if(b) b.closest(".ev").remove(); };
-  d.onclick = async e => {
-    if(e.target === d || e.target.closest("[data-close]")){ d.hidden = true; return; }
-    if(e.target.closest("[data-showmap]")){ d.hidden = true; openCase(p); return; }
-    if(e.target.closest("[data-hist]")){ d.hidden = true; return; }
-    const del = e.target.closest("[data-delete]");
-    if(del){
-      if(!del.dataset.armed){ del.dataset.armed = "1"; del.textContent = "Delete for good?"; $("#dmsg").textContent = "This removes it and its history. Dismiss keeps it."; return; }
-      const { error } = await DB().from("dev_projects").delete().eq("id", p.id);
-      if(error){ $("#dmsg").textContent = "Couldn't delete: " + error.message; return; }
-      d.hidden = true; await load(); rebuild(); if(!$("#list").hidden) renderList(); WB.toast("Deleted."); return;
-    }
-    const rv = e.target.closest("[data-review]");
-    if(rv){ await save(p, rv.dataset.review); return; }
-    if(e.target.closest("[data-save]")) await save(p, null);
-  };
-  d.onkeydown = e => { if(e.key === "Escape") d.hidden = true; };
-  setTimeout(() => $("#f_name").focus(), 0);
+/* ---------- project panel (Dec 10 2026): replaces the long editor ----------
+   A side panel with the essentials first and the rest under "More details". "Log an update" is the main action: pick what
+   happened, fill two or three fields, and it updates the project's status, adds the history entry and (optionally) puts it
+   on this week's agenda in one save. Locations come from an address search or a click on the map, never typed coordinates. */
+const PT = ["Multifamily", "Mixed-use", "Build-to-rent", "For-sale", "Senior living", "Office / HQ", "Hospital", "Stadium / arena", "Retail center", "Industrial", "University campus"];
+const NUMK = {units: "int", stories: "int", approved_units: "int", acres: "num", approved_density: "num", lat: "num", lng: "num"};
+const MONK = new Set(["construction_start", "delivery_date"]);
+const EVK = {hearing: "Hearing", evidence: "Progress", status: "Status", note: "Note"};
+const PKEYS = ["name", "track", "kind", "product_type", "units", "acres", "stories", "developer", "address", "place", "lat", "lng", "location_quality", "parcels",
+  "ent_status", "case_no", "hearing_body", "hearing_date", "status_text", "watch", "verification", "construction_start", "delivery_date", "evidence", "verified_on",
+  "owner", "applicant", "style", "height", "size_note", "request", "ent_use", "zoning_from", "zoning_to", "approved_density", "approved_units", "approved_height",
+  "approved_on", "expires_on", "affordable", "note", "sources"];
+let PD = null;   /* {p (saved row or null), v (working copy), ev (working history), dirty} */
+const pdrEl = (() => {
+  const el = document.createElement("aside"); el.id = "pdr"; el.hidden = true;
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pdrT");
+  const sc = document.createElement("div"); sc.id = "pdrScrim"; sc.hidden = true; sc.addEventListener("click", () => closePanel());
+  document.body.append(sc, el); return el;
+})();
+const domainOf = u => { try{ return new URL(u).hostname.replace(/^www\./, ""); }catch(e){ return ""; } };
+const SRCNAME = {"bisnow.com": "Bisnow", "connectcre.com": "Connect CRE", "communityimpact.com": "Community Impact", "dallasnews.com": "Dallas Morning News", "bizjournals.com": "Business Journal",
+  "candysdirt.com": "Candy's Dirt", "dmagazine.com": "D Magazine", "fortworthreport.org": "Fort Worth Report", "azbex.com": "AZBEX", "businessden.com": "BusinessDen", "denverite.com": "Denverite",
+  "crej.com": "CREJ", "rebusinessonline.com": "RE Business", "multihousingnews.com": "Multi-Housing News", "therealdeal.com": "The Real Deal", "ktar.com": "KTAR", "kera.org": "KERA"};
+const srcLabel = u => { const d = domainOf(u); if(SRCNAME[d]) return SRCNAME[d]; if(/\.gov$|\.us$/.test(d)) return "City or county site"; return (d.split(".").slice(-2, -1)[0] || "Source").replace(/^./, c => c.toUpperCase()); };
+
+function pSeg(k, opts){ const cur = String(PD.v[k] ?? ""); return '<div class="pseg" role="radiogroup" data-seg="' + k + '">' + opts.map(([v, l]) => '<button type="button" role="radio" aria-checked="' + (cur === v) + '" data-v="' + esc(v) + '">' + l + "</button>").join("") + "</div>"; }
+function pIn(k, label, o = {}){
+  const v = PD.v[k], val = v == null ? "" : MONK.has(k) ? String(v).slice(0, 7) : v;
+  const ctl = o.area ? '<textarea data-k="' + k + '" rows="' + (o.rows || 2) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + ">" + esc(val) + "</textarea>"
+    : '<input data-k="' + k + '" type="' + (o.type || (NUMK[k] ? "number" : MONK.has(k) ? "month" : "text")) + '"' + (NUMK[k] === "num" ? ' step="any"' : NUMK[k] === "int" ? ' step="1" min="0"' : "")
+      + (o.list ? ' list="' + o.list + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + (o.id ? ' id="' + o.id + '"' : "") + ' value="' + esc(val) + '">';
+  return '<label class="pf' + (o.full ? " full" : "") + (o.cls ? " " + o.cls : "") + '"><span>' + label + "</span>" + ctl + (o.hint ? "<small>" + o.hint + "</small>" : "") + "</label>";
 }
-async function save(p, review){
-  const msg = $("#dmsg"); msg.textContent = "";
-  const val = k => { const el = $("#f_" + k); return el ? el.value.trim() : ""; };
-  const row = {};
-  FIELDS.forEach(([, fs]) => fs.forEach(([k, , type]) => {
-    if(type === "market") return;
-    const el = $("#f_" + k); if(!el) return;
-    if(type === "check") row[k] = el.checked;
-    else if(type === "num") row[k] = val(k) === "" ? null : +val(k);
-    else if(type === "int") row[k] = val(k) === "" ? null : Math.round(+val(k));
-    else if(type === "month") row[k] = val(k) ? val(k) + "-01" : null;
-    else if(type === "sources") row[k] = val(k).split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.split("|"); const url = (m.length > 1 ? m.slice(1).join("|") : m[0]).trim(); return {label: m.length > 1 ? m[0].trim() : "Source", url}; });
-    else row[k] = val(k) || null;
-  }));
-  if(!row.name){ msg.textContent = "Give the project a name."; return; }
-  if((row.lat == null) !== (row.lng == null)){ msg.textContent = "Enter both latitude and longitude, or neither."; return; }
-  if(row.verification === "verified" && !row.evidence){ msg.textContent = "Add the evidence before marking it verified."; return; }
-  if(row.verification !== "unverified" && !row.verified_on && (!p || row.verification !== p.verification)) row.verified_on = today;
-  if(review) row.review = review;
+function pSel(k, label, opts, o = {}){ const cur = String(PD.v[k] ?? ""); return '<label class="pf' + (o.full ? " full" : "") + '"><span>' + label + '</span><select data-k="' + k + '">' + opts.map(([v, l]) => '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></label>"; }
+const pCheck = (k, label) => '<label class="pck"><input type="checkbox" data-k="' + k + '"' + (PD.v[k] ? " checked" : "") + "> " + label + "</label>";
+
+function locHtml(){
+  const v = PD.v, ps = Array.isArray(v.parcels) ? v.parcels : [], placed = v.lat != null && v.lng != null && v.lat !== "" && v.lng !== "";
+  const q = {parcel: "parcel outline", address: "address", estimated: "approximate spot", source: "CoStar point"}[v.location_quality] || "point";
+  const line = placed ? (ps.length ? plural(ps.length, "parcel") + " · " + fNum(parcelAcres(ps)) + " acres" : "On the map · " + q) : "Not on the map yet";
+  return '<div class="ploc' + (placed ? " ok" : "") + '"><span class="dot" aria-hidden="true"></span><span class="t">' + esc(line) + "</span>"
+    + '<button type="button" class="plnk" data-find>Find address</button><button type="button" class="plnk" data-pickmap>' + (placed ? "Move on map" : "Pick on map") + "</button>"
+    + (placed ? '<button type="button" class="plnk" data-unplace title="Take it off the map">Clear</button>' : "") + "</div>";
+}
+function statusHtml(){
+  const t = PD.v.track;
+  if(t === "construction") return '<div class="pg">'
+    + pSel("verification", "Is it moving?", [["unverified", "Not verified"], ["verified", "Verified moving"], ["stalled", "Stalled"], ["delivered", "Delivered / leasing"]])
+    + pIn("construction_start", "Started") + pIn("delivery_date", "Delivers")
+    + pIn("evidence", "Evidence it's moving", {area: true, full: true, ph: "Permit, groundbreaking, topping out, pre-leasing or construction loan, with the date"}) + "</div>";
+  if(t === "stalled") return '<div class="pg">'
+    + pIn("status_text", "The story", {area: true, full: true, ph: "Approved 12/7/22 (7-0); nothing built. Land traded April 2025…", hint: "One line. It shows on the slide."})
+    + pIn("hearing_date", "Last action", {type: "date"}) + pIn("owner", "Owner now") + "</div>";
+  return '<div class="pg">'
+    + pSel("ent_status", "Entitlement", [["", "Unknown"], ["in process", "In process"], ["approved", "Approved"], ["by right", "By right"], ["denied", "Denied"], ["withdrawn", "Withdrawn"], ["expired", "Expired"]])
+    + pIn("case_no", "Case number") + pIn("hearing_body", "Hearing body", {ph: "City Council"}) + pIn("hearing_date", "Next or last hearing", {type: "date"})
+    + pIn("status_text", "Where it stands", {area: true, full: true, ph: "Council approved 7-0 on Dec 8; site plan next.", hint: "One line. It shows on the slide."})
+    + '<div class="full">' + pCheck("watch", "Watch item (no hearing yet)") + "</div></div>";
+}
+function tlHtml(){
+  const list = PD.ev.map((e, i) => [e, i]).filter(([e]) => !e._del).sort((a, b) => String(b[0].on_date || "").localeCompare(String(a[0].on_date || "")));
+  if(!list.length) return '<p class="pempty">Nothing logged yet. Use Log an update when something happens.</p>';
+  return '<ol class="ptl">' + list.map(([e, i]) => e._edit ? evEditHtml(e, i)
+    : '<li data-ei="' + i + '"><time>' + (e.on_date ? esc(fShort(e.on_date)) + "<small>" + e.on_date.slice(0, 4) + "</small>" : "No date") + "</time>"
+      + '<div class="b"><b>' + esc(EVK[e.kind] || e.kind) + (e.outcome ? '<span class="o">' + esc(e.outcome) + "</span>" : "") + "</b><span>" + esc(e.body || "") + "</span>"
+      + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(srcLabel(e.url)) + " ↗</a>" : "") + "</div>"
+      + '<button type="button" class="plnk" data-eedit aria-label="Edit this entry">Edit</button></li>').join("") + "</ol>";
+}
+function evEditHtml(e, i){
+  return '<li class="ed" data-ei="' + i + '"><div class="pg">'
+    + '<label class="pf"><span>Date</span><input type="date" data-e="on_date" value="' + esc(e.on_date || "") + '"></label>'
+    + '<label class="pf"><span>Kind</span><select data-e="kind">' + Object.entries(EVK).map(([k, l]) => '<option value="' + k + '"' + (e.kind === k ? " selected" : "") + ">" + l + "</option>").join("") + "</select></label>"
+    + '<label class="pf full"><span>What happened</span><input data-e="body" value="' + esc(e.body || "") + '"></label>'
+    + '<label class="pf"><span>Result</span><input data-e="outcome" placeholder="Approved 7-0" value="' + esc(e.outcome || "") + '"></label>'
+    + '<label class="pf"><span>Link</span><input data-e="url" placeholder="https://" value="' + esc(e.url || "") + '"></label>'
+    + '<div class="full prow"><button type="button" class="plnk danger" data-edel>Remove entry</button><span style="flex:1"></span><button type="button" class="pbtn" data-edone>Done</button></div></div></li>';
+}
+function srcHtml(){
+  const s = PD.v.sources || [];
+  return '<div class="psrc">' + s.map((x, i) => '<div class="psr" data-si="' + i + '"><input data-sl placeholder="Label" aria-label="Link label" value="' + esc(x.label || "") + '"><input data-su placeholder="Paste a link" aria-label="Link" value="' + esc(x.url || "") + '">'
+    + (x.url ? '<a class="pgo" href="' + esc(x.url) + '" target="_blank" rel="noopener" aria-label="Open link">↗</a>' : '<span class="pgo"></span>') + '<button type="button" class="px" data-sdel aria-label="Remove link">×</button></div>').join("")
+    + '</div><button type="button" class="plnk" data-sadd>+ Add a link</button>';
+}
+function paintPanel(focusName){
+  const {p, v} = PD, isNew = !p;
+  const sub = isNew ? "New project" : [MKT[p.market_id], v.place].filter(Boolean).join(" · ");
+  pdrEl.innerHTML = '<header class="ph"><div class="pey">' + esc(sub) + '</div><button type="button" class="px big" data-close aria-label="Close">×</button>'
+    + '<input id="pdrT" class="pname" data-k="name" placeholder="Project name" value="' + esc(v.name || "") + '" aria-label="Project name"></header>'
+    + (p && p.review === "new" ? '<div class="prev"><span>Found by ' + esc(p.found_by || "the weekly search") + ". Keep it?</span><button type=\"button\" class=\"pbtn\" data-review=\"confirmed\">Keep</button><button type=\"button\" class=\"plnk\" data-review=\"dismissed\">Dismiss</button></div>" : "")
+    + (p && p.review === "dismissed" ? '<div class="prev"><span>Dismissed. It stays hidden and the search won\'t re-add it.</span><button type="button" class="pbtn" data-review="confirmed">Restore</button></div>' : "")
+    + (isNew ? "" : '<div class="pacts"><button type="button" class="pbtn primary" data-upd>Log an update</button><button type="button" class="pbtn" data-showmap' + (v.lat == null ? " disabled" : "") + ">Show on map</button>"
+      + (p.property_id ? '<button type="button" class="pbtn" data-hist="' + p.property_id + '">Property history</button>' : "") + "</div>")
+    + '<div class="pbody">'
+    + '<section><h3>What it is</h3>' + pSeg("track", [["entitlement", "Entitlement"], ["construction", "Under construction"], ["stalled", "Stalled"]])
+    + '<div class="pg">' + '<div class="pf"><span>Kind</span>' + pSeg("kind", [["residential", "Residential"], ["driver", "Value driver"]]) + "</div>"
+    + pIn("product_type", "Product", {list: "pdrPT", ph: "Multifamily"}) + pIn("units", "Units") + pIn("acres", "Acres") + pIn("stories", "Stories") + pIn("developer", "Developer")
+    + (isNew ? pSel("market_id", "Market", WB.markets.map(x => [x.id, x.short])) : "") + "</div>"
+    + '<datalist id="pdrPT">' + PT.map(x => '<option value="' + esc(x) + '">').join("") + "</datalist></section>"
+    + '<section><h3>Where</h3><div class="pg">' + pIn("address", "Address or cross streets", {full: true, id: "pdrAddr", ph: "250 E Arapaho Rd, Richardson, TX"}) + "</div>" + locHtml() + '<p class="pmsg" id="pdrLoc" aria-live="polite"></p></section>'
+    + "<section><h3>" + (v.track === "construction" ? "Construction" : v.track === "stalled" ? "Why it's stalled" : "Entitlement") + "</h3>" + statusHtml() + "</section>"
+    + (isNew ? "" : '<section><div class="psh"><h3>Timeline</h3><button type="button" class="plnk" data-upd>+ Log an update</button></div>' + tlHtml() + "</section>")
+    + "<section><h3>Sources</h3>" + srcHtml() + "</section>"
+    + '<section><h3>Notes</h3><div class="pg">' + pIn("note", "", {area: true, full: true, rows: 3, ph: "Anything worth remembering"}) + "</div></section>"
+    + '<details class="pmore"' + (PD.more ? " open" : "") + "><summary>More details</summary><div class=\"pg\">"
+    + pIn("place", "Place (city · area)", {ph: "Plano · East"}) + pIn("style", "Style", {ph: "Garden, wrap, mid-rise…"}) + pIn("height", "Height") + pIn("size_note", "Size note")
+    + pIn("applicant", "Applicant") + pIn("owner", "Owner") + pIn("affordable", "Affordability") + pIn("ent_use", "Entitled for")
+    + pIn("zoning_from", "Zoning from") + pIn("zoning_to", "Zoning to") + pIn("approved_units", "Approved units") + pIn("approved_density", "Approved units / acre")
+    + pIn("approved_height", "Approved height") + pIn("approved_on", "Approved on", {type: "date"}) + pIn("expires_on", "Approval expires", {type: "date"})
+    + pIn("request", "Request", {area: true, full: true})
+    + pIn("lat", "Latitude") + pIn("lng", "Longitude")
+    + pSel("location_quality", "Location is", [["", "Unknown"], ["parcel", "Parcel outline"], ["address", "Address"], ["estimated", "Approximate"], ["source", "CoStar point"]])
+    + "</div></details></div>"
+    + '<footer class="pf2"><span class="pmsg" id="pdrMsg" aria-live="polite"></span>'
+    + (p ? '<button type="button" class="plnk danger" data-del>Delete</button>' : "") + '<span style="flex:1"></span>'
+    + '<button type="button" class="pbtn" data-close>' + (isNew ? "Cancel" : "Close") + '</button><button type="button" class="pbtn primary" data-save' + (isNew || PD.dirty ? "" : " disabled") + ">" + (isNew ? "Add project" : "Save changes") + "</button></footer>";
+  if(focusName) setTimeout(() => { const n = $("#pdrT"); n && n.focus(); }, 0);
+}
+function setDirty(on = true){ PD.dirty = on; const b = pdrEl.querySelector("[data-save]"); if(b) b.disabled = !on && !!PD.p; const m = $("#pdrMsg"); if(m && on) m.textContent = "Unsaved changes"; }
+function openEditor(p, opts = {}){
+  const v = {}; PKEYS.forEach(k => v[k] = p ? (k === "sources" ? (p.sources || []).map(s => ({...s})) : k === "parcels" ? (p.parcels || null) : p[k]) : null);
+  if(!p){ v.track = track === "construction" || track === "stalled" ? track : "entitlement"; v.kind = "residential"; v.verification = "unverified"; v.market_id = mkt === "all" ? MORDER()[0] : mkt; v.sources = []; }
+  if(p && !v.verification) v.verification = "unverified";
+  PD = {p: p || null, v, ev: p ? (EV.get(p.id) || []).map(e => ({...e})) : [], dirty: false, more: false};
+  paintPanel(!p); pdrEl.hidden = false; $("#pdrScrim").hidden = false;
+  requestAnimationFrame(() => pdrEl.classList.add("on"));
+  if(opts.update) openUpdate();
+}
+function closePanel(force){
+  if(!PD) return;
+  if(!force && PD.dirty && !confirm("Close without saving your changes?")) return;
+  pdrEl.classList.remove("on"); $("#pdrScrim").hidden = true; const u = $("#pup"); if(u) u.remove();
+  setTimeout(() => { pdrEl.hidden = true; }, reduce ? 0 : 180); PD = null;
+}
+/* inputs → working copy */
+pdrEl.addEventListener("input", e => {
+  if(!PD) return;
+  const t = e.target, li = t.closest("[data-ei]"), sr = t.closest("[data-si]");
+  if(t.dataset.k){ PD.v[t.dataset.k] = t.type === "checkbox" ? t.checked : t.value; if(t.dataset.k === "name"){ const eyb = 0; } setDirty(); return; }
+  if(li && t.dataset.e){ PD.ev[+li.dataset.ei][t.dataset.e] = t.value; setDirty(); return; }
+  if(sr){ const s = PD.v.sources[+sr.dataset.si];
+    if(t.matches("[data-su]")){ s.url = t.value.trim(); const lab = sr.querySelector("[data-sl]"); if(!lab.value.trim() && /^https?:\/\//.test(s.url)){ lab.value = s.label = srcLabel(s.url); } }
+    else s.label = t.value; setDirty(); }
+});
+pdrEl.addEventListener("change", e => { if(PD && e.target.type === "checkbox" && e.target.dataset.k){ PD.v[e.target.dataset.k] = e.target.checked; setDirty(); } });
+pdrEl.addEventListener("click", async e => {
+  if(!PD) return;
+  const t = e.target;
+  if(t.closest("[data-close]")){ closePanel(); return; }
+  const sg = t.closest(".pseg button"); if(sg){ const k = sg.parentElement.dataset.seg; if(PD.v[k] !== sg.dataset.v){ PD.v[k] = sg.dataset.v; if(k === "track" && sg.dataset.v === "construction" && !PD.v.verification) PD.v.verification = "unverified"; setDirty(); keepScroll(() => paintPanel()); setDirty(); } return; }
+  if(t.closest("[data-upd]")){ openUpdate(); return; }
+  if(t.closest("[data-showmap]")){ const p = PD.p; closePanel(); openCase(P.find(x => x.id === p.id) || p); return; }
+  if(t.closest("[data-hist]")){ WB.propertyHistory(t.closest("[data-hist]").dataset.hist); return; }
+  if(t.closest("[data-review]")){ await savePanel({review: t.closest("[data-review]").dataset.review}); return; }
+  if(t.closest("[data-save]")){ await savePanel(); return; }
+  if(t.closest("[data-find]")){ await findAddress(); return; }
+  if(t.closest("[data-pickmap]")){ startPlace(); return; }
+  if(t.closest("[data-unplace]")){ Object.assign(PD.v, {lat: null, lng: null, parcels: null, location_quality: null}); setDirty(); keepScroll(() => paintPanel()); setDirty(); return; }
+  if(t.closest("[data-sadd]")){ PD.v.sources = (PD.v.sources || []).concat({label: "", url: ""}); keepScroll(() => paintPanel()); setDirty(); const rows = pdrEl.querySelectorAll(".psr [data-su]"); rows[rows.length - 1]?.focus(); return; }
+  if(t.closest("[data-sdel]")){ PD.v.sources.splice(+t.closest("[data-si]").dataset.si, 1); keepScroll(() => paintPanel()); setDirty(); return; }
+  if(t.closest("[data-eedit]")){ PD.ev[+t.closest("[data-ei]").dataset.ei]._edit = true; keepScroll(() => paintPanel()); if(PD.dirty) setDirty(); return; }
+  if(t.closest("[data-edone]")){ delete PD.ev[+t.closest("[data-ei]").dataset.ei]._edit; keepScroll(() => paintPanel()); if(PD.dirty) setDirty(); return; }
+  if(t.closest("[data-edel]")){ const ev = PD.ev[+t.closest("[data-ei]").dataset.ei]; ev._del = true; delete ev._edit; setDirty(); keepScroll(() => paintPanel()); setDirty(); return; }
+  const del = t.closest("[data-del]");
+  if(del){
+    if(!del.dataset.armed){ del.dataset.armed = "1"; del.textContent = "Delete for good?"; $("#pdrMsg").textContent = "Removes it and its history. Dismiss keeps it hidden instead."; return; }
+    const { error } = await DB().from("dev_projects").delete().eq("id", PD.p.id);
+    if(error){ $("#pdrMsg").textContent = "Couldn't delete: " + error.message; return; }
+    closePanel(true); await load(); rebuild(); if(!$("#list").hidden) renderList(); WB.toast("Deleted."); return;
+  }
+});
+pdrEl.addEventListener("keydown", e => {
+  if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); savePanel(); return; }
+  if(e.key === "Escape" && !$("#pup")){ e.preventDefault(); closePanel(); }
+  if(e.key === "Enter" && e.target.id === "pdrAddr"){ e.preventDefault(); findAddress(); }
+});
+function keepScroll(fn){ const b = pdrEl.querySelector(".pbody"), y = b ? b.scrollTop : 0, more = pdrEl.querySelector(".pmore"); if(more) PD.more = more.open; fn(); const nb = pdrEl.querySelector(".pbody"); if(nb) nb.scrollTop = y; }
+
+/* ---------- location: address search (Census, then OpenStreetMap), or a click on the map ---------- */
+async function geocode(q){
+  try{
+    const j = await Promise.race([jsonp("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress", new URLSearchParams({address: q, benchmark: "Public_AR_Current", format: "jsonp"})), timeout(9000)]);
+    const m = j && j.result && j.result.addressMatches && j.result.addressMatches[0];
+    if(m) return {lat: m.coordinates.y, lng: m.coordinates.x, label: m.matchedAddress, quality: "address"};
+  }catch(e){ /* fall through */ }
+  try{
+    const r = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({format: "json", limit: "1", countrycodes: "us", q}));
+    const a = (await r.json())[0];
+    if(a) return {lat: +a.lat, lng: +a.lon, label: a.display_name.split(",").slice(0, 3).join(","), quality: /&| and |\bat\b/i.test(q) ? "estimated" : "address"};
+  }catch(e){ /* nothing */ }
+  return null;
+}
+async function placeAt(lat, lng, quality, label){
+  const msg = $("#pdrLoc");
+  Object.assign(PD.v, {lat: +lat.toFixed(6), lng: +lng.toFixed(6), location_quality: quality, parcels: null}); setDirty();
+  if(msg) msg.textContent = (label ? "Found " + label + ". " : "") + "Looking for the parcel…";
+  let f = null; try{ f = await parcelAt(PD.v.market_id || (PD.p && PD.p.market_id) || mkt, lng, lat); }catch(e){ f = null; }
+  if(!PD) return;
+  if(f){ PD.v.parcels = [{apn: f.apn, situs: f.situs, coords: f.coords}]; PD.v.location_quality = "parcel"; }
+  keepScroll(() => paintPanel()); setDirty();
+  const m2 = $("#pdrLoc"); if(m2) m2.textContent = f ? "Placed on parcel " + (f.situs || f.apn || "") + " (" + fNum(parcelAcres(PD.v.parcels)) + " acres). Use Move on map to pick a different lot." : (label ? "Placed at " + label + ". No county parcel found there, so it's a point." : "Placed. No county parcel found there, so it's a point.");
+}
+async function findAddress(){
+  const q = (PD.v.address || "").trim(), msg = $("#pdrLoc");
+  if(!q){ msg.textContent = "Type an address or cross streets first."; $("#pdrAddr").focus(); return; }
+  msg.textContent = "Searching…";
+  const hit = await geocode(/\b(TX|CO|AZ|FL|Texas|Colorado|Arizona|Florida)\b/i.test(q) ? q : q + ", " + (WB.markets.find(x => x.id === (PD.p ? PD.p.market_id : PD.v.market_id)) || {}).label);
+  if(!PD) return;
+  if(!hit){ $("#pdrLoc").textContent = "Couldn't find that address. Try a street address, or use Pick on map."; return; }
+  await placeAt(hit.lat, hit.lng, hit.quality, hit.label);
+}
+let placing = false;
+function startPlace(){
+  placing = true; const keep = !$("#list").hidden;
+  pdrEl.classList.add("away"); $("#pdrScrim").hidden = true; PD._backToList = keep; setList(false);
+  const v = PD.v, mid = PD.p ? PD.p.market_id : v.market_id, c = WB.marketCenter(mid);
+  if(map){ if(v.lat != null && v.lng != null && v.lat !== "") map.flyTo({center: [+v.lng, +v.lat], zoom: 16, duration: reduce ? 0 : 900}); else if(c) map.flyTo({center: [c[1], c[0]], zoom: 11, duration: reduce ? 0 : 900}); map.getCanvas().style.cursor = "crosshair"; }
+  hint.hidden = false; hint.innerHTML = "Click where <b>" + esc(v.name || "the project") + "</b> is. <button type=\"button\" class=\"plnk\" id=\"placeCancel\">Cancel</button>";
+  $("#placeCancel").onclick = () => endPlace();
+}
+function endPlace(){
+  placing = false; hint.hidden = true; if(map) map.getCanvas().style.cursor = "";
+  if(!PD) return; if(PD._backToList) setList(true);
+  pdrEl.classList.remove("away"); $("#pdrScrim").hidden = false;
+}
+async function placeClick(e){ endPlace(); await placeAt(e.lngLat.lat, e.lngLat.lng, "estimated", ""); }
+
+/* ---------- save ---------- */
+function rowFromPanel(){
+  const v = PD.v, row = {};
+  PKEYS.forEach(k => {
+    let x = v[k];
+    if(k === "sources"){ row[k] = (x || []).filter(s => s.url && s.url.trim()).map(s => ({label: (s.label || "").trim() || srcLabel(s.url), url: s.url.trim()})); return; }
+    if(k === "parcels"){ row[k] = Array.isArray(x) && x.length ? x : null; return; }
+    if(k === "watch"){ row[k] = !!x; return; }
+    if(typeof x === "string") x = x.trim();
+    if(x === "" || x == null){ row[k] = null; return; }
+    if(NUMK[k]){ const n = +x; row[k] = isFinite(n) ? (NUMK[k] === "int" ? Math.round(n) : n) : null; return; }
+    if(MONK.has(k)){ row[k] = String(x).slice(0, 7) + "-01"; return; }
+    row[k] = x;
+  });
+  return row;
+}
+async function savePanel(o = {}){
+  if(!PD) return false;
+  const msg = $("#pdrMsg"), p = PD.p, row = rowFromPanel();
+  if(!row.name){ msg.textContent = "Give the project a name."; $("#pdrT").focus(); return false; }
+  if((row.lat == null) !== (row.lng == null)){ msg.textContent = "Location needs both latitude and longitude (or use Find address)."; return false; }
+  if(row.track === "construction" && row.verification === "verified" && !row.evidence){ msg.textContent = "Add the evidence before marking it verified."; return false; }
+  if(row.track === "construction" && row.verification !== "unverified" && (!p || row.verification !== p.verification || !p.verified_on)) row.verified_on = row.verified_on && p && row.verification === p.verification ? row.verified_on : today;
+  if(o.review) row.review = o.review;
+  if(o.extra) Object.assign(row, o.extra);
+  msg.textContent = "Saving…";
   let id = p && p.id;
   if(p){
     const { error } = await DB().from("dev_projects").update(row).eq("id", p.id);
-    if(error){ msg.textContent = "Couldn't save: " + error.message; return; }
+    if(error){ msg.textContent = "Couldn't save: " + error.message; return false; }
   } else {
-    row.market_id = $("#f_market_id").value; row.review = "confirmed"; row.found_by = "Added by hand"; row.first_seen = today;
+    Object.assign(row, {market_id: PD.v.market_id, review: "confirmed", found_by: "Added by hand", first_seen: today});
     const { data, error } = await DB().from("dev_projects").insert(row).select("id").single();
-    if(error){ msg.textContent = "Couldn't add: " + error.message; return; }
+    if(error){ msg.textContent = "Couldn't add: " + error.message; return false; }
     id = data.id;
   }
-  /* history: update entries in place (so their logged dates stay put for This week), add new ones, remove deleted ones */
-  const oldEv = new Map((EV.get(id) || []).map(e => [e.id, e]));
-  const evs = [...document.querySelectorAll("#evs .ev")].map(r => {
-    const [dt, kd, body, out] = r.querySelectorAll("input,select"), o = out.value.trim(), isUrl = /^https?:\/\//.test(o), orig = r.dataset.ev ? oldEv.get(+r.dataset.ev) : null;
-    return {id: orig ? orig.id : null, project_id: id, on_date: dt.value || null, kind: kd.value, body: body.value.trim(),
-      outcome: isUrl ? (orig && orig.url === o ? orig.outcome : null) : o || null, url: isUrl ? o : (orig ? orig.url : null)};
-  }).filter(e => e.body);
-  const same = (a, b) => a.on_date === b.on_date && a.kind === b.kind && a.body === b.body && (a.outcome || null) === (b.outcome || null) && (a.url || null) === (b.url || null);
-  const keep = new Set(evs.filter(e => e.id).map(e => e.id)), gone = [...oldEv.keys()].filter(k => !keep.has(k));
-  const histFail = m => { msg.textContent = "Saved the project, but not the history: " + m; };
-  if(gone.length){ const { error } = await DB().from("dev_events").delete().in("id", gone); if(error) return histFail(error.message); }
-  for(const e of evs.filter(e => e.id && !same(e, oldEv.get(e.id)))){ const { id: eid, ...rest } = e; const { error } = await DB().from("dev_events").update(rest).eq("id", eid); if(error) return histFail(error.message); }
-  const add = evs.filter(e => !e.id).map(({id: _, ...rest}) => rest);
-  if(add.length){ const { error } = await DB().from("dev_events").insert(add); if(error) return histFail(error.message); }
-  await load(); rebuild();
-  $("#dlg").hidden = true;
-  if(!$("#list").hidden) renderList();
-  WB.toast(p ? (review === "dismissed" ? "Dismissed. It stays in the log under Dismissed." : review === "confirmed" ? "Confirmed." : "Saved.") : "Added.");
+  /* history: update in place (keeps logged dates), add new, remove deleted */
+  const old = new Map((EV.get(id) || []).map(e => [e.id, e])), fail = m => { msg.textContent = "Saved the project, but not the timeline: " + m; return false; };
+  const clean = e => ({project_id: id, on_date: e.on_date || null, kind: e.kind || "note", body: (e.body || "").trim(), outcome: (e.outcome || "").trim() || null, url: (e.url || "").trim() || null});
+  const gone = PD.ev.filter(e => e._del && e.id).map(e => e.id);
+  if(gone.length){ const { error } = await DB().from("dev_events").delete().in("id", gone); if(error) return fail(error.message); }
+  for(const e of PD.ev.filter(e => e.id && !e._del)){ const o0 = old.get(e.id), c = clean(e); if(o0 && (o0.on_date !== c.on_date || o0.kind !== c.kind || (o0.body || "") !== c.body || (o0.outcome || null) !== c.outcome || (o0.url || null) !== c.url)){ const { error } = await DB().from("dev_events").update(c).eq("id", e.id); if(error) return fail(error.message); } }
+  let newEv = null;
+  const add = PD.ev.filter(e => !e.id && !e._del && (e.body || "").trim());
+  for(const e of add){ const { data, error } = await DB().from("dev_events").insert(clean(e)).select("id").single(); if(error) return fail(error.message); if(e._mine) newEv = data && data.id; }
+  if(o.agenda) await addToAgenda(o.agenda, id, newEv, row);
+  await load(); rebuild(); if(!$("#list").hidden) renderList();
+  const keepOpen = o.keepOpen;
+  PD.dirty = false; closePanel(true);
+  WB.toast(o.toast || (p ? (o.review === "dismissed" ? "Dismissed. It stays in the log under Dismissed." : o.review === "confirmed" ? "Kept." : "Saved.") : "Added."));
+  if(keepOpen){ const np = P.find(x => x.id === id); if(np) openEditor(np); }
+  return true;
+}
+/* put an update on the upcoming meeting's list: the natural item when there is one (hearing result, start, delivery), else a note */
+async function addToAgenda(a, pid, evId, row){
+  const w = curWeek, m = row.market_id || (PD.p && PD.p.market_id) || PD.v.market_id;
+  await loadHL(); await load(); buildCands();
+  let key = a.kind === "ev" && evId ? "ev:" + evId : a.kind === "ver" ? "ver:" + pid + ":" + row.verification : null;
+  if(key && !CANDS.some(i => i.key === key)) key = null;
+  const d = weekItems(m, w), order = d.shown.filter(i => !i.ag).map(i => i.key).filter(k => k !== key);
+  /* 1) freeze the current list's order (only rank columns, so existing one-liners and titles are never touched) */
+  const fix = order.map((k, i) => { const r0 = hlRow(k, w), it = d.items.find(x => x.key === k); return {week_of: w, item_key: k, market_id: m, category: (r0 && r0.category) || (it ? it.cat : "note"), rank: i + 1, hidden: false}; })
+    .filter(r => { const r0 = hlRow(r.item_key, w); return !r0 || r0.rank !== r.rank || r0.hidden; });
+  if(fix.length){ const { error } = await DB().from("weekly_highlights").upsert(fix, {onConflict: "week_of,item_key"}); if(error){ WB.toast("Saved, but couldn't add it to the agenda: " + error.message, 5000); return; } }
+  /* 2) the new item at the end, with its line and link */
+  const item = {week_of: w, item_key: key || "man:" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)), market_id: m, category: a.cat, rank: order.length + 1, hidden: false,
+    line: a.line || null, url: a.url || null, project_id: pid, title: key ? null : row.name};
+  const { error } = await DB().from("weekly_highlights").upsert([item], {onConflict: "week_of,item_key"});
+  if(error) WB.toast("Saved, but couldn't add it to the agenda: " + error.message, 5000);
+  await loadHL();
+}
+
+/* ---------- Log an update ---------- */
+const UPD = [
+  ["result", "Hearing result", "Approved, denied, recommended or continued"],
+  ["sched", "Hearing scheduled", "A board or council date is set"],
+  ["start", "Broke ground", "Permit, groundbreaking, loan or topping out"],
+  ["deliv", "Delivered or leasing", "Leasing started or it opened"],
+  ["stall", "Went quiet", "Approved or started, then nothing"],
+  ["note", "News or note", "A sale, a refi, a lawsuit, anything else"],
+];
+const FINALB = /council|commissioners court|board of county commissioners|board of supervisors|town board/i;
+const RESULTS = [["Approved", "approved"], ["Recommended approval", "rec"], ["Denied", "denied"], ["Continued", "continued"], ["Tabled", "continued"], ["Withdrawn", "withdrawn"]];
+function openUpdate(kind){
+  let u = $("#pup"); if(!u){ u = document.createElement("div"); u.id = "pup"; document.body.appendChild(u); }
+  const v = PD.v, name = esc(v.name || "this project");
+  const head = '<header><div><div class="pey">' + name + "</div><h2>" + (kind ? esc(UPD.find(x => x[0] === kind)[1]) : "What happened?") + '</h2></div><button type="button" class="px big" data-uclose aria-label="Close">×</button></header>';
+  if(!kind){
+    u.innerHTML = '<div class="pupc" role="dialog" aria-modal="true" aria-label="Log an update">' + head + '<div class="upick">' + UPD.map(([k, l, s]) => '<button type="button" data-ukind="' + k + '"><b>' + l + "</b><span>" + s + "</span></button>").join("") + "</div></div>";
+  } else {
+    const f = (n, l, inner, cls) => '<label class="pf' + (cls ? " " + cls : "") + '"><span>' + l + "</span>" + inner + "</label>";
+    const i = (n, ph, val, type) => '<input name="' + n + '" type="' + (type || "text") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' value="' + esc(val || "") + '">';
+    let body = f("on_date", "Date", i("on_date", "", today, "date"));
+    if(kind === "result") body += f("body", "Body", i("body", "City Council", v.hearing_body))
+      + '<div class="pf full"><span>Result</span><div class="pseg" data-useg="res">' + RESULTS.map(([l], k) => '<button type="button" role="radio" aria-checked="' + (k === 0) + '" data-v="' + l + '">' + l + "</button>").join("") + "</div></div>"
+      + f("vote", "Vote", i("vote", "7-0")) + '<label class="pck full"><input type="checkbox" name="final"' + (FINALB.test(v.hearing_body || "") ? " checked" : "") + '> Final decision (council or the body with the last say)</label>';
+    if(kind === "sched") body += f("body", "Body", i("body", "Planning Commission", v.hearing_body)) + f("hdate", "Hearing date", i("hdate", "", "", "date"));
+    if(kind === "start") body += f("ev", "Evidence", '<select name="ev"><option>Groundbreaking</option><option>Building permit</option><option>Construction loan closed</option><option>Topping out</option><option>Pre-leasing</option></select>');
+    if(kind === "deliv") body += f("ev", "What", '<select name="ev"><option>Leasing started</option><option>Opened</option><option>Final units delivered</option></select>');
+    body += f("text", kind === "stall" ? "The story" : "Details", '<textarea name="text" rows="2" placeholder="' + esc({result: "Site plan and rezoning for 300 units", sched: "PUD amendment, 312 units", start: "Lender, amount, GC, expected delivery", deliv: "First move-ins, concessions", stall: "Approved 2023; no permits since. Land listed for sale.", note: "What happened and why it matters"}[kind]) + '"></textarea>', "full")
+      + f("url", "Link", i("url", "https://"), "full")
+      + '<div class="uag full"><label class="pck"><input type="checkbox" name="ag" checked> Put it on the ' + esc(fShort(curWeek)) + ' agenda</label>' + i("line", "Why it matters (one line on the slide)") + "</div>";
+    u.innerHTML = '<div class="pupc" role="dialog" aria-modal="true" aria-label="Log an update">' + head + '<form class="pg" autocomplete="off">' + body
+      + '<div class="full prow"><button type="button" class="plnk" data-uback>‹ Back</button><span class="pmsg" id="pupMsg"></span><span style="flex:1"></span><button type="submit" class="pbtn primary">Save update</button></div></form></div>';
+  }
+  u.hidden = false;
+  setTimeout(() => { const x = u.querySelector(kind ? "input,select,textarea" : "[data-ukind]"); x && x.focus(); }, 0);
+  u.onclick = e => {
+    if(e.target === u || e.target.closest("[data-uclose]")){ u.remove(); return; }
+    if(e.target.closest("[data-uback]")){ openUpdate(); return; }
+    const k = e.target.closest("[data-ukind]"); if(k){ openUpdate(k.dataset.ukind); return; }
+    const sg = e.target.closest("[data-useg] button"); if(sg){ sg.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === sg)); const fin = u.querySelector("[name=final]"), bd = u.querySelector("[name=body]"); if(fin) fin.checked = /^(Approved|Denied)$/.test(sg.dataset.v) && FINALB.test(bd ? bd.value : ""); }
+  };
+  u.onkeydown = e => { if(e.key === "Escape"){ e.stopPropagation(); u.remove(); } };
+  const form = u.querySelector("form"); if(form) form.onsubmit = ev => { ev.preventDefault(); applyUpdate(kind, form); };
+}
+async function applyUpdate(kind, form){
+  const g = n => { const el = form.elements[n]; return el ? (el.type === "checkbox" ? el.checked : (el.value || "").trim()) : ""; };
+  const v = PD.v, date = g("on_date") || today, text = g("text"), url = g("url"), res = (form.querySelector("[data-useg] [aria-checked=true]") || {}).dataset?.v;
+  const when = fShort(date), ev = {on_date: date, kind: "note", body: text, outcome: null, url: url || null, _mine: true};
+  let cat = "note", agKind = "man", extra = {};
+  if(kind === "result"){
+    const body = g("body") || "Hearing", vote = g("vote"), final = g("final");
+    ev.kind = "hearing"; ev.body = body + (text ? ": " + text : ""); ev.outcome = res + (vote ? " " + vote : "");
+    v.hearing_body = body; v.hearing_date = date;
+    v.status_text = body + " " + res.toLowerCase().replace("recommended approval", "recommended approval") + (vote ? " " + vote : "") + " on " + when + (text ? ". " + text : ".");
+    if(res === "Withdrawn") v.ent_status = "withdrawn";
+    else if(final && res === "Approved"){ v.ent_status = "approved"; v.approved_on = date; }
+    else if(final && res === "Denied") v.ent_status = "denied";
+    else if(!v.ent_status || v.ent_status === "") v.ent_status = "in process";
+    cat = (RESULTS.find(r => r[0] === res) || [0, "note"])[1]; if(cat === "withdrawn") cat = "note"; agKind = "ev";
+  } else if(kind === "sched"){
+    const body = g("body") || "Hearing", hd = g("hdate");
+    if(!hd){ $("#pupMsg").textContent = "Pick the hearing date."; return; }
+    ev.kind = "hearing"; ev.on_date = hd; ev.body = body + " hearing scheduled" + (text ? ": " + text : "");
+    v.hearing_body = body; v.hearing_date = hd; v.status_text = body + " hearing set for " + fShort(hd) + (text ? ". " + text : "."); if(!v.ent_status) v.ent_status = "in process";
+    cat = "hearing";
+  } else if(kind === "start" || kind === "deliv"){
+    const what = g("ev");
+    ev.kind = "evidence"; ev.body = what + (text ? ": " + text : "");
+    v.track = "construction"; v.verification = kind === "start" ? "verified" : "delivered";
+    v.evidence = what + " (" + when + ", " + date.slice(0, 4) + ")" + (text ? ": " + text : "") + (url ? " " + url : "");
+    if(kind === "start" && !v.construction_start) v.construction_start = date.slice(0, 7);
+    extra = {verified_on: today};
+    cat = kind === "start" ? "start" : "delivered"; agKind = "ver";
+  } else if(kind === "stall"){
+    if(!text){ $("#pupMsg").textContent = "Add a line on why it's stalled."; return; }
+    ev.kind = "status"; ev.body = "Moved to Stalled: " + text; v.track = "stalled"; v.status_text = text;
+    cat = "stalled";
+  } else {
+    if(!text){ $("#pupMsg").textContent = "Say what happened."; return; }
+    ev.kind = "note"; cat = /\bsold|\bsale\b|acquire|bought/i.test(text) ? "sale" : /refinanc|\brefi\b|loan/i.test(text) ? "refi" : "news";
+  }
+  if(url && !(v.sources || []).some(s => s.url === url)) v.sources = (v.sources || []).concat({label: srcLabel(url), url});
+  PD.ev.push(ev);
+  const ag = g("ag") ? {kind: agKind, cat, line: g("line") || ev.outcome && (v.status_text || "") || text || null, url} : null;
+  $("#pupMsg").textContent = "Saving…";
+  const ok = await savePanel({agenda: ag, extra, toast: ag ? "Logged and added to the " + fShort(curWeek) + " agenda." : "Logged.", keepOpen: true});
+  if(ok){ const u = $("#pup"); if(u) u.remove(); }
+  else { PD.ev.pop(); const m = $("#pupMsg"); if(m) m.textContent = ($("#pdrMsg") || {}).textContent || "Couldn't save."; }
 }
 
 /* ---------- start ---------- */
