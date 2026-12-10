@@ -1,0 +1,117 @@
+/* Phone layout (Dec 10). Desktop is untouched: everything sits under max-width 760px.
+   Shell: app bar on top, the left rail becomes a slide-out drawer, a five-tab bar sits at the bottom.
+   Content: one column, hero KPIs two-up, cards edge to edge, tables scroll sideways, cards and modals go full screen. */
+.wbm-tabs, .wbm-burger, .wbm-scrim { display: none; }
+
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+  body { background: #F6F5FA; }
+
+  /* ---------- app bar ---------- */
+  .wb-nav { padding: 0 10px 0 6px !important; gap: 6px !important; height: 52px !important; padding-top: env(safe-area-inset-top) !important; box-sizing: content-box; }
+  .wb-nav .brand span, .wb-nav > nav { display: none !important; }
+  .wb-nav .brand img { width: 26px; height: 26px; }
+  .wbm-burger { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; background: none; color: #1D1247; border-radius: 10px; flex: none; cursor: pointer; }
+  .wbm-burger:active { background: #EEEBF6; }
+  .wbm-burger svg { width: 22px; height: 22px; }
+  .wb-nav .right, .wb-nav .wbi-navacts { flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 6px !important; }
+  .wbs-search { position: static !important; left: auto !important; flex: 1 1 auto; min-width: 0; max-width: none !important; width: auto !important; height: 38px; }
+  .wbs-search input { font-size: 16px !important; min-width: 0; }   /* 16px stops iOS zooming in on focus */
+  .wbs-search kbd { display: none !important; }
+  .wbs-list { position: fixed !important; left: 8px !important; right: 8px !important; top: calc(56px + env(safe-area-inset-top)) !important; width: auto !important; max-height: 70vh; }
+  .wb-nav .wbi-navacts > button, .wb-nav .wbs-gear > button { font-size: 0 !important; padding: 0 9px !important; min-width: 38px; height: 38px; }
+  .wb-nav .wbi-navacts > button svg, .wb-nav .wbs-gear > button svg { width: 18px; height: 18px; }
+  .wb-strip { display: none !important; }
+
+  /* ---------- drawer (the old left rail) ---------- */
+  .app { display: block !important; grid-template-columns: none !important; }
+  .app > .sidebar { position: fixed !important; top: 0 !important; left: 0 !important; bottom: 0 !important; height: auto !important; width: min(84vw, 320px) !important; max-width: none !important;
+    z-index: 9600 !important; transform: translateX(-104%); transition: transform .24s cubic-bezier(.2,.8,.2,1); overflow-y: auto !important; background: #fff !important;
+    box-shadow: 0 0 40px rgba(29,18,71,.25); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  html.wbm-drawer .app > .sidebar { transform: none; }
+  .app > .sidebar .sidebar-toggle { display: none !important; }
+  .app > .sidebar .sidebar-inner { padding: 16px 14px 28px !important; }
+  .wbm-scrim { display: block; position: fixed; inset: 0; background: rgba(29,18,71,.38); z-index: 9550; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  html.wbm-drawer .wbm-scrim { opacity: 1; pointer-events: auto; }
+  html.wbm-drawer, html.wbm-drawer body { overflow: hidden; }
+  .wbi-rail { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 2px !important; grid-template-columns: none !important; }
+  .wbi-rail .tab { width: 100% !important; justify-content: flex-start !important; padding: 12px 12px !important; font-size: 15px !important; border-radius: 10px !important; }
+  .wbi-rail .wbi-rail-h { margin: 14px 0 4px !important; }
+  .wbi-railtop, .wbi-rail-mkt { width: 100% !important; }
+
+  /* ---------- bottom tab bar ---------- */
+  .wbm-tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000; background: rgba(255,255,255,.96);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid #E6E3EE; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .wbm-tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #7D7994; font: 600 10.5px/1.1 Inter, Aptos, system-ui, sans-serif; padding: 5px 0 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .wbm-tabs button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wbm-tabs button.on { color: #432890; }
+  .wbm-tabs button.on svg { stroke-width: 1.7; }
+  html.wbm-drawer .wbm-tabs { display: none; }
+
+  /* ---------- content ---------- */
+  .app > .main { margin: 0 !important; padding: 12px 10px calc(84px + env(safe-area-inset-bottom)) !important; min-width: 0 !important; width: auto !important; }
+  .main .content { padding: 0 !important; }
+  .wbi-hero { margin: 0 0 12px !important; padding: 18px 16px 16px !important; border-radius: 16px !important; }
+  .wbi-head-row { flex-wrap: wrap !important; gap: 10px !important; }
+  .wbi-h1 { font-size: 22px !important; line-height: 1.15 !important; }
+  .wbi-sum { font-size: 12px !important; }
+  .wbi-acts { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; gap: 8px !important; }
+  .wbi-acts > * { height: 34px !important; font-size: 12.5px !important; }
+  .wbi-hero-kpis { margin-top: 14px !important; padding-top: 14px !important; }
+  .wbi-hero-kpis .kpi-row, .main .kpi-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px 14px !important; }
+  .wbi-hero-kpis .kpi, .main .kpi-row .kpi { border: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  .wbi-hero-kpis .kpi-value, .main .kpi-row .kpi-value { font-size: 23px !important; }
+  .wbi-hero-kpis .kpi-sub, .main .kpi-row .kpi-sub { font-size: 11px !important; }
+  .main .grid, .main .grid-2, .main .grid-3, .main [class*="-grid"] { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+  .main .panel, .main .csx-sec, .main .card { padding: 14px !important; border-radius: 14px !important; min-width: 0 !important; }
+  .main .panel-header { flex-wrap: wrap; gap: 8px; }
+  .main .panel-title { font-size: 15px !important; }
+  .main .panel-sub { font-size: 12px !important; }
+  .main canvas { max-width: 100% !important; }
+  .main .chart-wrap, .main .chart-container { height: 260px !important; min-height: 0 !important; }
+  .main .table-scroll, .main .sc-table-wrap, .main .tbl-wrap { overflow-x: auto !important; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .main table { font-size: 12.5px; }
+  .main table th, .main table td { white-space: nowrap; }
+  .main input, .main select, .main textarea { font-size: 16px !important; }
+  .main .toolbar, .main .px-toolbar, .main .sc-toolbar { flex-wrap: wrap !important; gap: 8px !important; }
+
+  /* maps fill the screen between the bars */
+  #view-submarkets .map-container, #view-submarkets .mm-wrap, #view-submarkets #market-map, #view-submarkets .mmgl { height: calc(100dvh - 210px - env(safe-area-inset-bottom)) !important; min-height: 380px !important; }
+
+  /* comp sets */
+  .csx-kpis, .csx-blks, .csx-ygrid, .csx-sc2grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .csx-navbar { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  .csx-hacts { flex-wrap: wrap; justify-content: flex-start !important; }
+  .csgl { height: 340px !important; }
+
+  /* ---------- property / sale cards and other modals: full screen ---------- */
+  #modal, #sc-modal, .modal-backdrop { padding: 0 !important; align-items: stretch !important; }
+  #modal .modal, #modal-content, #sc-modal-content, .modal-backdrop > .modal {
+    width: 100vw !important; max-width: 100vw !important; min-width: 0 !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important; }
+  #modal-content .pcx-head, #sc-modal-content .pcx-head { padding: calc(14px + env(safe-area-inset-top)) 16px 16px !important; }
+  #modal-content .modal-title, #sc-modal-content .modal-title { font-size: 22px !important; }
+  #modal-content .modal-actions, #sc-modal-content .modal-actions { flex-wrap: wrap; gap: 6px; }
+  #modal-content .pcg, #sc-modal-content .pcg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px 12px !important; }
+  #modal-content .pcg-c, #sc-modal-content .pcg-c { border: 0 !important; padding: 0 !important; }
+  #modal-content .pc-grid, #sc-modal-content .pc-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+  #modal-content .modal-body, #sc-modal-content .modal-body { padding: 12px 10px calc(24px + env(safe-area-inset-bottom)) !important; }
+  #modal-content .unit-mix-table, #sc-modal-content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #sc-modal-map, #modal-content .pc-map { height: 260px !important; min-height: 260px !important; }
+
+  /* full property page sits under the app bar, above the tab bar */
+  #modal.prop-page { inset: var(--shell-top, 52px) 0 0 0 !important; padding: 0 !important; }
+  #modal.prop-page #modal-content.pcx { width: 100% !important; margin: 0 !important; height: auto !important; max-height: none !important; padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+  #modal.prop-page .pcx-head { padding: 16px !important; border-radius: 0 !important; }
+  #modal.prop-page .pcx-head .modal-title { font-size: 24px !important; }
+  #modal.prop-page .pc-crumbs { flex-wrap: wrap; gap: 8px; }
+  #modal.prop-page .pc-tabs { overflow-x: auto; white-space: nowrap; }
+
+  /* popovers stay on screen */
+  .wb-addset { left: 8px !important; right: 8px !important; width: auto !important; }
+  .csx-menu, .yx-exp-menu, .wbs-gear-menu { max-width: calc(100vw - 16px); }
+}
+
+/* installed to the home screen: no browser chrome, so leave room for the notch */
+@media (display-mode: standalone) and (max-width: 760px) {
+  body { overscroll-behavior-y: none; }
+}

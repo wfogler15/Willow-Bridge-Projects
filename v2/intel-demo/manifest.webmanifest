@@ -1,0 +1,16 @@
+{
+  "name": "Willow Bridge Market Intel",
+  "short_name": "WB Intel",
+  "description": "Willow Bridge market intelligence: rents, supply, comp sets and sale comps.",
+  "start_url": "./index.html?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F5FA",
+  "theme_color": "#1D1247",
+  "icons": [
+    { "src": "shared/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "shared/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "shared/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
