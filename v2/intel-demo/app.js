@@ -9359,7 +9359,7 @@ function renderWbDealModal() {
         ${f('WB Submarket', 'submarket', 'select', { options: WB_SUBMARKETS, span: 2 })}
         ${f('Product Type', 'style', 'select', { options: PRODUCT_TYPES })}
         ${f('Class', 'class', 'select', { options: ['A', 'B', 'C', 'F'] })}
-        ${f('Status', 'status', 'select', { options: ['Existing', 'Under Construction'] })}
+        ${f('Status', 'status', 'select', { options: ['Existing', 'Under Construction', 'Proposed'] })}
         ${f('Deal Source', 'dealSource', 'text', { span: 3, placeholder: 'broker, owner direct, LinkedIn, site visit…' })}
       </div>
 
@@ -9444,7 +9444,9 @@ function saveWbDeal() {
   rec.updatedAt = Date.now();
   customProperties[rec.id] = rec;
   saveCustomProps();
-  pushCustomProp(rec);
+  // Dec 11: straight to the database. The old sync path is switched off in this copy (it skipped the write
+  // silently), so a new deal only ever lived in this browser and vanished on the next load.
+  wbDirectSave(rec.name || 'deal', (d) => d.saveCustomProp(rec));
   syncCustomPropsIntoRawData();
   closeWbDealModal();
   try { populatePropYearFilter(); } catch (e) {}
@@ -9458,7 +9460,7 @@ function deleteWbDeal() {
   if (!confirm(`Delete "${customProperties[id].name || 'this deal'}"? This removes it for the whole team and cannot be undone.`)) return;
   delete customProperties[id];
   saveCustomProps();
-  deleteCustomPropCloud(id);
+  if (window.LegacyDB && LegacyDB.direct && LegacyDB.direct.removeProperty) LegacyDB.direct.removeProperty(id).catch((e) => wbSaveNote('Couldn\u2019t delete it: ' + (e.message || e), true));
   // Drop it from any comp sets that referenced it so those sets stay clean.
   Object.values(compSets).forEach(cs => {
     const before = cs.propertyIds.length;
