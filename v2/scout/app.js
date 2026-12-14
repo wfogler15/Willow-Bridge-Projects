@@ -5259,6 +5259,24 @@ async function searchAddress(q){
   const {lat, lon, display_name} = res[0];
   map.setView([+lat, +lon], 17);
   $('searchMsg').textContent = display_name.split(',').slice(0,3).join(',');
+  await selectParcelAt(L.latLng(+lat, +lon));
+}
+// After a search, open the parcel at the found point, the same as clicking it. With tile files the parcel comes
+// from the tiles once they've loaded (up to ~4 s); otherwise the click handler's county lookup takes over.
+let _searchPin = null;
+async function selectParcelAt(ll){
+  try{ if(_searchPin) map.removeLayer(_searchPin);
+    _searchPin = L.circleMarker(ll, {radius:7, color:'#fff', weight:2, fillColor:'#432890', fillOpacity:1, pane:'markerPane', interactive:false}).addTo(map); }catch(e){}
+  await new Promise(r=>{ let done=false; const fin=()=>{ if(!done){ done=true; r(); } }; map.once('moveend', fin); setTimeout(fin, 1500); });
+  if(!parcelsOn) return;
+  if(useTiles()){
+    for(let i=0;i<16;i++){
+      const tf = pickFromTile(ll);
+      if(tf){ if(assembly.active) addParcelToActiveSite(tf); else openParcel(tf); return; }
+      await new Promise(r=>setTimeout(r, 250));
+    }
+  }
+  map.fire('click', {latlng: ll, layerPoint: map.latLngToLayerPoint(ll), containerPoint: map.latLngToContainerPoint(ll)});
 }
 async function runSearch(){
   const q = $('searchInput').value.trim();
