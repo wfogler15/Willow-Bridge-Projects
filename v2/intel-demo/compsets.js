@@ -1104,6 +1104,7 @@
   window.wbCsOpenSet = () => !!(UI.open && compSets[UI.open]);
   // for the analysis map: phase colours, and the pipeline projects this tab pulls in from the set's submarkets
   // a set's property count = its rent comps (existing, lease-up included); pipeline isn't counted
+  window.wbLeaseOf = (p) => leaseOf(p);   // property card uses the same pace as the Lease-up outlook
   window.wbCsComps = (cs) => (cs ? compsOf(membersOf(cs)) : []);
   window.wbCsPhase = (p) => { const ph = phaseOf(p); return ph === 'pipe' ? (isStalled(p) ? 'stalled' : isProposed(p) ? 'proposed' : 'uc') : ph; };
   window.wbCsMapExtras = (cs) => { try { return cs ? autoPipe(cs, membersOf(cs)) : []; } catch (e) { return []; } };

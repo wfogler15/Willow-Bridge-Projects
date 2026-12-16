@@ -11786,7 +11786,7 @@ function wbLeaseUpChart(o) {
   const line = (pace, endD) => { const e = endD && endD <= cap ? endD : cap; return `${X(AS)},${Y(occ)} ${X(e)},${Y(endD && endD <= cap ? 95 : pctAt(pace, cap))}`; };
   const ticks = []; const step = span / M > 24 ? 6 : span / M > 12 ? 3 : 2;
   for (let d = new Date(delivered.getFullYear(), delivered.getMonth() + 1, 1); d < end; d.setMonth(d.getMonth() + step)) ticks.push(new Date(d));
-  const today = NOW > AS ? `<span class="luc-today" style="left:${X(NOW)}%"><em>Today</em></span>` : '';
+  const today = (NOW - AS) / M >= 0.5 ? `<span class="luc-today" style="left:${X(NOW)}%"><em>Today</em></span>` : '';
   const ownLbl = stabOwn ? (stabOwn <= cap ? mo(stabOwn) : 'beyond ' + mo(cap)) : 'no pace yet';
   const lbl = (d, cls, big, small) => { const x = X(d); return `<span class="luc-lab ${cls}${x > 78 ? ' r' : ''}" style="left:${x}%;top:${Y(95)}%"><b>${big}</b>${small}</span>`; };
   return `<div class="luc" role="img" aria-label="Lease-up timeline: ${occ.toFixed(0)}% leased ${mo(AS)}; 95% ${stabFix ? 'in ' + mo(stabFix) : ''} at ${velocity} leases a month, ${ownLbl} at the current pace">
@@ -11802,19 +11802,13 @@ function wbLeaseUpChart(o) {
         <span class="luc-y" style="top:${Y(95)}%">95%</span><span class="luc-y" style="top:${Y(50)}%">50%</span>
         ${today}
         <span class="luc-dot" style="left:${X(AS)}%;top:${Y(occ)}%"></span>
-        ${(() => {
-          // pace for each stretch between readings: on the line when there's room, otherwise under that reading's label
-          const segs = hist.map((h, i) => { const a = i ? hist[i - 1] : { d: delivered, occ: 0 }; const m = (h.d - a.d) / M; return { a, h, pace: m >= 0.5 ? (h.occ - a.occ) / 100 * units / m : null, wide: X(h.d) - X(a.d) >= 16 }; });
-          const onLine = segs.filter((g) => g.pace != null && g.wide).map((g) => `<span class="luc-seg" style="left:${(X(g.a.d) + X(g.h.d)) / 2}%;top:${(Y(g.a.occ) + Y(g.h.occ)) / 2}%">${g.pace.toFixed(1)}/mo</span>`).join('');
-          const pts = hist.slice(0, -1).map((h, i) => { const g = segs[i]; const sub = g.pace != null && !g.wide ? `<i>${g.pace.toFixed(1)}/mo ${i ? 'since ' + mo(g.a.d) : 'from delivery'}</i>` : '';
-            return `<span class="luc-dot sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%"></span><span class="luc-pt sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%">${Math.round(h.occ)}% · ${mo(h.d)}${sub}</span>`; }).join('');
-          return onLine + pts;
-        })()}
+        ${hist.slice(0, -1).map((h) => `<span class="luc-dot sm" style="left:${X(h.d)}%;top:${Y(h.occ)}%" title="${Math.round(h.occ)}% · ${mo(h.d)}"></span>`).join('')}
         <span class="luc-pt" style="left:${X(AS)}%;top:${Y(occ)}%">${Math.round(occ)}% · ${mo(AS)}</span>
-        ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>${lbl(stabFix, 'fix', mo(stabFix), `at ${velocity}/mo`)}` : ''}
-        ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>${lbl(stabOwn, 'own', mo(stabOwn), `at current ${ownPace.toFixed(1)}/mo`)}` : ''}
+        ${stabFix ? `<span class="luc-end fix" style="left:${X(stabFix)}%;top:${Y(95)}%"></span>` : ''}
+        ${stabOwn && stabOwn <= cap ? `<span class="luc-end own" style="left:${X(stabOwn)}%;top:${Y(95)}%"></span>` : ''}
       </div>
       <div class="luc-axis">${ticks.map((d) => `<span style="left:${X(d)}%">${mo(d)}</span>`).join('')}</div>
+      <div class="luc-key">${stabFix ? `<span><i class="fix"></i>95% ${mo(stabFix)} at ${velocity}/mo</span>` : ''}<span><i class="own"></i>95% ${ownLbl} at ${ownPace.toFixed(1)}/mo avg</span></div>
     </div>`;
 }
 
@@ -12193,12 +12187,14 @@ function renderModal() {
         const AS = occAsOf(p);
         const monthsOpen = Math.max(1, monthsBetween(delivered, AS));
         const leasedUnits = Math.round(p.units * occ / 100);
-        const leasesPerMo0 = leasedUnits / monthsOpen;   // average since delivery
+        // Dec 16: same math as the comp set Lease-up outlook (fractional months from delivery or lease start)
+        const LO = window.wbLeaseOf ? window.wbLeaseOf(p) : null;
+        const leasesPerMo0 = LO && LO.v != null ? LO.v : leasedUnits / monthsOpen;   // average since delivery
         // Dec 3: with an earlier reading on file, "current pace" is the pace since that reading
         const HIST = wbOccHistory(p, AS, occ).filter((h) => h.d > delivered);
         const prevR = HIST.length > 1 ? HIST[HIST.length - 2] : null;
         const recentMo = prevR ? (AS - prevR.d) / 86400000 / 30.44 : 0;
-        const leasesPerMo = prevR && recentMo >= 0.5 ? Math.max(0, (occ - prevR.occ) / 100 * p.units / recentMo) : leasesPerMo0;
+        const leasesPerMo = leasesPerMo0;   // Dec 16: one pace everywhere (average since delivery)
         const target = p.units * 0.95;
         const velocity = state.leaseVelocity || 25;
         const method = state.paceMethod || 'fixed';
@@ -12237,9 +12233,9 @@ function renderModal() {
           <div class="detail-section-title">Lease-Up Performance</div>
           <div class="pcg pcg4${leasedUnits >= target ? '' : ' lu-k3'}">
             ${g('Leased · ' + asOf, fmt.int(leasedUnits), ` of ${fmt.int(p.units)}`, `${occ.toFixed(1)}% · ${monthsOpen} mo after delivery`)}
-            ${g('Pace', leasesPerMo0.toFixed(1), ' leases/mo', `avg since delivery · ${mo(delivered)} – ${asOf}`)}
+            ${g('Pace', leasesPerMo0.toFixed(1), ' leases/mo', `avg since ${p.preLeaseStart && LO && LO.d ? 'leasing began' : 'delivery'} · ${mo(LO && LO.d || delivered)} – ${asOf}`)}
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
-            ${g('Stabilization', stabLabel, '', leasedUnits < target && leasesPerMo > 0 && (method === 'fixed') ? (() => { const d = new Date(AS); d.setDate(d.getDate() + Math.round((target - leasedUnits) / leasesPerMo * 30.44)); return `at ${velocity}/mo · ${mo(d)} at current pace`; })() : stabSubLabel)}
+            ${g('Stabilization', stabLabel, '', leasedUnits < target && leasesPerMo > 0 && (method === 'fixed') ? (() => { const d = new Date(AS); d.setDate(d.getDate() + Math.round((target - leasedUnits) / leasesPerMo * 30.44)); return `at ${velocity}/mo · ${mo(d)} at ${leasesPerMo.toFixed(1)}/mo avg`; })() : stabSubLabel)}
           </div>
           ${leasedUnits >= target ? `<div class="lu-bar" role="img" aria-label="${occ.toFixed(0)}% leased, stabilized">
             <span class="lu-fill" style="width:${pctL}%"></span>
