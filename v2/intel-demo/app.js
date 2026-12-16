@@ -12237,7 +12237,7 @@ function renderModal() {
           <div class="detail-section-title">Lease-Up Performance</div>
           <div class="pcg pcg4${leasedUnits >= target ? '' : ' lu-k3'}">
             ${g('Leased · ' + asOf, fmt.int(leasedUnits), ` of ${fmt.int(p.units)}`, `${occ.toFixed(1)}% · ${monthsOpen} mo after delivery`)}
-            ${g('Pace', leasesPerMo.toFixed(1), ' leases/mo', prevR && recentMo >= 0.5 ? `since ${mo(prevR.d)} · ${leasesPerMo0.toFixed(1)}/mo since delivery` : `${mo(delivered)} – ${asOf}`)}
+            ${g('Pace', leasesPerMo0.toFixed(1), ' leases/mo', `avg since delivery · ${mo(delivered)} – ${asOf}`)}
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
             ${g('Stabilization', stabLabel, '', leasedUnits < target && leasesPerMo > 0 && (method === 'fixed') ? (() => { const d = new Date(AS); d.setDate(d.getDate() + Math.round((target - leasedUnits) / leasesPerMo * 30.44)); return `at ${velocity}/mo · ${mo(d)} at current pace`; })() : stabSubLabel)}
           </div>
