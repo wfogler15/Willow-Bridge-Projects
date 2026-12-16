@@ -12233,7 +12233,7 @@ function renderModal() {
           <div class="detail-section-title">Lease-Up Performance</div>
           <div class="pcg pcg4${leasedUnits >= target ? '' : ' lu-k3'}">
             ${g('Leased · ' + asOf, fmt.int(leasedUnits), ` of ${fmt.int(p.units)}`, `${occ.toFixed(1)}% · ${monthsOpen} mo after delivery`)}
-            ${g('Pace', leasesPerMo0.toFixed(1), ' leases/mo', `avg since ${p.preLeaseStart && LO && LO.d ? 'leasing began' : 'delivery'} · ${mo(LO && LO.d || delivered)} – ${asOf}`)}
+            ${g('Pace', leasesPerMo0.toFixed(1), ' leases/mo', `avg since ${p.preLeaseStart && LO && LO.d ? 'leasing began' : 'delivery'} (${mo(LO && LO.d || delivered)})`)}
             ${g(freshEntry ? 'Leased today' : 'Leased today (proj.)', occNow >= 95 ? '95%+' : occNow.toFixed(0) + '%', '', freshEntry ? 'as entered' : `${gapMo.toFixed(0)} mo projected`)}
             ${g('Stabilization', stabLabel, '', leasedUnits < target && leasesPerMo > 0 && (method === 'fixed') ? (() => { const d = new Date(AS); d.setDate(d.getDate() + Math.round((target - leasedUnits) / leasesPerMo * 30.44)); return `at ${velocity}/mo · ${mo(d)} at ${leasesPerMo.toFixed(1)}/mo avg`; })() : stabSubLabel)}
           </div>
