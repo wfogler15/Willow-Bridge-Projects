@@ -22,7 +22,7 @@ const out={};
  for(const p of Object.values(props)){const ab=p.m['Absorption (Units)']||[];let used=false;for(let i=cut;i<months.length;i++){const v=num(ab[i]);if(v==null)continue;const o=by[p.sm]=by[p.sm]||{n:0,s:0,props:0,mo:Array(36).fill(null).map(()=>[0,0])};o.n++;o.s+=v;o.mo[i-cut][0]+=v;o.mo[i-cut][1]++;tot.n++;tot.s+=v;used=true;}if(used)by[p.sm].props++;}
  for(const o of Object.values(by)) o.mo=o.mo.map(([s,n])=>n?+(s/n).toFixed(1):null);
  out.leaseup.bySub=by;out.leaseup.metro=tot;out.leaseup.window=[months[cut],months[months.length-1]];}
-// lease-up pace per building: occupied units ÷ months since RealPage's First Move-In date, read when the building reaches 90% occupied
+// lease-up pace per building: occupied units ÷ months since RealPage's First Move-In date, read when the building reaches 95% occupied
 // (or its latest month if still leasing). RealPage often starts tracking a building mid lease-up, so the first tracked month is NOT
 // used as the start. Buildings with a first move-in in the last 36 months and 4+ months of leasing.
 {const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Property');const H=r[2];const m0=6;const months=H.slice(m0).map(ser);
@@ -31,7 +31,7 @@ const out={};
  const props={};for(const x of r.slice(3)){if(!x[0])continue;const p=props[x[0]]=props[x[0]]||{id:String(x[0]),nm:x[1],sm:x[3],info:{},m:{}};if(x[4]){const mm=String(x[4]).match(/^([^:]+):\s*(.*)$/);if(mm)p.info[mm[1].trim()]=mm[2].trim();}if(x[5])p.m[x[5]]=x.slice(m0);}
  const asOf=months[months.length-1];const cutoff=(()=>{const y=+asOf.slice(0,4),m=+asOf.slice(5);const t=y*12+m-1-36;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')})();
  const B=[];for(const p of Object.values(props)){const fm=ym(p.info['First Move-In']);if(!fm||fm<cutoff)continue;const oc=(p.m['Occupancy Based on Total Units']||[]).map(num),tu=(p.m['Total Units']||[]).map(num);
-  const i0=oc.findIndex(v=>v!=null);if(i0<0)continue;let iE=-1;for(let i=i0;i<oc.length;i++){if(oc[i]!=null&&oc[i]>=0.9){iE=i;break}}let last=-1;oc.forEach((v,i)=>{if(v!=null)last=i});const end=iE>=0?iE:last;
+  const i0=oc.findIndex(v=>v!=null);if(i0<0)continue;let iE=-1;for(let i=i0;i<oc.length;i++){if(oc[i]!=null&&oc[i]>=0.95){iE=i;break}}let last=-1;oc.forEach((v,i)=>{if(v!=null)last=i});const end=iE>=0?iE:last;
   const units=tu[end]||tu.filter(v=>v).pop();const mo=mdiff(fm,months[end])+1;if(!units||mo<4)continue;
   B.push({id:p.id,nm:p.nm,sm:p.sm,u:units,s:fm,e:months[end],mo,oc:+oc[end].toFixed(3),pace:+(oc[end]*units/mo).toFixed(1),done:iE>=0});}
  out.leaseup.buildings=B;out.leaseup.buildingsSince=cutoff;}

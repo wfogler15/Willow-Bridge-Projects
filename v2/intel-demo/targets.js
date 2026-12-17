@@ -181,13 +181,16 @@
 
   function weightsPanel(R, ed) {
     const W = R.weights, SC = window.WBTargets.SCALES, tot = window.WBTargets.PILLARS.reduce((a, [k]) => a + (+W[k] || 0), 0);
-    const sc = (k) => { const x = SC[k], f = (v) => (x.fmt === 'pct' ? (v * 100).toFixed(0) + '%' : v); return `${f(x.lo)} = 0 · ${f(x.hi)} = 100`; };
+    const sc = (k, u) => { const x = SC[k], b = R.base && R.base[k];
+      if (!x.rel) { const f = (v) => (x.fmt === 'pct' ? (v * 100).toFixed(0) + '%' : v); return `${f(x.lo)} = 0 · ${f(x.hi)} = 100`; }
+      const f = (v) => (x.fmt === 'num' ? (+v).toFixed(1) : (v * 100).toFixed(x.band < 0.01 ? 2 : 1).replace(/\.?0+$/, '')), uu = u || (x.fmt === 'num' ? '' : ' pts');
+      return `Market ${nn(b) ? (x.fmt === 'num' ? f(b) : (b * 100).toFixed(1) + '%') : '—'} = 50 · ±${f(x.band)}${uu} = 100 / 0`; };
     const rows = [
-      ['rent', 'Rent growth', `RealPage’s forecast effective rent growth to ${R.stabilized} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('fwd')}/yr<br>10-yr: ${sc('hist')}/yr`],
-      ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 60%; the 10-year average counts 40%.`, sc('ocD')],
-      ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
-      ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building with a first move-in in the last 3 years, read at 90% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score.', `${sc('pp12')} units / mo`],
-      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted effective rent per SF of those built in the last 10 years (50+ units) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage.`, '30% short = 0 · clears = 100'],
+      ['rent', 'Rent growth', `RealPage’s forecast effective rent growth to ${R.stabilized} counts 70%; the last 10 years count 30%. Each is scored against the whole market’s growth.`, `Forecast: ${sc('fwd')}/yr<br>10-yr: ${sc('hist')}/yr`],
+      ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 65%; the 10-year average counts 35%. Each is scored against the whole market.`, `Forecast: ${sc('ocD')}<br>10-yr: ${sc('ocAvg')}`],
+      ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} and the last 10 years count 50/50, each scored against the whole market’s figure.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
+      ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building with a first move-in in the last 3 years, read at 95% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score. Scored against the metro average.', sc('pp12', ' units/mo')],
+      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted effective rent per SF of those built in the last 10 years (50+ units) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
