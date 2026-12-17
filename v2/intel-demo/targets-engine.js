@@ -3,7 +3,7 @@
      rent  effective rent growth: forecast (today → the year after delivery) and the last 10 years, per year
      occ   occupancy: forecast in the delivery year and the 10-year average
      sd    supply vs demand: units absorbed minus units delivered, as % of inventory, forecast (to delivery) and last 10 years
-     lu    lease-up velocity: occupied units ÷ months since first move-in for each building that started leasing in 2022+ (RealPage lease-up report); few buildings lean toward the metro average
+     lu    lease-up velocity: occupied units ÷ months since first move-in (RealPage's date) for buildings with a first move-in in the last 36 months; blended with 5 buildings of metro average
      feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
    Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
    Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 80 Target, 70–79 Watch, below Pass. */
@@ -19,7 +19,7 @@
     ocAvg: { lo: 0.92, hi: 0.95, label: '10-yr avg occupancy', fmt: 'pct' },
     netF: { lo: -0.015, hi: 0.003, label: 'Forecast demand − supply', fmt: 'pct' }, // −1.5% of inventory → 0, +0.3% → 100
     netH: { lo: -0.06, hi: 0, label: '10-yr demand − supply', fmt: 'pct' },        // −6% → 0, even → 100
-    pp12: { lo: 6, hi: 20, label: 'Lease-up velocity', fmt: 'num' },              // 6 units/mo → 0, 20 → 100
+    pp12: { lo: 5, hi: 18, label: 'Lease-up velocity', fmt: 'num' },              // 5 units/mo → 0, 18 → 100
     gap: { lo: -0.3, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },         // 30% short → 0, clears → 100
   };
   const TIERS = { target: 80, watch: 70 };   // score ≥ 80 Target, 70–79 Watch, below Pass
@@ -101,12 +101,12 @@
       const projs = PP.filter((p) => p.sm === g);
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
       const lu = LU[g] || {};
-      // lease-up pace, as the industry quotes it: occupied units ÷ months since first move-in, per building (to 90% occupied, or
-      // today if still leasing), buildings that started leasing in 2022+. Submarket = average of its buildings; with few buildings it
-      // leans toward the metro average (3 buildings' worth).
+      // lease-up pace: occupied units ÷ months since RealPage's First Move-In date, per building (to 90% occupied, or today if still
+      // leasing), buildings with a first move-in in the last 36 months. Submarket = average of its buildings, blended with 5 buildings'
+      // worth of the metro average, so one or two buildings can't carry the score.
       const LBs = (X.leaseup && X.leaseup.buildings) || null;
       const mine = LBs ? LBs.filter((b) => b.sm === g) : [];
-      const metroPace = LBs && LBs.length ? mean(LBs.map((b) => b.pace)) : null, K = 3;
+      const metroPace = LBs && LBs.length ? mean(LBs.map((b) => b.pace)) : null, K = 5;
       const luRaw = mine.length ? mean(mine.map((b) => b.pace)) : null;
       const pp12 = LBs ? (mine.length ? (sum(mine.map((b) => b.pace)) + (nn(metroPace) ? K * metroPace : 0)) / (mine.length + (nn(metroPace) ? K : 0)) : metroPace) : (lu.pp ? mean(lu.pp.slice(-12)) : null);
       const luProps = mine.length, luN = mine.length, luB = mine;

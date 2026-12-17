@@ -74,7 +74,7 @@
       ln('Fcst', sgn(m.fwd), `/yr ${sy}`) + ln('10-yr', sgn(m.hist), '/yr'),
       ln('Fcst', pct1(d.ocD), `in ${d.D}`) + ln('10-yr', pct1(d.ocAvg), 'avg'),
       ln('Fcst', net(nF), `units net ${ny}`, nF >= 0 ? 'tg-pos' : 'tg-neg') + ln('10-yr', net(nH), 'units net', nH >= 0 ? 'tg-pos' : 'tg-neg'),
-      nn(d.pp12) ? ln('Avg', d.pp12.toFixed(1), 'units / mo') + `<div class="tg-ln tg-ln2">${d.luN ? `${d.luN} building${d.luN === 1 ? '' : 's'} since 2022` : 'no recent lease-ups, metro avg'}</div>` : ln('Avg', '—', ''),
+      nn(d.pp12) ? ln('Avg', d.pp12.toFixed(1), 'units / mo') + `<div class="tg-ln tg-ln2">${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}, 3 yrs${d.luN < 3 ? ' · <b class="tg-thin">thin</b>' : ''}` : 'no recent lease-ups · metro avg'}</div>` : ln('Avg', '—', ''),
       nn(d.aRent) ? ln('Today', psf(d.aRent), `vs ${psf(d.need)} needed`, d.clears ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : ''} · ${E(r.product)}</div>` : ln('Today', '—', 'no Class A rent'),
     ];
   }
@@ -164,7 +164,7 @@
       ['rent', 'Rent growth', `RealPage’s forecast effective rent growth to ${R.stabilized} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('fwd')}/yr<br>10-yr: ${sc('hist')}/yr`],
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 60%; the 10-year average counts 40%.`, sc('ocD')],
       ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
-      ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in, for each building that started leasing in 2022 or later. A submarket with few lease-ups leans toward the metro average.', `${sc('pp12')} units / mo`],
+      ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building with a first move-in in the last 3 years, read at 90% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score.', `${sc('pp12')} units / mo`],
       ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product being built there (same costs and target yield as the matrix).', '25% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
@@ -198,7 +198,7 @@
           ${card('rent', 'Rent growth', `${sgn(r.m.fwd)}<small>/yr</small>`, `forecast ${now}–${R.stabilized}<br>last 10 yrs: ${sgn(r.m.hist)}/yr`, lineChart([{ pts: ser('eR', now - 10, now), c: '#1D1247' }, { pts: ser('eR', now, R.stabilized), c: '#432890', dash: 1 }], { split: now, l0: now - 10, l1: R.stabilized }))}
           ${card('occ', 'Occupancy', pct1(d.ocD), `forecast for ${R.delivery}<br>last 10 yrs avg: ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
           ${card('sd', 'Net absorption', `${net(d.dmF - d.spF)}<small> units</small>`, `forecast ${yrs2(now + 1, R.delivery)}: ${kfmt(d.dmF)} absorbed − ${kfmt(d.spF)} delivered<br>last 10 yrs: ${kfmt(d.dmH)} − ${kfmt(d.spH)} = ${net(d.dmH - d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
-          ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in${d.luN ? `, ${d.luN} building${d.luN === 1 ? '' : 's'} since 2022` : ''}${nn(d.luRaw) && Math.abs(d.luRaw - d.pp12) > 0.3 ? ` (own avg ${d.luRaw.toFixed(1)}, leaned toward metro ${d.metroPace.toFixed(1)})` : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
+          ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in, ${d.luN || 'no'} lease-up${d.luN === 1 ? '' : 's'} in the last 3 years${nn(d.luRaw) ? `: own average ${d.luRaw.toFixed(1)}, blended with the metro’s ${d.metroPace.toFixed(1)}` : `, so the metro’s ${nn(d.metroPace) ? d.metroPace.toFixed(1) : ''}`}${d.luN && d.luN < 3 ? '. Thin sample: read with care' : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>from ${b.s} · ${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
           ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `Class A effective rent today vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
         <div class="tg-msec"><h3>Where it is <span class="tg-mut">RealPage submarket boundary · properties by status</span></h3>
@@ -257,7 +257,7 @@
         .on('click', () => { closeModal(); (window.openPropertyPage || window.openDetail)(p.id); })
         .addTo(map);
     });
-    if (!fit && pts.length) fit = L.latLngBounds(pts);
+    if (pts.length >= 3) fit = L.latLngBounds(pts).pad(0.15); else if (!fit && pts.length) fit = L.latLngBounds(pts);
     if (fit) map.fitBounds(fit.pad(0.05)); else map.setView([39.74, -104.99], 10);
     setTimeout(() => { try { map.invalidateSize(); if (fit) map.fitBounds(fit.pad(0.05)); } catch (e) { /* closed */ } }, 120);
   }
@@ -295,8 +295,9 @@
       }).addTo(map);
       lay.eachLayer((l) => { const r = byGeo[l.feature.properties.sm]; if (!r) return; const c = (acc[r.geo] ? L.latLng(acc[r.geo].la / acc[r.geo].n, acc[r.geo].ln / acc[r.geo].n) : l.getBounds().getCenter());
         L.marker(c, { icon: L.divIcon({ className: 'tg-mlab tg-mlab2', html: `<span>${r.rank}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(map); });
-      map.fitBounds(lay.getBounds().pad(0.02));
-      setTimeout(() => { try { map.invalidateSize(); map.fitBounds(lay.getBounds().pad(0.02)); } catch (e) { /* gone */ } }, 600);
+      const core = L.latLngBounds(pts.map((p) => [p.la, p.ln])).pad(0.12);
+      map.fitBounds(core);
+      setTimeout(() => { try { map.invalidateSize(); map.fitBounds(core); } catch (e) { /* gone */ } }, 600);
       return;
     }
     pts.forEach(({ r, la, ln }) => {
