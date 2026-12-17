@@ -119,7 +119,7 @@
           ${ed ? '<button type="button" class="tg-btn tg-wsave">Save weights</button><button type="button" class="tg-btn tg-ghost tg-wreset">Reset</button>' : '<span class="tg-mut">View only</span>'}</div>` : ''}
         <div class="table-scroll"><table class="tg-table">
           <thead><tr><th class="num" style="width:44px">#</th><th style="width:24%">Submarket</th><th style="width:86px">Tier</th><th class="tg-ans" style="width:118px">Score</th>
-            ${window.WBTargets.PILLARS.map(([k, l]) => `<th style="width:96px" title="${l}, weight ${Math.round(W[k] / wsum * 100)}%">${l}</th>`).join('')}
+            ${window.WBTargets.PILLARS.map(([k, l]) => `<th style="width:108px" title="${l}, weight ${Math.round(W[k] / wsum * 100)}%">${l}</th>`).join('')}
             <th class="num">Class A rent</th><th class="num">Rent needed</th><th class="num">Occ. ${R.delivery}</th><th class="num">Supply to ${R.delivery}</th></tr></thead>
           <tbody>${rows.map((r) => `<tr data-geo="${E(r.geo)}" class="${r.geo === S.sel ? 'on' : ''}">
             <td class="num tg-rk">${r.rank}</td>
@@ -224,7 +224,7 @@
       L.marker([la, ln], { icon: L.divIcon({ className: 'tg-mlab', html: `<span>${r.rank}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(map);
     });
     map.fitBounds(L.latLngBounds(pts.map((p) => [p.la, p.ln])).pad(0.15));
-    setTimeout(() => map.invalidateSize(), 80);
+    setTimeout(() => map.invalidateSize(), 80); setTimeout(() => { try { map.invalidateSize(); map.fitBounds(L.latLngBounds(pts.map((p) => [p.la, p.ln])).pad(0.15)); } catch (e) { /* gone */ } }, 600);
   }
 
   window.wbTargetsRender = render;
