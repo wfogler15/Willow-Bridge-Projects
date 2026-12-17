@@ -2388,3 +2388,9 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 
 /* Targets: sticky header sits above the rows (cells with positioned content were painting through) */
 .tg-table thead th { position: sticky; top: 0; z-index: 5; background: #fff !important; box-shadow: 0 1px 0 #efedf4; }
+
+/* Hero band text: plain white, not faint lavender (Will, Dec 17). Labels and units near-white, sub-lines a step down but still easy to read. */
+.wbi-hero .kpi-label { color: rgba(255,255,255,.92) !important; font-weight: 500 !important; }
+.wbi-hero .kpi-value .unit, .wbi-hero .kpi .unit { color: rgba(255,255,255,.88) !important; }
+.wbi-hero .kpi-sub { color: rgba(255,255,255,.80) !important; }
+.wbi-hero .wbi-hero-sub, .wbi-hero-head small, .wbi-hero-head span:not(.unit) { color: rgba(255,255,255,.80) !important; }
