@@ -583,7 +583,7 @@
   const intC = (v) => (v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString());
   const wa = (ps, f) => { let a = 0, w = 0; ps.forEach((p) => { const v = f(p); if (v != null && !isNaN(v) && p.units) { a += v * p.units; w += p.units; } }); return w ? a / w : null; };
   const colg = (w) => `<colgroup>${w.map((x) => `<col style="width:${typeof x === 'number' ? x + '%' : x}">`).join('')}</colgroup>`;
-  const sumLine = (items) => `<span class="csx-sum">${items.map(([v, l, sub]) => `<span><b>${v}</b><em>${l}</em>${sub ? `<small>${sub}</small>` : ''}</span>`).join('')}</span>`;
+  const sumLine = (items) => `<span class="csx-sum">${items.map(([v, l, sub, tone]) => `<span${tone ? ` class="t-${tone}"` : ''}><b>${v}</b><em>${l}</em>${sub ? `<small>${sub}</small>` : ''}</span>`).join('')}</span>`;
   function panelHead(id, key, title, count, note, cards, extra) {
     return `<div class="csx-sech" id="${id}"><div class="csx-sect"><i></i><b>${title}</b>${count != null ? `<em>${count}</em>` : ''}</div>${extra || ''}</div>${note ? `<div class="csx-secline">${note}</div>` : ''}
       ${cards ? `<div class="csx-hcs">${cards}</div>` : ''}`;
@@ -643,34 +643,34 @@
       if (x.kind === 'next') {
         const b0 = x.begun && x.begun < x.start ? x.begun : now;
         return tr(`${nameCell(p, 'under construction')}<td class="num">${intC(p.units)}</td><td class="num">${x.dv ? monYr(x.dv) + ' <small class="lt-mut">est.</small>' : '—'}</td><td class="num lt-mut">—</td><td class="num lt-mut">${ucPace.toFixed(1)}<small> est.</small></td>
-          <td class="lt-cell">${todayL}${b0 < x.start ? segL('build', b0, x.start) : ''}${segL('todo solo', x.start, x.end)}</td>
+          <td class="lt-cell">${todayL}${b0 < x.start ? segL('build', b0, x.start) : ''}${segL('todo solo', x.start, x.end)}<i class="lt-end" style="left:${X(x.end)}"></i></td>
           <td class="lt-hit"><b>${monYr(x.end)}</b><small>${x.dv && x.dv < now ? 'delivery date passed' : inMo(x.end)}</small></td><td></td><td></td>`, 'lt-nx');
       }
       const occC = `<td class="num">${pct(l.o)}</td>`; const dvC = `<td class="num">${monYr(deliveryOf(p))}</td>`;
-      const paceC = `<td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td>`;
+      const paceC = `<td class="num csx-k c-pace">${l.v ? l.v.toFixed(1) : '—'}</td>`;
       if (x.done) return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${dvC}${occC}${paceC}<td class="lt-cell">${todayL}${segL('done solo', x.start || now, now)}</td><td class="lt-hit ok"><b>Stabilized</b><small>95%+ leased</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
       const over = !x.end || x.end > cap;
       return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${dvC}${occC}${paceC}
-        <td class="lt-cell">${todayL}${segL('done', x.start || now, now)}${segL('todo' + (over ? ' fade' : ''), now, over ? cap : x.end)}</td>
+        <td class="lt-cell">${todayL}${segL('done', x.start || now, now)}${segL('todo' + (over ? ' fade' : ''), now, over ? cap : x.end)}${over ? '' : `<i class="lt-end" style="left:${X(x.end)}"></i>`}</td>
         <td class="lt-hit${over ? ' slow' : ''}"><b>${over ? (x.end ? cap.getFullYear() + '+' : '—') : monYr(x.end)}</b><small>${over ? 'pace too slow' : inMo(x.end)}</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
     };
     const paceSel = `<label class="lt-pill"><span>Pace</span><select class="csx-pace"><option value="own"${own ? ' selected' : ''}>Each property's own${avgPace ? ` (avg ${avgPace.toFixed(1)}/mo)` : ''}</option>${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${!own && v === Vset ? ' selected' : ''}>${v} leases/mo, all properties</option>`).join('')}</select></label>`;
     const uNext = fut.reduce((a, x) => a + (x.p.units || 0), 0);
     const nextUp = R1.filter((x) => !x.done && x.end).sort((x, y) => x.end - y.end)[0];
     const stats = sumLine([
-      [intC(uNow) + '<u> units</u>', 'Leasing up', `${cur.length} ${cur.length === 1 ? 'property' : 'properties'}`],
-      [uNow ? Math.round((leasedN / uNow) * 100) + '<u>%</u>' : '—', 'Leased', `${intC(Math.round(leasedN))} of ${intC(uNow)} units`],
-      [avgPace ? avgPace.toFixed(1) + '<u> /mo</u>' : '—', 'Avg pace per property', pctMo ? `${pctMo.toFixed(1)}% of units a month` : ''],
-      ...(withPipe && fut.length ? [[intC(uNext) + '<u> units</u>', 'Under construction', `${fut.length} ${fut.length === 1 ? 'project' : 'projects'}`]] : []),
-      [lastEnd ? monYr(lastEnd) : '—', 'All at 95%', own ? `${nextUp ? 'next: ' + E(nextUp.p.name) + ', ' + monYr(nextUp.end) : ''}` : `at ${Vset}/mo`],
+      [intC(uNow) + '<u> units</u>', 'Leasing up', `${cur.length} ${cur.length === 1 ? 'property' : 'properties'}`, 'inv'],
+      [uNow ? Math.round((leasedN / uNow) * 100) + '<u>%</u>' : '—', 'Leased', `${intC(Math.round(leasedN))} of ${intC(uNow)} units`, 'lease'],
+      [avgPace ? avgPace.toFixed(1) + '<u> /mo</u>' : '—', 'Avg pace per property', pctMo ? `${pctMo.toFixed(1)}% of units a month` : '', 'pace'],
+      ...(withPipe && fut.length ? [[intC(uNext) + '<u> units</u>', 'Under construction', `${fut.length} ${fut.length === 1 ? 'project' : 'projects'}`, 'inv']] : []),
+      [lastEnd ? monYr(lastEnd) : '—', 'All at 95%', own ? `${nextUp ? 'next: ' + E(nextUp.p.name) + ', ' + monYr(nextUp.end) : ''}` : `at ${Vset}/mo`, 'hit'],
     ]);
     const note = own ? `Each property projected at its own average pace since leasing began${R2.length ? `; under construction at the set average (${ucPace.toFixed(1)}/mo) from delivery` : ''}.` : `Every property projected at ${Vset} leases/mo from today${R2.length ? ' (under construction from delivery)' : ''}.`;
     const axis = `${ticks.filter((d) => Math.abs(XP(d) - XP(now)) > 4).map((d) => `<span style="left:${X(d)}">${d.getMonth() === 0 ? `<b>${d.getFullYear()}</b>` : MON[d.getMonth()]}</span>`).join('')}<span class="lt-tlab" style="left:${X(now)}">Today</span>`;
     return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, stats, null, `<div class="lt-ctl">${ucN ? modeSw : ''}${paceSel}</div>`)}
       <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg(['250px', '70px', '100px', '80px', '90px', 'auto', '130px', '40px', '36px'])}
-        <thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th class="num">Delivered</th><th class="num">Leased</th><th class="num" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th>Hits 95%</th><th></th><th></th></tr></thead>
+        <thead><tr><th class="csx-pc">Property</th><th class="num g-inv">Units</th><th class="num g-inv">Delivered</th><th class="num g-lease">Leased</th><th class="num g-pace" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th class="g-hit">Hits 95%</th><th></th><th></th></tr></thead>
         <tbody>${R1.map(row).join('')}${R2.length ? `<tr class="csx-grp"><td colspan="9">Under construction</td></tr>` + R2.map(row).join('') : ''}</tbody></table></div>
-      <div class="lt-foot"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease, to 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}<em>${note}</em></div></section>`;
+      <div class="lt-foot"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease</span><span><i class="end"></i>Hits 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}<em>${note}</em></div></section>`;
   }
   // rent comps sort: newest delivery first unless a header is clicked
   const RC_COLS = [['name', 'Property', 'csx-pc', (p) => (p.name || '').toLowerCase()], ['owner', 'Owner', 'csx-o', (p) => (p.owner || '').toLowerCase()], ['style', 'Type', '', (p) => p.style || ''],

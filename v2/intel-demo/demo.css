@@ -2125,3 +2125,21 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .csx-sum > span > em { display: flex; align-items: center; gap: 7px; }
 .csx-sum > span > em::before { content: ''; width: 14px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #432890, #9b85d6); flex: none; }
 .csx-sum > span { background: linear-gradient(180deg, #fbfaff 0%, #fff 70%); }
+
+/* Dec 17 (v4): colour-coded groups — inventory (teal), leased (ink), pace (violet), hits 95% (gold); tiles, headers and chart share them */
+#view-compsets { --g-inv: #1f8a7a; --g-inv-bg: #eef7f5; --g-lease: #1D1247; --g-lease-bg: #efedf6; --g-pace: #6a4bc4; --g-pace-bg: #f2eefc; --g-hit: #b8862a; --g-hit-bg: #fcf6e7; }
+.csx-sum > span.t-inv { background: linear-gradient(180deg, var(--g-inv-bg), #fff 85%); } .csx-sum > span.t-inv > em::before { background: var(--g-inv); } .csx-sum > span.t-inv > em { color: var(--g-inv); }
+.csx-sum > span.t-lease { background: linear-gradient(180deg, var(--g-lease-bg), #fff 85%); } .csx-sum > span.t-lease > em::before { background: var(--g-lease); } .csx-sum > span.t-lease > em { color: var(--g-lease); }
+.csx-sum > span.t-pace { background: linear-gradient(180deg, var(--g-pace-bg), #fff 85%); } .csx-sum > span.t-pace > em::before { background: var(--g-pace); } .csx-sum > span.t-pace > em { color: var(--g-pace); }
+.csx-sum > span.t-hit { background: linear-gradient(180deg, var(--g-hit-bg), #fff 85%); } .csx-sum > span.t-hit > em::before { background: var(--g-hit); } .csx-sum > span.t-hit > em { color: var(--g-hit); }
+.lt-table thead th.g-inv { background: var(--g-inv-bg); color: var(--g-inv) !important; box-shadow: inset 0 3px 0 var(--g-inv); }
+.lt-table thead th.g-lease { background: var(--g-lease-bg); color: var(--g-lease) !important; box-shadow: inset 0 3px 0 var(--g-lease); }
+.lt-table thead th.g-pace { background: var(--g-pace-bg); color: var(--g-pace) !important; box-shadow: inset 0 3px 0 var(--g-pace); }
+.lt-table thead th.g-hit { background: var(--g-hit-bg); color: var(--g-hit) !important; box-shadow: inset 0 3px 0 var(--g-hit); padding-left: 16px !important; }
+.lt-table td.c-pace { color: var(--g-pace) !important; }
+.lt-table td.lt-hit { background: linear-gradient(90deg, var(--g-hit-bg), rgba(252,246,231,0)); }
+.lt-table td.lt-hit b { color: #5c4210; }
+.lt-table td.lt-hit.ok b { color: #2f7a55; }
+.lt-seg.todo, .lt-foot i.todo { background: #cdbff0; }
+.lt-end { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--g-hit); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--g-hit); transform: translate(-50%, -50%); }
+.lt-foot i.end { width: 10px; height: 10px; border-radius: 50%; background: var(--g-hit); }
