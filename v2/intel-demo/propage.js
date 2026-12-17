@@ -242,7 +242,7 @@
     route();
   };
 
-  let tries = 0;
+  let tries = 0, savedY = 0;
   function route() {
     const m = location.hash.match(/^#property\/([^/]+)(?:\/\w+)?$/);
     const modal = modalEl(); if (!modal) return;
@@ -255,12 +255,15 @@
         if (tries++ < 60) setTimeout(route, 250); return;
       }
       if (!list.length) { try { list = JSON.parse(sessionStorage.getItem('wb_page_list') || '[]'); } catch (e) { list = []; } if (!list.includes(pid)) list = currentList(pid); }
+      // Dec 17: the page sits over the app; put the app (and its left menu) back at the top while it's open, restore on leaving
+      if (!modal.classList.contains('prop-page')) { savedY = window.scrollY || 0; window.scrollTo(0, 0); }
       modal.classList.add('prop-page');
       openDetail(pid);
       modal.scrollTop = 0;
     } else if (modal.classList.contains('prop-page')) {
       modal.classList.remove('prop-page'); delete modal.dataset.pid; curTab = 'overview';
       origClose();
+      const y = savedY; savedY = 0; if (y) requestAnimationFrame(() => window.scrollTo(0, y));
     }
   }
   // closing while on the page (Esc, a link that closes the card) leaves the page through the history too

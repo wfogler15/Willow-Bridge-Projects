@@ -738,3 +738,6 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 .wb-locgo { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #432890; color: #fff; font: 600 13px Aptos, sans-serif; cursor: pointer; }
 .wb-locgo:disabled { opacity: .6; }
 .wb-locll { font-size: 12px; color: #77718e; }
+
+/* Dec 17: scrolling the property page never scrolls the app behind it (left menu stays put) */
+#modal.prop-page { overscroll-behavior: contain; }
