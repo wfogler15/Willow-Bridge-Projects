@@ -610,7 +610,7 @@
   function leaseOutlook(cs, lu, pi) {
     const withPipe = !!UI.luPipe, O = outlook(cs, lu, pi, withPipe);
     const ucN = (pi || []).filter((p) => !isProposed(p) && !isStalled(p)).length;
-    const modeSw = `<label class="lt-pill"><span>Show</span><select class="csx-lushow"><option value="0"${withPipe ? '' : ' selected'}>Leasing now</option><option value="1"${withPipe ? ' selected' : ''}>Leasing now + under construction (${ucN})</option></select></label>`;
+    const modeSw = `<label class="lt-pill"><span>Show</span><select class="csx-lushow"><option value="0"${withPipe ? '' : ' selected'}>Leasing now</option><option value="1"${withPipe ? ' selected' : ''}>+ Under construction (${ucN})</option></select></label>`;
     if (!O) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, `<span class="csx-none2">${withPipe ? 'Nothing leasing up or under construction.' : 'None. Nothing in this set is leasing up.'}</span>`, null, ucN || withPipe ? modeSw : '')}</section>`;
     const { now, cur, fut } = O, Vset = O.V, own = paceOwn(cs), MO = 30.44 * 86400000;
     // the researcher's number: average absorption per property per month (each property's leases ÷ months leasing)
