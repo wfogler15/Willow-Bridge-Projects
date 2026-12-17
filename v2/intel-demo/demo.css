@@ -2334,3 +2334,5 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 @media (max-width: 760px) { .tg-mcs5 { grid-template-columns: 1fr; } .tg-modal { padding: 0; } .tg-mbox { border-radius: 0; } .tg-table th:nth-child(n+3):nth-child(-n+7), .tg-table td:nth-child(n+3):nth-child(-n+7) { display: table-cell; } }
 .tg-ptab td { text-align: left; }
 .tg-ptab td.num { text-align: right; }
+.tg-howt td, .tg-howt th { text-align: left; }
+.tg-howt td.num, .tg-howt th.num { text-align: right; }
