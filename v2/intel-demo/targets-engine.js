@@ -25,6 +25,7 @@
     pp12: { band: 4, label: 'Lease-up velocity', fmt: 'num', rel: true },              // ±4 units/mo vs the metro average
     gap: { lo: -0.3, hi: 0, label: 'Comp rent vs needed', fmt: 'pct' },              // absolute: 30% short → 0, clears → 100
   };
+  const CURVE_MID = 65, CURVE = 30 / 35;   // see the curve note in score()
   const TIERS = { target: 75, watch: 65 };   // score ≥ 75 Target, 65–74 Watch, below Pass
   const PILLARS = [
     ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Supply vs demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
@@ -158,14 +159,24 @@
       let s = 0, w = 0; PILLARS.forEach(([k]) => { if (nn(r.p[k]) && W[k] > 0) { s += r.p[k] * W[k]; w += W[k]; } });
       r.base = w ? s / w : null;
       r.overlay = +overlay[g] || 0;
-      r.score = nn(r.base) ? Math.max(0, Math.min(100, r.base + r.overlay)) : null;
       r.buybox = buybox.has(g);
+    });
+    // Curve: a submarket that matches the market on every metric scores 65; each point of raw score above or below
+    // the market moves it CURVE points (30 / 35: a raw 35 above the market = 95). Fixed, not anchored to the best
+    // submarket, so a weak market doesn't get a 95 by default. Order is unchanged; the team's ±10 applies after.
+    const feasMkt = mean(rows.map((r) => r.p.feas));
+    let aS = 0, aW = 0; PILLARS.forEach(([k]) => { const v = k === 'feas' ? feasMkt : 50; if (nn(v) && W[k] > 0) { aS += v * W[k]; aW += W[k]; } });
+    const anchor = aW ? aS / aW : 50;
+    rows.forEach((r) => {
+      r.raw = r.base;
+      r.curved = nn(r.base) ? Math.max(0, Math.min(100, CURVE_MID + (r.base - anchor) * CURVE)) : null;
+      r.score = nn(r.curved) ? Math.max(0, Math.min(100, r.curved + r.overlay)) : null;
     });
     rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     rows.forEach((r, i) => { r.rank = i + 1; r.tier = !nn(r.score) ? 'na' : Math.round(r.score) >= TIERS.target ? 'target' : Math.round(r.score) >= TIERS.watch ? 'watch' : 'pass'; });
     const mk = T.Market || {};
     return {
-      rows, weights: W, base, marketRow: MR, delivery: D, stabilized: D1, now,
+      rows, weights: W, base, marketRow: MR, anchor, delivery: D, stabilized: D1, now,
       metro: { eR0: mk[now] && mk[now].eR, eR1: mk[D1] && mk[D1].eR, ocD: mk[D] && mk[D].oc, oc0: mk[now] && mk[now].oc,
         fwd: mk[now] && mk[D1] && mk[now].eR ? Math.pow(mk[D1].eR / mk[now].eR, 1 / (D1 - now)) - 1 : null },
       asOf: { annual: o.annualAsOf || null, asset: X.asset_class && X.asset_class.asOf, pipeline: X.pipeline && X.pipeline.asOf, leaseup: X.leaseup && X.leaseup.asOf, deliveries: X.deliveries && X.deliveries.asOf },
