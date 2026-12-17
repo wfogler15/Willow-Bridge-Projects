@@ -97,16 +97,16 @@
   const cs = (t) => `<div class="tg-s">${t}</div>`;
   function cells(r) {
     const d = r.d, m = r.m, mr = S.R && S.R.metroRent;
-    const nF = d.dmF - d.spF, nH = d.dmH - d.spH;
+    const nF = d.dmF - d.spF, nH = d.dmH - d.spH, hy = `’${String(d.h0).slice(2)}–’${String(d.h1).slice(2)}`;
     const pctv = (v) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0) + '%';
     const thin = d.luN && d.luN < 3 ? ' · <b class="tg-thin">thin</b>' : '';
     return [
-      cv(sgn(m.fwd), '/yr') + cs(`10-yr ${sgn(m.hist)}/yr`),
+      cv(sgn(m.fwd), '/yr') + cs(`${hy} history: ${sgn(m.hist)}/yr`),
       nn(m.lvl) ? cv(psf(m.lvl), '/SF') + cs(nn(mr) ? `<span class="${m.lvl >= mr ? 'tg-pos' : 'tg-neg'}">${pctv(m.lvl / mr - 1)}</span> vs metro` : '') : cv('—') + cs('no comps'),
-      cv(pct1(d.ocD)) + cs(`10-yr avg ${pct1(d.ocAvg)}`),
-      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net · 10-yr ${kfmt(d.dmH)}`),
+      cv(pct1(d.ocD)) + cs(`${hy} history: ${pct1(d.ocAvg)} avg`),
+      cv(kfmt(d.dmF), ' absorbed') + `<span class="tg-vn ${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)} net</span>` + cs(`${hy} history: ${kfmt(d.dmH)} absorbed`),
       nn(d.pp12) ? cv(d.pp12.toFixed(1), '/mo') + cs(`${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}` : 'metro avg'}${thin}`) : cv('—'),
-      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`needs ${psf(d.need)}/SF`) : cv('—') + cs('no comps'),
+      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`${psf(d.aRent)} today · needs ${psf(d.need)}`) : cv('—') + cs('no comps'),
     ];
   }
   // tiny charts for the modal
