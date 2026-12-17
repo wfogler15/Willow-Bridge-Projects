@@ -2074,7 +2074,8 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .lt-key i.done, .lt-seg.done { background: #1D1247; }
 .lt-key i.todo, .lt-seg.todo { background: #c9bfe6; }
 .lt-key i.build, .lt-seg.build { background: repeating-linear-gradient(135deg, #dcd8e6 0 3px, #f4f2f8 3px 6px); }
-.lt-row { display: grid; grid-template-columns: 230px 1fr 150px; align-items: stretch; min-height: 44px; }
+.lt-row { display: grid; grid-template-columns: 230px 1fr 150px; align-items: stretch; min-height: 48px; }
+.lt-row:not(.lt-axis) + .lt-row:not(.lt-axis) { border-top: 1px solid #f3f1f7; }
 .lt-row:not(.lt-axis):hover { background: #faf9fc; }
 .lt-n { display: flex; flex-direction: column; justify-content: center; padding-right: 14px; min-width: 0; }
 .lt-n b { font-size: 13.5px; font-weight: 600; color: #1D1247; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
