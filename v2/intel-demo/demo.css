@@ -2336,3 +2336,31 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .tg-ptab td.num { text-align: right; }
 .tg-howt td, .tg-howt th { text-align: left; }
 .tg-howt td.num, .tg-howt th.num { text-align: right; }
+
+/* Dec 17 (v3): labelled forecast / 10-yr lines, total-to-100 weights, darker scoring panel */
+.tg-ln { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; line-height: 1.35; }
+.tg-ln i { font-style: normal; flex: none; width: 38px; font-size: 10.5px; font-weight: 600; color: #6f6a86; letter-spacing: .02em; }
+.tg-ln b { font-size: 14px; font-weight: 650; color: #1D1247; font-variant-numeric: tabular-nums; }
+.tg-ln b.tg-pos { color: #1f6b44; } .tg-ln b.tg-neg { color: #9c3a2e; }
+.tg-ln span { font-size: 11.5px; color: #77718e; overflow: hidden; text-overflow: ellipsis; }
+.tg-ln + .tg-ln:not(.tg-ln2) b { font-size: 13px; font-weight: 600; color: #4a4560; }
+.tg-ln + .tg-ln:not(.tg-ln2) b.tg-pos { color: #2f7a55; } .tg-ln + .tg-ln:not(.tg-ln2) b.tg-neg { color: #a5473b; }
+.tg-ln2 { padding-left: 44px; font-size: 11.5px; color: #77718e; }
+.tg-m { padding-right: 12px !important; }
+.tg-howp { font-size: 14px !important; color: #1D1247 !important; }
+.tg-howt { font-size: 13.5px !important; }
+.tg-howt th { color: #4a4560 !important; font-weight: 600 !important; font-size: 12.5px; }
+.tg-howt td { color: #1D1247 !important; line-height: 1.45; }
+.tg-howt td:nth-child(3) { color: #3d3756 !important; white-space: normal !important; min-width: 170px; }
+.tg-win { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.tg-howt input { width: 58px !important; }
+.tg-tot td { font-weight: 700; border-bottom: 0 !important; padding-top: 10px !important; }
+.tg-tot td.ok { color: #1f6b44 !important; } .tg-tot td.bad { color: #9c3a2e !important; }
+.tg-btn:disabled { opacity: .45; cursor: not-allowed; }
+.tg-warn { font-size: 12.5px; color: #9c3a2e; align-self: center; }
+.tg-msc { font-size: 15px; font-weight: 700; color: #432890; } .tg-msc small { font-size: 11px; color: #8b86a0; font-weight: 500; }
+.tg-mcs { min-height: 44px; line-height: 1.45; }
+.tg-lub { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
+.tg-lub div { display: grid; grid-template-columns: minmax(0, 1fr) 38px 64px; gap: 6px; align-items: baseline; }
+.tg-lub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #3d3756; }
+.tg-lub b { text-align: right; } .tg-lub em { font-style: normal; color: #8b86a0; font-size: 11px; }

@@ -3,7 +3,7 @@
      rent  effective rent growth: forecast (today → the year after delivery) and the last 10 years, per year
      occ   occupancy: forecast in the delivery year and the 10-year average
      sd    supply vs demand: units absorbed minus units delivered, as % of inventory, forecast (to delivery) and last 10 years
-     lu    lease-up velocity: units leased per leasing property per month over the last 36 months (each building's months, RealPage lease-up report); thin samples lean toward the metro average
+     lu    lease-up velocity: occupied units ÷ months since first move-in for each building that started leasing in 2022+ (RealPage lease-up report); few buildings lean toward the metro average
      feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
    Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
    Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 60 Target, 45–59 Watch, below Pass. */
@@ -19,7 +19,7 @@
     ocAvg: { lo: 0.92, hi: 0.96, label: '10-yr avg occupancy', fmt: 'pct' },
     netF: { lo: -0.03, hi: 0.01, label: 'Forecast demand − supply', fmt: 'pct' },  // −3% of inventory → 0, +1% → 100
     netH: { lo: -0.08, hi: 0.02, label: '10-yr demand − supply', fmt: 'pct' },     // −8% → 0, +2% → 100
-    pp12: { lo: 6, hi: 16, label: 'Lease-up velocity', fmt: 'num' },              // 6 leases/property/mo → 0, 16 → 100
+    pp12: { lo: 8, hi: 24, label: 'Lease-up velocity', fmt: 'num' },              // 8 units/mo → 0, 24 → 100
     gap: { lo: -0.25, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },        // 25% short → 0, clears → 100
   };
   const TIERS = { target: 60, watch: 45 };   // score ≥ 60 Target, 45–59 Watch, below Pass
@@ -101,12 +101,15 @@
       const projs = PP.filter((p) => p.sm === g);
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
       const lu = LU[g] || {};
-      // lease-up pace: every leasing building's monthly absorption in the last 36 months; thin samples lean toward the metro average (24 property-months)
-      const LB = (X.leaseup && X.leaseup.bySub) || null, LM = X.leaseup && X.leaseup.metro;
-      const lb = LB && LB[g], metroPace = LM && LM.n ? LM.s / LM.n : null, K = 24;
-      const luRaw = lb && lb.n ? lb.s / lb.n : null;
-      const pp12 = LB ? (lb && lb.n ? (lb.s + (nn(metroPace) ? K * metroPace : 0)) / (lb.n + (nn(metroPace) ? K : 0)) : null) : (lu.pp ? mean(lu.pp.slice(-12)) : null);
-      const luProps = LB ? (lb ? lb.props : 0) : (lu.np ? lastOf(lu.np) : null), luN = lb ? lb.n : 0;
+      // lease-up pace, as the industry quotes it: occupied units ÷ months since first move-in, per building (to 90% occupied, or
+      // today if still leasing), buildings that started leasing in 2022+. Submarket = average of its buildings; with few buildings it
+      // leans toward the metro average (3 buildings' worth).
+      const LBs = (X.leaseup && X.leaseup.buildings) || null;
+      const mine = LBs ? LBs.filter((b) => b.sm === g) : [];
+      const metroPace = LBs && LBs.length ? mean(LBs.map((b) => b.pace)) : null, K = 3;
+      const luRaw = mine.length ? mean(mine.map((b) => b.pace)) : null;
+      const pp12 = LBs ? (mine.length ? (sum(mine.map((b) => b.pace)) + (nn(metroPace) ? K * metroPace : 0)) / (mine.length + (nn(metroPace) ? K : 0)) : metroPace) : (lu.pp ? mean(lu.pp.slice(-12)) : null);
+      const luProps = mine.length, luN = mine.length, luB = mine;
       const built = projs.filter((p) => !/pre-planned/i.test(p.st || ''));
       const product = productFor(built.length ? built : projs);
       const need = o.required ? o.required(product) : null;
@@ -118,7 +121,7 @@
           netF: eu ? (dmF - spF) / eu : null, netH: euH ? (dmH - spH) / euH : null,
           pp12, gap,
         },
-        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luMo: lb ? lb.mo : null,
+        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luB, metroPace,
           clears: nn(gap) ? gap >= 0 : null, projects: projs.length, D, D1, now, h0: h0 + 1, h1 },
       };
     });

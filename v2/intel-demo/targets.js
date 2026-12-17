@@ -64,16 +64,18 @@
   const dot = (v) => (nn(v) ? `<i class="tg-dot" style="--v:${Math.max(4, v).toFixed(0)}%" title="Score ${v.toFixed(0)} of 100">${v.toFixed(0)}</i>` : '');
   const kfmt = (v) => (nn(v) ? (Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toLocaleString()) : '—');
   const yrs2 = (a, b) => `’${String(a).slice(2)}–’${String(b).slice(2)}`;
-  // one table cell per metric: forecast on top, history underneath, its 0–100 score at the right
+  // one table cell per metric: labelled lines, the RealPage forecast first and the past 10 years under it
+  const ln = (lab, v, sub, cls) => `<div class="tg-ln"><i>${lab}</i><b class="${cls || ''}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  const net = (v) => (nn(v) ? (v >= 0 ? '+' : '−') + kfmt(Math.abs(v)) : '—');
   function cells(r) {
-    const d = r.d, m = r.m;
-    const sdF = d.dmF - d.spF, sdH = d.dmH - d.spH;
+    const d = r.d, m = r.m, ny = `’${String(d.now + 1).slice(2)}–’${String(d.D).slice(2)}`, sy = `’${String(d.now + 1).slice(2)}–’${String(d.D1).slice(2)}`;
+    const nF = d.dmF - d.spF, nH = d.dmH - d.spH;
     return [
-      `<b>${sgn(m.fwd)}<small>/yr</small></b><span>10-yr ${sgn(m.hist)}/yr</span>`,
-      `<b>${pct1(d.ocD)}</b><span>10-yr avg ${pct1(d.ocAvg)}</span>`,
-      `<b class="${sdF >= 0 ? 'tg-pos' : 'tg-neg'}">${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}</b><span>10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}</span>`,
-      nn(d.pp12) ? `<b>${d.pp12.toFixed(1)}<small> /mo</small></b><span>${d.luProps ? `${d.luProps} lease-up${d.luProps === 1 ? '' : 's'}, 3 yrs` : 'no recent lease-ups'}</span>` : '<b class="tg-mut">—</b><span>no lease-ups</span>',
-      nn(d.aRent) ? `<b class="${d.clears ? 'tg-pos' : 'tg-neg'}">${psf(d.aRent)} <small>vs</small> ${psf(d.need)}</b><span>${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : '—'} · ${E(r.product)}</span>` : '<b class="tg-mut">—</b><span>no Class A rent</span>',
+      ln('Fcst', sgn(m.fwd), `/yr ${sy}`) + ln('10-yr', sgn(m.hist), '/yr'),
+      ln('Fcst', pct1(d.ocD), `in ${d.D}`) + ln('10-yr', pct1(d.ocAvg), 'avg'),
+      ln('Fcst', net(nF), `units net ${ny}`, nF >= 0 ? 'tg-pos' : 'tg-neg') + ln('10-yr', net(nH), 'units net', nH >= 0 ? 'tg-pos' : 'tg-neg'),
+      nn(d.pp12) ? ln('Avg', d.pp12.toFixed(1), 'units / mo') + `<div class="tg-ln tg-ln2">${d.luN ? `${d.luN} building${d.luN === 1 ? '' : 's'} since 2022` : 'no recent lease-ups, metro avg'}</div>` : ln('Avg', '—', ''),
+      nn(d.aRent) ? ln('Today', psf(d.aRent), `vs ${psf(d.need)} needed`, d.clears ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : ''} · ${E(r.product)}</div>` : ln('Today', '—', 'no Class A rent'),
     ];
   }
   // tiny charts for the modal
@@ -116,7 +118,7 @@
     if (!R.rows.length) { view.innerHTML = '<div class="tg-empty">No RealPage submarket data for this market yet. Load the RealPage annual file (and the asset class, pipeline, deliveries and lease-up files) through Upload data.</div>'; return; }
     const rows = R.rows.filter((r) => S.show === 'all' || r.buybox);
     const targets = R.rows.filter((r) => r.tier === 'target'), ed = canEdit(), now = nowYear();
-    const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1, wp = (k) => Math.round(W[k] / wsum * 100);
+    const W = R.weights;
     const kpi = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
     const kpiInner = kpi('Targets', targets.length, ` of ${R.rows.length}`, E(targets.map((r) => r.geo.split('/')[0]).join(', ')) || 'none clear 60')
       + kpi('Delivery year', R.delivery, '', `stabilized ${R.stabilized}`)
@@ -126,7 +128,7 @@
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
-    const H = [['rent', 'Rent growth', `forecast to ${R.stabilized} · 10-yr`], ['occ', 'Occupancy', `${R.delivery} · 10-yr avg`], ['sd', 'Demand vs supply', `${yrs2(now + 1, R.delivery)} units · 10-yr`], ['lu', 'Lease-up velocity', 'leases / property / mo, 3 yrs'], ['feas', 'Feasibility', 'Class A rent vs needed, /SF']];
+    const H = [['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Net absorption'], ['lu', 'Lease-up pace'], ['feas', 'Feasibility']];
     view.innerHTML = `
       ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
       <section class="tg-sec">
@@ -139,14 +141,14 @@
         ${S.weightsOpen ? weightsPanel(R, ed) : ''}
         <div class="table-scroll"><table class="tg-table">
           <colgroup><col style="width:44px"><col style="width:21%">${H.map(() => '<col>').join('')}<col style="width:118px"></colgroup>
-          <thead><tr><th class="num">#</th><th>Submarket</th>${H.map(([k, l, sub]) => `<th title="Weight ${wp(k)}%">${l} <em>${wp(k)}%</em><small>${sub}</small></th>`).join('')}<th class="tg-ans">Score</th></tr></thead>
+          <thead><tr><th class="num">#</th><th>Submarket</th>${H.map(([k, l]) => `<th title="Weight ${W[k]}%">${l} <em>${W[k]}%</em></th>`).join('')}<th class="tg-ans">Score</th></tr></thead>
           <tbody>${rows.map((r) => `<tr data-geo="${E(r.geo)}">
             <td class="num tg-rk">${r.rank}</td>
             <td><b class="tg-nm">${E(r.geo)}</b><span class="tg-sub">${r.buybox ? '<em class="tg-bb">Buy-box</em>' : ''}${int(r.d.eu)} units${r.overlay ? ` · team ${r.overlay > 0 ? '+' : '−'}${Math.abs(r.overlay)}` : ''}</span></td>
-            ${cells(r).map((c, i) => `<td class="tg-m"><div class="tg-mv">${c}</div>${dot(r.p[H[i][0]])}</td>`).join('')}
+            ${cells(r).map((c) => `<td class="tg-m">${c}</td>`).join('')}
             <td class="tg-sc">${tierChip(r.tier)}<b>${nn(r.score) ? r.score.toFixed(0) : '—'}</b></td>
           </tr>`).join('')}</tbody></table></div>
-        <div class="tg-foot"><span><i class="tg-dot" style="--v:70%">70</i> each metric’s score out of 100</span><span>${tierChip('target')} 60+</span><span>${tierChip('watch')} 45–59</span><span>${tierChip('pass')} below 45</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
+        <div class="tg-foot"><span><b>Fcst</b> = RealPage forecast · <b>10-yr</b> = the last 10 years of actuals</span><span>${tierChip('target')} 60+</span><span>${tierChip('watch')} 45–59</span><span>${tierChip('pass')} below 45</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
       </section>
       <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">Color = tier · size = existing units · number = rank</span></div><div id="tg-map"></div></section>`;
     wire(view, R);
@@ -156,21 +158,22 @@
   }
 
   function weightsPanel(R, ed) {
-    const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1, SC = window.WBTargets.SCALES;
-    const sc = (k) => { const x = SC[k], f = (v) => (x.fmt === 'pct' ? (v * 100).toFixed(0) + '%' : v); return `${f(x.lo)} → 0, ${f(x.hi)} → 100`; };
+    const W = R.weights, SC = window.WBTargets.SCALES, tot = window.WBTargets.PILLARS.reduce((a, [k]) => a + (+W[k] || 0), 0);
+    const sc = (k) => { const x = SC[k], f = (v) => (x.fmt === 'pct' ? (v * 100).toFixed(0) + '%' : v); return `${f(x.lo)} = 0 · ${f(x.hi)} = 100`; };
     const rows = [
-      ['rent', 'Rent growth', `Forecast effective rent growth to ${R.stabilized} (60%) and the last 10 years (40%).`, `forecast ${sc('fwd')}/yr · 10-yr ${sc('hist')}/yr`],
-      ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} (60%) and the 10-year average (40%).`, `${sc('ocD')}`],
-      ['sd', 'Demand vs supply', `Units absorbed minus units delivered as a share of inventory: forecast to ${R.delivery} (60%) and the last 10 years (40%).`, `forecast ${sc('netF')} of inventory · 10-yr ${sc('netH')}`],
-      ['lu', 'Lease-up velocity', 'Units leased per month at each building while it was leasing up, over the last 3 years (RealPage lease-up report). A submarket with few lease-ups leans toward the metro average.', `${sc('pp12')} per month`],
-      ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product built there (same costs and target yield as the matrix).', `${sc('gap')} (25% short → 0, clears → 100)`],
+      ['rent', 'Rent growth', `RealPage’s forecast effective rent growth to ${R.stabilized} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('fwd')}/yr<br>10-yr: ${sc('hist')}/yr`],
+      ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 60%; the 10-year average counts 40%.`, sc('ocD')],
+      ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
+      ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in, for each building that started leasing in 2022 or later. A submarket with few lease-ups leans toward the metro average.', `${sc('pp12')} units / mo`],
+      ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product being built there (same costs and target yield as the matrix).', '25% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
-      <p class="tg-howp">Each metric gets a score from 0 to 100 on a fixed scale, the same in every market. The submarket’s score is the weighted average of the five, plus or minus up to 10 points of team judgment. <b>60+ is a Target, 45–59 Watch, below 45 Pass.</b></p>
-      <table class="tg-howt"><thead><tr><th>Metric</th><th>What it measures</th><th>Scale</th><th class="num">Weight</th></tr></thead><tbody>
-      ${rows.map(([k, l, what, scale]) => `<tr><td><b>${l}</b></td><td>${what}</td><td>${scale}</td><td class="num"><input type="number" min="0" max="60" step="5" data-w="${k}" value="${W[k]}"${ed ? '' : ' disabled'}> <em>${Math.round(W[k] / wsum * 100)}%</em></td></tr>`).join('')}
+      <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>60 or more is a Target, 45–59 Watch, below 45 Pass.</b></p>
+      <table class="tg-howt"><thead><tr><th>Metric</th><th>What it measures</th><th>Scoring scale</th><th class="num">Weight</th></tr></thead><tbody>
+      ${rows.map(([k, l, what, scale]) => `<tr><td><b>${l}</b></td><td>${what}</td><td>${scale}</td><td class="num"><span class="tg-win"><input type="number" min="0" max="100" step="1" data-w="${k}" value="${W[k]}"${ed ? '' : ' disabled'}>%</span></td></tr>`).join('')}
+      <tr class="tg-tot"><td colspan="3">Total</td><td class="num ${tot === 100 ? 'ok' : 'bad'}">${tot}%${tot === 100 ? ' ✓' : ` · needs ${tot < 100 ? 100 - tot + ' more' : tot - 100 + ' less'}`}</td></tr>
       </tbody></table>
-      ${ed ? '<div class="tg-howa"><button type="button" class="tg-btn tg-wsave">Save weights for the team</button><button type="button" class="tg-btn tg-ghost tg-wreset">Back to defaults</button></div>' : ''}
+      ${ed ? `<div class="tg-howa"><button type="button" class="tg-btn tg-wsave"${tot === 100 ? '' : ' disabled'}>Save weights for the team</button><button type="button" class="tg-btn tg-ghost tg-wreset">Back to defaults</button>${tot === 100 ? '' : '<span class="tg-warn">Weights must total 100% to save.</span>'}</div>` : ''}
     </div>`;
   }
 
@@ -184,7 +187,7 @@
     const ser = (k, a, b) => { const o = []; for (let y = a; y <= b; y++) o.push([y, T[y] ? T[y][k] : null]); return o; };
     const props = propsIn(g).sort((a, b) => (b.yearBuilt || 0) - (a.yearBuilt || 0) || (b.units || 0) - (a.units || 0));
     const projs = ((S.extras.pipeline && S.extras.pipeline.projects) || []).filter((p) => p.sm === g && !/pre-planned/i.test(p.st || '')).sort((a, b) => (b.u || 0) - (a.u || 0));
-    const card = (k, title, big, sub, chart) => `<div class="tg-mc"><div class="tg-mch"><span>${title}</span>${dot(r.p[k])}</div><div class="tg-mcv">${big}</div><div class="tg-mcs">${sub}</div>${chart || ''}</div>`;
+    const card = (k, title, big, sub, chart) => `<div class="tg-mc"><div class="tg-mch"><span>${title}</span><span class="tg-msc" title="This metric’s score out of 100, weighted ${R.weights[k]}%">${nn(r.p[k]) ? r.p[k].toFixed(0) : '—'}<small>/100</small></span></div><div class="tg-mcv">${big}</div><div class="tg-mcs">${sub}</div>${chart || ''}</div>`;
     const ov = r.overlay || 0;
     m.innerHTML = `<div class="tg-mbox" role="dialog" aria-modal="true" aria-label="${E(g)}">
       <div class="tg-mhd"><div><div class="tg-meb">Submarket profile · RealPage</div><h2>${E(g)}</h2>
@@ -192,11 +195,11 @@
         <button type="button" class="tg-x" aria-label="Close">×</button></div>
       <div class="tg-mbody">
         <div class="tg-mcs5">
-          ${card('rent', 'Rent growth', `${sgn(r.m.fwd)}<small>/yr</small>`, `forecast to ${R.stabilized} · 10-yr ${sgn(r.m.hist)}/yr`, lineChart([{ pts: ser('eR', now - 10, now), c: '#1D1247' }, { pts: ser('eR', now, R.stabilized), c: '#432890', dash: 1 }], { split: now, l0: now - 10, l1: R.stabilized }))}
-          ${card('occ', 'Occupancy', pct1(d.ocD), `in ${R.delivery} · 10-yr avg ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
-          ${card('sd', 'Demand vs supply', `${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}`, `units absorbed vs delivered ${yrs2(now + 1, R.delivery)} · 10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
-          ${card('lu', 'Lease-up velocity', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> /mo</small>` : '—', `units leased per building per month, last 3 years · ${d.luProps || 0} lease-ups, ${d.luN || 0} building-months${nn(d.luRaw) && Math.abs(d.luRaw - d.pp12) > 0.3 ? ` (own figure ${d.luRaw.toFixed(1)}, blended toward the metro)` : ''}`, d.luMo && d.luMo.filter((v) => v != null).length > 2 ? lineChart([{ pts: d.luMo.map((v, i) => [i, v]), c: '#432890' }], { l0: (S.extras.leaseup.window || [])[0], l1: (S.extras.leaseup.window || [])[1] }) : '')}
-          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)} <small>vs</small> ${psf(d.need)}` : '—', `Class A effective rent today vs needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
+          ${card('rent', 'Rent growth', `${sgn(r.m.fwd)}<small>/yr</small>`, `forecast ${now}–${R.stabilized}<br>last 10 yrs: ${sgn(r.m.hist)}/yr`, lineChart([{ pts: ser('eR', now - 10, now), c: '#1D1247' }, { pts: ser('eR', now, R.stabilized), c: '#432890', dash: 1 }], { split: now, l0: now - 10, l1: R.stabilized }))}
+          ${card('occ', 'Occupancy', pct1(d.ocD), `forecast for ${R.delivery}<br>last 10 yrs avg: ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
+          ${card('sd', 'Net absorption', `${net(d.dmF - d.spF)}<small> units</small>`, `forecast ${yrs2(now + 1, R.delivery)}: ${kfmt(d.dmF)} absorbed − ${kfmt(d.spF)} delivered<br>last 10 yrs: ${kfmt(d.dmH)} − ${kfmt(d.spH)} = ${net(d.dmH - d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
+          ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in${d.luN ? `, ${d.luN} building${d.luN === 1 ? '' : 's'} since 2022` : ''}${nn(d.luRaw) && Math.abs(d.luRaw - d.pp12) > 0.3 ? ` (own avg ${d.luRaw.toFixed(1)}, leaned toward metro ${d.metroPace.toFixed(1)})` : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
+          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `Class A effective rent today vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
         <div class="tg-msec"><h3>Properties in ${E(g)} <span class="tg-ct">${props.length}</span></h3>
           ${props.length ? `<div class="tg-ptw"><table class="tg-ptab"><thead><tr><th>Property</th><th>Status</th><th class="num">Units</th><th class="num">Built</th><th>Class</th><th class="num">Asking /SF</th><th class="num">Effective /SF</th><th class="num">Occupancy</th></tr></thead><tbody>
@@ -235,7 +238,7 @@
     const sh = view.querySelector('.tg-show'); if (sh) sh.onchange = () => { S.show = sh.value; render(); };
     const dy = view.querySelector('.tg-dy'); if (dy) dy.onchange = async () => { S.cfg.delivery = +dy.value; try { await saveCfg({ delivery: +dy.value }, 'delivery year'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
     const wb = view.querySelector('.tg-wbtn'); if (wb) wb.onclick = () => { S.weightsOpen = !S.weightsOpen; render(); };
-    view.querySelectorAll('[data-w]').forEach((inp) => { inp.oninput = () => { S.cfg.weights = Object.assign({}, R.weights, { [inp.dataset.w]: Math.max(0, +inp.value || 0) }); clearTimeout(S.t); S.t = setTimeout(render, 450); }; });
+    view.querySelectorAll('[data-w]').forEach((inp) => { inp.onchange = () => { S.cfg.weights = Object.assign({}, R.weights, { [inp.dataset.w]: Math.max(0, Math.round(+inp.value || 0)) }); render(); }; });
     const ws = view.querySelector('.tg-wsave'); if (ws) ws.onclick = async () => { try { await saveCfg({ weights: S.cfg.weights || R.weights }, 'weights'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
     const wr = view.querySelector('.tg-wreset'); if (wr) wr.onclick = () => { S.cfg.weights = Object.assign({}, window.WBTargets.DEFAULT_WEIGHTS); render(); };
   }
