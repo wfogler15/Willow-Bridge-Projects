@@ -67,6 +67,7 @@
    * @param o.cfg      { weights, overlay: {geo: pts}, buybox: [geo] }
    * @param o.delivery delivery year (default: this year + 3)
    * @param o.now      current year (RealPage's estimate year)
+   * @param o.rentToday (geo, product) → { psf, n, units, src: 'product'|'all' } from CoStar comps; null falls back to RealPage Class A
    * @param o.product  'Garden' | 'Mid-Rise' | 'High-Rise': compare every submarket's feasibility against this product
    */
   function score(o) {
@@ -97,7 +98,11 @@
       let spH = 0, dmH = 0; for (let y = h0 + 1; y <= h1; y++) { spH += yr(g, y, 'sp') || 0; dmH += yr(g, y, 'dm') || 0; }
       const euH = yr(g, h0 + 1, 'eu') || eu;
       const A = AC[g] && AC[g].A;
-      const aRent = A ? lastOf(A.eS) : null, aRentU = A ? lastOf(A.eR) : null, aOcc = A ? lastOf(A.oc) : null, aConc = A ? lastOf(A.cR) : null;
+      const rpRent = A ? lastOf(A.eS) : null, aRentU = A ? lastOf(A.eR) : null, aOcc = A ? lastOf(A.oc) : null, aConc = A ? lastOf(A.cR) : null;
+      // today's rent: CoStar comps (same source as the YOC matrix) when the page supplies them; RealPage Class A only as a fallback
+      const comp = typeof o.rentToday === 'function' ? o.rentToday(g, o.product) : null;
+      const aRent = comp && nn(comp.psf) ? comp.psf : rpRent;
+      const rentSrc = comp && nn(comp.psf) ? comp : { src: 'realpage', n: null };
       const dq = DL.geos && DL.geos[g] ? DL.geos[g].q.slice(q0, q0 + 8) : [];
       const projs = PP.filter((p) => p.sm === g);
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
@@ -122,7 +127,7 @@
           netF: eu ? (dmF - spF) / eu : null, netH: euH ? (dmH - spH) / euH : null,
           pp12, gap,
         },
-        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luB, metroPace,
+        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, rpRent, rentSrc, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luB, metroPace,
           clears: nn(gap) ? gap >= 0 : null, projects: projs.length, D, D1, now, h0: h0 + 1, h1 },
       };
     });

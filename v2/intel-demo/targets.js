@@ -53,8 +53,25 @@
     return null;
   }
   const nowYear = () => new Date().getFullYear();
+  // Today's rent for feasibility: CoStar effective rent per SF, unit-weighted, on the submarket's newer stock
+  // (built in the last 10 years, 50+ units, existing or leasing up). Same product as the toggle when there are 3+;
+  // otherwise all newer product in the submarket. RealPage Class A is the last resort.
+  function srcTag(d) {
+    const s = d.rentSrc || {};
+    return s.src === 'product' ? `${s.n} ${E(S.product || S.cfg.product || 'Garden')} comps` : s.src === 'all' ? `${s.n} comps, all product` : 'RealPage Class A';
+  }
+  function compsFor(g, product) {
+    const minYr = nowYear() - 10;
+    const pt = (p) => { try { return typeof computeWbProductType === 'function' ? computeWbProductType(p) : (p.wbProductType || p.style); } catch (e) { return p.style; } };
+    const pool = propsIn(g).filter((p) => p.status === 'Existing' && (p.yearBuilt || 0) >= minYr && (p.units || 0) >= 50 && p.avgEffectiveSF > 0);
+    const same = pool.filter((p) => pt(p) === product);
+    const use = same.length >= 3 ? same : pool.length >= 3 ? pool : null;
+    if (!use) return null;
+    const u = use.reduce((a, p) => a + p.units, 0);
+    return { psf: use.reduce((a, p) => a + p.avgEffectiveSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all' };
+  }
   function compute() {
-    const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden' });
+    const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden', rentToday: compsFor });
     R.rows.forEach((r) => { r.note = (S.cfg.notes || {})[r.geo] || ''; });
     return R;
   }
@@ -75,7 +92,7 @@
       ln('Fcst', pct1(d.ocD), `in ${d.D}`) + ln('10-yr', pct1(d.ocAvg), 'avg'),
       ln('Fcst', net(nF), `units net ${ny}`, nF >= 0 ? 'tg-pos' : 'tg-neg') + ln('10-yr', net(nH), 'units net', nH >= 0 ? 'tg-pos' : 'tg-neg'),
       nn(d.pp12) ? ln('Avg', d.pp12.toFixed(1), 'units / mo') + `<div class="tg-ln tg-ln2">${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}, 3 yrs${d.luN < 3 ? ' · <b class="tg-thin">thin</b>' : ''}` : 'no recent lease-ups · metro avg'}</div>` : ln('Avg', '—', ''),
-      nn(d.aRent) ? ln('Today', psf(d.aRent), `vs ${psf(d.need)} needed`, d.clears ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : ''} · ${E(r.product)}</div>` : ln('Today', '—', 'no Class A rent'),
+      nn(d.aRent) ? ln('Today', psf(d.aRent), `vs ${psf(d.need)} needed`, d.clears ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : ''} · ${srcTag(d)}</div>` : ln('Today', '—', 'no rent comps'),
     ];
   }
   // tiny charts for the modal
@@ -124,7 +141,7 @@
       + kpi('Delivery year', R.delivery, '', `stabilized ${R.stabilized}`)
       + kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `forecast ${now}–${R.stabilized}`)
       + kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${pct1(R.metro.oc0)} today`)
-      + kpi('Clear feasibility', R.rows.filter((r) => r.d.clears).length, ` of ${R.rows.length}`, 'Class A rent ≥ rent needed today');
+      + kpi('Clear feasibility', R.rows.filter((r) => r.d.clears).length, ` of ${R.rows.length}`, 'comp rent ≥ rent needed today');
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
@@ -166,7 +183,7 @@
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 60%; the 10-year average counts 40%.`, sc('ocD')],
       ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
       ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building with a first move-in in the last 3 years, read at 90% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score.', `${sc('pp12')} units / mo`],
-      ['feas', 'Feasibility', `Class A effective rent per SF today against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (pick the product at the top; same costs and target yield as the matrix). Every submarket is measured against the same product.`, '30% short = 0 · clears = 100'],
+      ['feas', 'Feasibility', `Today’s rent is CoStar effective rent per SF, unit-weighted, on the submarket’s properties built in the last 10 years (50+ units) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
@@ -200,7 +217,7 @@
           ${card('occ', 'Occupancy', pct1(d.ocD), `forecast for ${R.delivery}<br>last 10 yrs avg: ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
           ${card('sd', 'Net absorption', `${net(d.dmF - d.spF)}<small> units</small>`, `forecast ${yrs2(now + 1, R.delivery)}: ${kfmt(d.dmF)} absorbed − ${kfmt(d.spF)} delivered<br>last 10 yrs: ${kfmt(d.dmH)} − ${kfmt(d.spH)} = ${net(d.dmH - d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
           ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in, ${d.luN || 'no'} lease-up${d.luN === 1 ? '' : 's'} in the last 3 years${nn(d.luRaw) ? `: own average ${d.luRaw.toFixed(1)}, blended with the metro’s ${d.metroPace.toFixed(1)}` : `, so the metro’s ${nn(d.metroPace) ? d.metroPace.toFixed(1) : ''}`}${d.luN && d.luN < 3 ? '. Thin sample: read with care' : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>from ${b.s} · ${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
-          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `Class A effective rent today vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
+          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `CoStar comp rent today (${srcTag(d)}) vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Comps today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
         <div class="tg-msec"><h3>Where it is <span class="tg-mut">RealPage submarket boundary · properties by status</span></h3>
           <div id="tg-mmap"></div>
