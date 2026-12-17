@@ -150,7 +150,7 @@
           </tr>`).join('')}</tbody></table></div>
         <div class="tg-foot"><span><b>Fcst</b> = RealPage forecast · <b>10-yr</b> = the last 10 years of actuals</span><span>${tierChip('target')} ${window.WBTargets.TIERS.target}+</span><span>${tierChip('watch')} ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1}</span><span>${tierChip('pass')} below ${window.WBTargets.TIERS.watch}</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
       </section>
-      <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">Color = tier · size = existing units · number = rank</span></div><div id="tg-map"></div></section>`;
+      <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">RealPage submarket boundaries · color = tier, darker = in our buy-box · number = rank · click to open</span></div><div id="tg-map"></div></section>`;
     wire(view, R);
     drawMap(R);
     if (!inBand) { const a = document.querySelector('.wbi-rail .tab.active'); if (a) { a.classList.add('tg-poke'); requestAnimationFrame(() => a.classList.remove('tg-poke')); } }
@@ -201,6 +201,10 @@
           ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in${d.luN ? `, ${d.luN} building${d.luN === 1 ? '' : 's'} since 2022` : ''}${nn(d.luRaw) && Math.abs(d.luRaw - d.pp12) > 0.3 ? ` (own avg ${d.luRaw.toFixed(1)}, leaned toward metro ${d.metroPace.toFixed(1)})` : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
           ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `Class A effective rent today vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
+        <div class="tg-msec"><h3>Where it is <span class="tg-mut">RealPage submarket boundary · properties by status</span></h3>
+          <div id="tg-mmap"></div>
+          <div class="tg-key tg-mkey"><span><i style="background:#1D1247"></i>Existing</span><span><i style="background:#432890"></i>Lease-up</span><span><i style="background:#C99A2E"></i>Under construction</span><span><i style="background:#e9cf8f"></i>Proposed</span><span><i class="ln"></i>Other submarkets</span></div>
+        </div>
         <div class="tg-msec"><h3>Properties in ${E(g)} <span class="tg-ct">${props.length}</span></h3>
           ${props.length ? `<div class="tg-ptw"><table class="tg-ptab"><thead><tr><th>Property</th><th>Status</th><th class="num">Units</th><th class="num">Built</th><th>Class</th><th class="num">Asking /SF</th><th class="num">Effective /SF</th><th class="num">Occupancy</th></tr></thead><tbody>
             ${props.map((p) => `<tr data-pid="${E(p.id)}"><td><b>${E(p.name || p.address)}</b><span class="tg-sub">${E(p.address || '')}${p.city ? ' · ' + E(p.city) : ''}</span></td><td>${E(phaseLbl(p))}</td><td class="num">${int(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td>${E(p.class || '—')}</td><td class="num">${psf(p.avgAskingSF)}</td><td class="num">${psf(p.avgEffectiveSF)}</td><td class="num">${p.vacancy != null ? (100 - p.vacancy).toFixed(1) + '%' : '—'}</td></tr>`).join('')}
@@ -219,6 +223,7 @@
       </div></div>`;
     document.documentElement.classList.add('wb-lock');
     m.classList.add('on');
+    drawModalMap(g, props);
     m.querySelector('.tg-x').onclick = closeModal;
     m.querySelectorAll('.tg-ptab tr[data-pid]').forEach((tr) => { tr.onclick = () => { closeModal(); (window.openPropertyPage || window.openDetail)(tr.dataset.pid); }; });
     const ts = m.querySelector('.tg-tsave'); if (ts) ts.onclick = async () => {
@@ -230,7 +235,33 @@
       render();
     };
   }
-  function closeModal() { S.open = null; const m = document.getElementById('tg-modal'); if (m) m.classList.remove('on'); document.documentElement.classList.remove('wb-lock'); }
+  function geoLayer() { const B = S.extras && S.extras.boundaries && S.extras.boundaries.geo; return B && B.features && B.features.length ? B : null; }
+  function drawModalMap(g, props) {
+    const el = document.getElementById('tg-mmap'); if (!el || typeof L === 'undefined') return;
+    if (S.mmap) { try { S.mmap.remove(); } catch (e) { /* gone */ } S.mmap = null; }
+    const map = L.map(el, { scrollWheelZoom: false }); S.mmap = map;
+    (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
+    const B = geoLayer(); let fit = null;
+    if (B) {
+      L.geoJSON(B, { filter: (f) => f.properties.sm !== g, style: { color: '#8b86a0', weight: 1, fillOpacity: 0, dashArray: '3 3' }, interactive: false }).addTo(map);
+      const me = L.geoJSON(B, { filter: (f) => f.properties.sm === g, style: { color: '#432890', weight: 3, fillColor: '#432890', fillOpacity: 0.08 }, interactive: false }).addTo(map);
+      if (me.getLayers().length) fit = me.getBounds();
+    }
+    const COL = { Existing: '#1D1247', 'Lease-up': '#432890', 'Under construction': '#C99A2E', Proposed: '#e9cf8f' };
+    const pts = [];
+    props.forEach((p) => {
+      if (!nn(+p.lat) || !nn(+p.lng)) return;
+      const ph = phaseLbl(p); pts.push([+p.lat, +p.lng]);
+      L.circleMarker([+p.lat, +p.lng], { radius: Math.max(4, Math.min(11, Math.sqrt(p.units || 100) / 2.2)), color: '#fff', weight: 1.5, fillColor: COL[ph] || '#1D1247', fillOpacity: 0.92 })
+        .bindTooltip(`<b>${E(p.name || p.address)}</b><br>${E(ph)} · ${int(p.units)} units${p.yearBuilt ? ' · ' + p.yearBuilt : ''}${nn(p.avgAskingSF) ? ' · ' + psf(p.avgAskingSF) + '/SF' : ''}`, { direction: 'top' })
+        .on('click', () => { closeModal(); (window.openPropertyPage || window.openDetail)(p.id); })
+        .addTo(map);
+    });
+    if (!fit && pts.length) fit = L.latLngBounds(pts);
+    if (fit) map.fitBounds(fit.pad(0.05)); else map.setView([39.74, -104.99], 10);
+    setTimeout(() => { try { map.invalidateSize(); if (fit) map.fitBounds(fit.pad(0.05)); } catch (e) { /* closed */ } }, 120);
+  }
+  function closeModal() { if (S.mmap) { try { S.mmap.remove(); } catch (e) { /* gone */ } S.mmap = null; } S.open = null; const m = document.getElementById('tg-modal'); if (m) m.classList.remove('on'); document.documentElement.classList.remove('wb-lock'); }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open) closeModal(); });
 
   function wire(view, R) {
@@ -255,6 +286,19 @@
     (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
     const maxU = Math.max(...pts.map((p) => p.r.d.eu || 0), 1);
     const COL = { target: '#432890', watch: '#9b85d6', pass: '#b8b4c8', na: '#d8d5e2' };
+    const B = geoLayer();
+    if (B) {
+      const byGeo = Object.fromEntries(R.rows.map((r) => [r.geo, r]));
+      const lay = L.geoJSON(B, {
+        style: (f) => { const r = byGeo[f.properties.sm]; return { color: '#fff', weight: 1.5, fillColor: COL[r ? r.tier : 'na'], fillOpacity: r && r.buybox ? 0.62 : 0.38 }; },
+        onEachFeature: (f, l) => { const r = byGeo[f.properties.sm]; if (!r) return; l.bindTooltip(`<b>#${r.rank} ${E(r.geo)}</b><br>${TIER[r.tier]} · ${nn(r.score) ? r.score.toFixed(0) : '—'}${r.buybox ? ' · buy-box' : ''}`, { sticky: true }); l.on('click', () => openModal(r.geo)); l.on('mouseover', () => l.setStyle({ weight: 3, color: '#1D1247' })); l.on('mouseout', () => lay.resetStyle(l)); },
+      }).addTo(map);
+      lay.eachLayer((l) => { const r = byGeo[l.feature.properties.sm]; if (!r) return; const c = (acc[r.geo] ? L.latLng(acc[r.geo].la / acc[r.geo].n, acc[r.geo].ln / acc[r.geo].n) : l.getBounds().getCenter());
+        L.marker(c, { icon: L.divIcon({ className: 'tg-mlab tg-mlab2', html: `<span>${r.rank}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(map); });
+      map.fitBounds(lay.getBounds().pad(0.02));
+      setTimeout(() => { try { map.invalidateSize(); map.fitBounds(lay.getBounds().pad(0.02)); } catch (e) { /* gone */ } }, 600);
+      return;
+    }
     pts.forEach(({ r, la, ln }) => {
       const rad = 10 + Math.sqrt((r.d.eu || 0) / maxU) * 22;
       const mkr = L.circleMarker([la, ln], { radius: rad, color: '#fff', weight: 2, fillColor: COL[r.tier], fillOpacity: r.buybox ? 0.9 : 0.55 }).addTo(map);
