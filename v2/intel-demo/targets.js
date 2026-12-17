@@ -92,16 +92,21 @@
   // one table cell per metric: labelled lines, the RealPage forecast first and the past 10 years under it
   const ln = (lab, v, sub, cls) => `<div class="tg-ln"><i>${lab}</i><b class="${cls || ''}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   const net = (v) => (nn(v) ? (v >= 0 ? '+' : '−') + kfmt(Math.abs(v)) : '—');
+  // One headline number per metric + one quiet line. Period labels live in the column header, not in every cell.
+  const cv = (v, unit, cls) => `<div class="tg-v${cls ? ' ' + cls : ''}">${v}${unit ? `<small>${unit}</small>` : ''}</div>`;
+  const cs = (t) => `<div class="tg-s">${t}</div>`;
   function cells(r) {
-    const d = r.d, m = r.m, ny = `’${String(d.now + 1).slice(2)}–’${String(d.D).slice(2)}`, sy = `’${String(d.now).slice(2)}–’${String(d.D1).slice(2)}`;
+    const d = r.d, m = r.m, mr = S.R && S.R.metroRent;
     const nF = d.dmF - d.spF, nH = d.dmH - d.spH;
+    const pctv = (v) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(0) + '%';
+    const thin = d.luN && d.luN < 3 ? ' · <b class="tg-thin">thin</b>' : '';
     return [
-      ln('Fcst', sgn(m.fwd), `/yr ${sy}`) + ln('10-yr', sgn(m.hist), '/yr'),
-      nn(m.lvl) && nn(S.R && S.R.metroRent) ? ln('Today', psf(m.lvl), `/SF vs ${psf(S.R.metroRent)} metro`, m.lvl >= S.R.metroRent ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${m.lvl >= S.R.metroRent ? '+' : '−'}${Math.abs((m.lvl / S.R.metroRent - 1) * 100).toFixed(0)}% vs metro · asking, institutional</div>` : ln('Today', '—', 'no rent comps'),
-      ln('Fcst', pct1(d.ocD), `in ${d.D}`) + ln('10-yr', pct1(d.ocAvg), 'avg'),
-      ln('Fcst', kfmt(d.dmF), `absorbed ${ny} · <b class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</b> net`) + ln('10-yr', kfmt(d.dmH), `absorbed · <b class="${nH >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nH)}</b> net`),
-      nn(d.pp12) ? ln('Avg', d.pp12.toFixed(1), 'units / mo') + `<div class="tg-ln tg-ln2">${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}, 3 yrs${d.luN < 3 ? ' · <b class="tg-thin">thin</b>' : ''}` : 'no recent lease-ups · metro avg'}</div>` : ln('Avg', '—', ''),
-      nn(d.aRent) ? ln('Today', psf(d.aRent), `vs ${psf(d.need)} needed`, d.clears ? 'tg-pos' : 'tg-neg') + `<div class="tg-ln tg-ln2">${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : ''} · ${srcTag(d)}</div>` : ln('Today', '—', 'no rent comps'),
+      cv(sgn(m.fwd), '/yr') + cs(`10-yr ${sgn(m.hist)}/yr`),
+      nn(m.lvl) ? cv(psf(m.lvl), '/SF') + cs(nn(mr) ? `<span class="${m.lvl >= mr ? 'tg-pos' : 'tg-neg'}">${pctv(m.lvl / mr - 1)}</span> vs metro` : '') : cv('—') + cs('no comps'),
+      cv(pct1(d.ocD)) + cs(`10-yr avg ${pct1(d.ocAvg)}`),
+      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net · 10-yr ${kfmt(d.dmH)}`),
+      nn(d.pp12) ? cv(d.pp12.toFixed(1), '/mo') + cs(`${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}` : 'metro avg'}${thin}`) : cv('—'),
+      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`${psf(d.aRent)} vs ${psf(d.need)} needed`) : cv('—') + cs('no comps'),
     ];
   }
   // tiny charts for the modal
@@ -205,7 +210,9 @@
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
-    const H = [['rent', 'Rent growth'], ['lvl', 'Rent level'], ['occ', 'Occupancy'], ['sd', 'Demand'], ['lu', 'Lease-up pace'], ['feas', 'Feasibility']];
+    const yy = (y) => `’${String(y).slice(2)}`;
+    const H = [['rent', 'Rent growth', `forecast ${yy(R.now)}–${yy(R.stabilized)}`], ['lvl', 'Rent level', 'institutional asking'], ['occ', 'Occupancy', `forecast ${R.delivery}`],
+      ['sd', 'Demand', `units absorbed ${yy(R.now + 1)}–${yy(R.delivery)}`], ['lu', 'Lease-up pace', 'to 85% occupied'], ['feas', 'Feasibility', `vs ${E(S.product || S.cfg.product || 'Garden')} rent needed`]];
     view.innerHTML = `
       ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
       <section class="tg-sec">
@@ -219,7 +226,7 @@
         ${S.weightsOpen ? weightsPanel(R, ed) : ''}
         <div class="table-scroll"><table class="tg-table">
           <colgroup><col style="width:44px"><col style="width:21%">${H.map(() => '<col>').join('')}<col style="width:118px"></colgroup>
-          <thead><tr><th class="num">#</th><th>Submarket</th>${H.map(([k, l]) => `<th title="Weight ${W[k]}%">${l} <em>${W[k]}%</em></th>`).join('')}<th class="tg-ans">Score</th></tr></thead>
+          <thead><tr><th class="num">#</th><th>Submarket</th>${H.map(([k, l, sub]) => `<th title="Weight ${W[k]}%">${l} <em>${W[k]}%</em><small>${sub}</small></th>`).join('')}<th class="tg-ans">Score</th></tr></thead>
           <tbody>${rows.map((r) => `<tr data-geo="${E(r.geo)}">
             <td class="num tg-rk">${r.rank}</td>
             <td><b class="tg-nm">${E(r.geo)}</b><span class="tg-sub">${r.buybox ? '<em class="tg-bb">Buy-box</em>' : ''}${int(r.d.eu)} units${r.overlay ? ` · team ${r.overlay > 0 ? '+' : '−'}${Math.abs(r.overlay)}` : ''}</span></td>
