@@ -642,11 +642,11 @@
       const tr = (cells, cls) => `<tr data-pid="${E(p.id)}" class="${cls || ''}${open ? ' csx-open' : ''}">${cells}</tr>${open ? updForm(p, x.kind === 'next' ? 'pipe' : 'lease', 9) : ''}`;
       if (x.kind === 'next') {
         const b0 = x.begun && x.begun < x.start ? x.begun : now;
-        return tr(`${nameCell(p, 'under construction')}<td class="num">${intC(p.units)}</td><td>${x.dv ? monYr(x.dv) + ' <small class="lt-mut">est.</small>' : '—'}</td><td class="num lt-mut">—</td><td class="num lt-mut">${ucPace.toFixed(1)}<small> est.</small></td>
+        return tr(`${nameCell(p, 'under construction')}<td class="num">${intC(p.units)}</td><td class="num">${x.dv ? monYr(x.dv) + ' <small class="lt-mut">est.</small>' : '—'}</td><td class="num lt-mut">—</td><td class="num lt-mut">${ucPace.toFixed(1)}<small> est.</small></td>
           <td class="lt-cell">${todayL}${b0 < x.start ? segL('build', b0, x.start) : ''}${segL('todo solo', x.start, x.end)}</td>
           <td class="lt-hit"><b>${monYr(x.end)}</b><small>${x.dv && x.dv < now ? 'delivery date passed' : inMo(x.end)}</small></td><td></td><td></td>`, 'lt-nx');
       }
-      const occC = `<td class="num">${pct(l.o)}</td>`; const dvC = `<td>${monYr(deliveryOf(p))}</td>`;
+      const occC = `<td class="num">${pct(l.o)}</td>`; const dvC = `<td class="num">${monYr(deliveryOf(p))}</td>`;
       const paceC = `<td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td>`;
       if (x.done) return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${dvC}${occC}${paceC}<td class="lt-cell">${todayL}${segL('done solo', x.start || now, now)}</td><td class="lt-hit ok"><b>Stabilized</b><small>95%+ leased</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
       const over = !x.end || x.end > cap;
@@ -667,8 +667,8 @@
     const note = own ? `Each property projected at its own average pace since leasing began${R2.length ? `; under construction at the set average (${ucPace.toFixed(1)}/mo) from delivery` : ''}.` : `Every property projected at ${Vset} leases/mo from today${R2.length ? ' (under construction from delivery)' : ''}.`;
     const axis = `${ticks.filter((d) => Math.abs(XP(d) - XP(now)) > 4).map((d) => `<span style="left:${X(d)}">${d.getMonth() === 0 ? `<b>${d.getFullYear()}</b>` : MON[d.getMonth()]}</span>`).join('')}<span class="lt-tlab" style="left:${X(now)}">Today</span>`;
     return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, stats, null, `<div class="lt-ctl">${ucN ? modeSw : ''}${paceSel}</div>`)}
-      <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg([18, 6, 8, 7, 7, 38, 10, '40px', '32px'])}
-        <thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th>Delivered</th><th class="num">Leased</th><th class="num" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th>Hits 95%</th><th></th><th></th></tr></thead>
+      <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg(['250px', '70px', '96px', '76px', '76px', 'auto', '130px', '40px', '32px'])}
+        <thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th class="num">Delivered</th><th class="num">Leased</th><th class="num" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th>Hits 95%</th><th></th><th></th></tr></thead>
         <tbody>${R1.map(row).join('')}${R2.length ? `<tr class="csx-grp"><td colspan="9">Under construction</td></tr>` + R2.map(row).join('') : ''}</tbody></table></div>
       <div class="lt-foot"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease, to 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}<em>${note}</em></div></section>`;
   }
