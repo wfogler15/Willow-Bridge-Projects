@@ -240,6 +240,7 @@
     const el = document.getElementById('tg-mmap'); if (!el || typeof L === 'undefined') return;
     if (S.mmap) { try { S.mmap.remove(); } catch (e) { /* gone */ } S.mmap = null; }
     const map = L.map(el, { scrollWheelZoom: false }); S.mmap = map;
+    map.setView([39.74, -104.99], 10);   // a view must exist before vector layers are added
     (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
     const B = geoLayer(); let fit = null;
     if (B) {
@@ -283,6 +284,7 @@
     const pts = R.rows.filter((r) => acc[r.geo]).map((r) => ({ r, la: acc[r.geo].la / acc[r.geo].n, ln: acc[r.geo].ln / acc[r.geo].n }));
     if (!pts.length) { el.innerHTML = '<div class="tg-mut" style="padding:20px">No locations.</div>'; return; }
     const map = L.map(el, { zoomControl: true, scrollWheelZoom: false }); S.map = map;
+    map.setView([39.74, -104.99], 9);
     (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
     const maxU = Math.max(...pts.map((p) => p.r.d.eu || 0), 1);
     const COL = { target: '#432890', watch: '#9b85d6', pass: '#b8b4c8', na: '#d8d5e2' };
