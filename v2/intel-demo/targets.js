@@ -67,12 +67,16 @@
     const byId = S.byId || (S.byId = new Map((typeof RAW_DATA !== 'undefined' ? RAW_DATA : []).map((p) => [String(p.id), p])));
     const rp = Object.values(window.__WBD.RP_PROPERTIES || {}).filter((x) => x.sm === g);
     const linked = rp.map((x) => x.cId && byId.get(String(x.cId))).filter(Boolean).map((p) => (typeof applyUserEdits === 'function' ? applyUserEdits(p) : p));
-    const pool = linked.filter((p) => p.status === 'Existing' && (p.yearBuilt || 0) >= minYr && (p.units || 0) >= 50 && p.avgEffectiveSF > 0);
+    // institutional product, same rule as the YOC matrix: Class A or B (CoStar tags plenty of new Class A product as B), built in the
+    // last 10 years, average unit 600 SF+ (unknown stays in), and 100+ units
+    const sfOf = (p) => p.avgUnitSF || ((p.avgAskingUnit && p.avgAskingSF) ? p.avgAskingUnit / p.avgAskingSF : null);
+    const pool = linked.filter((p) => p.status === 'Existing' && (p.class === 'A' || p.class === 'B') && (p.yearBuilt || 0) >= minYr
+      && (p.units || 0) >= 100 && !(sfOf(p) != null && sfOf(p) < 600) && p.avgEffectiveSF > 0);
     const same = pool.filter((p) => pt(p) === product);
     const use = same.length >= 3 ? same : pool.length >= 3 ? pool : null;
     if (!use) return null;
     const u = use.reduce((a, p) => a + p.units, 0);
-    return { psf: use.reduce((a, p) => a + p.avgEffectiveSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all' };
+    return { psf: use.reduce((a, p) => a + p.avgEffectiveSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all', props: use };
   }
   function compute() {
     const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden', rentToday: compsFor });
@@ -190,7 +194,7 @@
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 65%; the 10-year average counts 35%. Each is scored against the whole market.`, `Forecast: ${sc('ocD')}<br>10-yr: ${sc('ocAvg')}`],
       ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} and the last 10 years count 50/50, each scored against the whole market’s figure.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
       ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building of 150+ units with a first move-in in the last 3 years, read at 85% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score. Scored against the metro average.', sc('pp12', ' units/mo')],
-      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted effective rent per SF of those built in the last 10 years (50+ units) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
+      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted effective rent per SF of institutional product: Class A or B, built in the last 10 years, 100+ units, 600 SF+ average unit (the YOC matrix’s rule) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 against the whole market: matching the market is 50 (feasibility is the exception: clears or not). The five metric scores are weighted, then put on a curve: <b>a submarket that matches the market on everything scores 65</b>, and every point above or below the market moves the score about 0.86 points (so a submarket well ahead of the market lands in the 90s). The curve is fixed, the same in every market, so a weak market doesn’t get 90s by default. Team judgment adds or subtracts up to 10 points after the curve. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
