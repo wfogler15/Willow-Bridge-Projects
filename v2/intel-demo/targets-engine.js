@@ -25,6 +25,7 @@
     pp12: { band: 4, label: 'Lease-up velocity', fmt: 'num', rel: true },              // ±4 units/mo vs the metro average
     gap: { lo: -0.3, hi: 0, label: 'Comp rent vs needed', fmt: 'pct' },              // absolute: 30% short → 0, clears → 100
   };
+  const LU_MIN_UNITS = 150;   // lease-up comps: buildings with 150+ units (smaller ones lease slower in units/mo and aren't our product)
   const CURVE_MID = 65, CURVE = 30 / 35;   // see the curve note in score()
   const TIERS = { target: 75, watch: 65 };   // score ≥ 75 Target, 65–74 Watch, below Pass
   const PILLARS = [
@@ -114,7 +115,7 @@
       // lease-up pace: occupied units ÷ months since RealPage's First Move-In date, per building (to 85% occupied, or today if still
       // leasing), buildings with a first move-in in the last 36 months. Submarket = average of its buildings, blended with 5 buildings'
       // worth of the metro average, so one or two buildings can't carry the score.
-      const LBs = (X.leaseup && X.leaseup.buildings) || null;
+      const LBs = (X.leaseup && X.leaseup.buildings) ? X.leaseup.buildings.filter((b) => (b.u || 0) >= LU_MIN_UNITS) : null;   // institutional-size buildings only
       const mine = LBs ? LBs.filter((b) => b.sm === g) : [];
       const metroPace = LBs && LBs.length ? mean(LBs.map((b) => b.pace)) : null, K = 5;
       const luRaw = mine.length ? mean(mine.map((b) => b.pace)) : null;
