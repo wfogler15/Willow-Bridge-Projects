@@ -104,7 +104,7 @@
       cv(sgn(m.fwd), '/yr') + cs(`10-yr ${sgn(m.hist)}/yr`),
       nn(m.lvl) ? cv(psf(m.lvl), '/SF') + cs(nn(mr) ? `<span class="${m.lvl >= mr ? 'tg-pos' : 'tg-neg'}">${pctv(m.lvl / mr - 1)}</span> vs metro` : '') : cv('—') + cs('no comps'),
       cv(pct1(d.ocD)) + cs(`10-yr avg ${pct1(d.ocAvg)}`),
-      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net of new supply`),
+      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net · 10-yr ${kfmt(d.dmH)}`),
       nn(d.pp12) ? cv(d.pp12.toFixed(1), '/mo') + cs(`${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}` : 'metro avg'}${thin}`) : cv('—'),
       nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`needs ${psf(d.need)}/SF`) : cv('—') + cs('no comps'),
     ];
@@ -212,7 +212,7 @@
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
     const yy = (y) => `’${String(y).slice(2)}`;
     const H = [['rent', 'Rent growth', `forecast ${yy(R.now)}–${yy(R.stabilized)}`], ['lvl', 'Rent level', 'institutional asking'], ['occ', 'Occupancy', `forecast ${R.delivery}`],
-      ['sd', 'Demand', `units absorbed ${yy(R.now + 1)}–${yy(R.delivery)}`], ['lu', 'Lease-up pace', 'to 85% occupied'], ['feas', 'Feasibility', `vs ${E(S.product || S.cfg.product || 'Garden')} rent needed`]];
+      ['sd', 'Demand', `absorbed ${yy(R.now + 1)}–${yy(R.delivery)}`], ['lu', 'Lease-up pace', 'to 85% occupied'], ['feas', 'Feasibility', `vs ${E(S.product || S.cfg.product || 'Garden')} rent`]];
     view.innerHTML = `
       ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
       <section class="tg-sec">
