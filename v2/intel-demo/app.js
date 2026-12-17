@@ -12767,7 +12767,7 @@ function wbLocEditWire(p) {
   const map = L.map(el, { center: start, zoom: p.lat != null ? 16 : 10 }); el.__lmap = map;
   const street = wbStreetLayer(), sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
   street.addTo(map); L.control.layers({ Street: street, Satellite: sat }, null, { position: 'topright', collapsed: false }).addTo(map);
-  const mk = L.marker(start, { draggable: true, title: 'Drag to the right spot' }).addTo(map);
+  const mk = L.marker(start, { draggable: true, title: 'Drag to the right spot', icon: L.divIcon({ className: 'wb-locpin', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(map);
   const set = (ll, zoom) => { mk.setLatLng(ll); la.value = (+ll[0]).toFixed(6); ln.value = (+ll[1]).toFixed(6); lbl.textContent = (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5) + ' · moved, save to keep'; if (zoom) map.setView(ll, zoom); };
   mk.on('dragend', () => { const ll = mk.getLatLng(); set([ll.lat, ll.lng]); });
   map.on('click', (e) => set([e.latlng.lat, e.latlng.lng]));
