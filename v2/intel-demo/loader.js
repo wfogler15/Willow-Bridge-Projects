@@ -206,7 +206,8 @@
     const syncHero = () => {
       const v = $('.content > .view.active') || $('.view.active');
       if (held && held.view === v) return;
-      if (held) { held.marker.replaceWith(held.row); held = null; }
+      // put the row back where it came from; if the view re-rendered and the marker is gone, the row belongs to nobody: drop it
+      if (held) { if (held.marker.isConnected) held.marker.replaceWith(held.row); else held.row.remove(); held = null; }
       const r = leadKpis(v);
       if (r) { const m = document.createComment('hero kpis'); r.replaceWith(m); slot.appendChild(r); held = { row: r, marker: m, view: v }; }
       hero.classList.toggle('has-kpis', !!held);
