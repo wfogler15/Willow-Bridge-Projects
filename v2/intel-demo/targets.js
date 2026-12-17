@@ -106,7 +106,7 @@
       cv(pct1(d.ocD)) + cs(`${hy} history: ${pct1(d.ocAvg)} avg`),
       cv(kfmt(d.dmF), ' absorbed') + `<span class="tg-vn ${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)} net</span>` + cs(`${hy} history: ${kfmt(d.dmH)} absorbed`),
       nn(d.pp12) ? cv(d.pp12.toFixed(1), '/mo') + cs(`${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}` : 'metro avg'}${thin}`) : cv('—'),
-      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`${psf(d.aRent)} today · needs ${psf(d.need)}`) : cv('—') + cs('no comps'),
+      nn(d.aRent) && nn(d.need) ? cv(psf(d.aRent), '/SF', d.clears ? 'tg-pos' : 'tg-neg') + cs(`<span class="${d.clears ? 'tg-pos' : 'tg-neg'}">${d.clears ? '✓ Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`}</span> · needs ${psf(d.need)}`) : cv('—') + cs('no comps'),
     ];
   }
   // tiny charts for the modal

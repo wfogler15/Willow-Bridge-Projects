@@ -2412,3 +2412,7 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .tg-vn { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 600; }
 .tg-vn.tg-pos { color: #1f6b44; } .tg-vn.tg-neg { color: #9c3a2e; }
 .tg-table td .tg-v { display: inline-block; }
+/* Targets: second lines readable, not greyed (Will, Dec 17) */
+.tg-s { color: #3d3854 !important; font-weight: 500; }
+.tg-table .tg-sub { color: #3d3854 !important; }
+.tg-v small { color: #4a4560 !important; }
