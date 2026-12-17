@@ -6,7 +6,7 @@
      lu    lease-up velocity: occupied units ÷ months since first move-in (RealPage's date) for buildings with a first move-in in the last 36 months; blended with 5 buildings of metro average
      feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
    Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
-   Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 80 Target, 70–79 Watch, below Pass. */
+   Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 75 Target, 65–74 Watch, below Pass. */
 (function (root) {
   'use strict';
   // our assumptions: rents and the supply/demand balance drive a Class A lease-up the most; feasibility is the go/no-go
@@ -22,7 +22,7 @@
     pp12: { lo: 5, hi: 18, label: 'Lease-up velocity', fmt: 'num' },              // 5 units/mo → 0, 18 → 100
     gap: { lo: -0.3, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },         // 30% short → 0, clears → 100
   };
-  const TIERS = { target: 80, watch: 70 };   // score ≥ 80 Target, 70–79 Watch, below Pass
+  const TIERS = { target: 75, watch: 65 };   // score ≥ 75 Target, 65–74 Watch, below Pass
   const PILLARS = [
     ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Supply vs demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
   ];
@@ -67,6 +67,7 @@
    * @param o.cfg      { weights, overlay: {geo: pts}, buybox: [geo] }
    * @param o.delivery delivery year (default: this year + 3)
    * @param o.now      current year (RealPage's estimate year)
+   * @param o.product  'Garden' | 'Mid-Rise' | 'High-Rise': compare every submarket's feasibility against this product
    */
   function score(o) {
     const T = o.trends || {}, X = o.extras || {}, cfg = o.cfg || {};
@@ -111,7 +112,7 @@
       const pp12 = LBs ? (mine.length ? (sum(mine.map((b) => b.pace)) + (nn(metroPace) ? K * metroPace : 0)) / (mine.length + (nn(metroPace) ? K : 0)) : metroPace) : (lu.pp ? mean(lu.pp.slice(-12)) : null);
       const luProps = mine.length, luN = mine.length, luB = mine;
       const built = projs.filter((p) => !/pre-planned/i.test(p.st || ''));
-      const product = productFor(built.length ? built : projs);
+      const product = o.product || productFor(built.length ? built : projs);   // one product for every submarket when chosen
       const need = o.required ? o.required(product) : null;
       const gap = nn(aRent) && nn(need) && need > 0 ? aRent / need - 1 : null;
       return {

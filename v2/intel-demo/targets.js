@@ -54,7 +54,7 @@
   }
   const nowYear = () => new Date().getFullYear();
   function compute() {
-    const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear() });
+    const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden' });
     R.rows.forEach((r) => { r.note = (S.cfg.notes || {})[r.geo] || ''; });
     return R;
   }
@@ -135,6 +135,7 @@
         <div class="tg-hd"><h2><i></i>Submarkets <span class="tg-ct">${rows.length}</span></h2>
           <div class="tg-ctl">
             <label class="lt-pill"><span>Show</span><select class="tg-show"><option value="all"${S.show === 'all' ? ' selected' : ''}>All submarkets</option><option value="buybox"${S.show === 'buybox' ? ' selected' : ''}>Our buy-box only</option></select></label>
+            <label class="lt-pill"><span>Product</span><select class="tg-prod">${['Garden', 'Mid-Rise', 'High-Rise'].map((x) => `<option${x === (S.product || S.cfg.product || 'Garden') ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
             <label class="lt-pill"><span>Delivering</span><select class="tg-dy"${ed ? '' : ' disabled'}>${dyOpts}</select></label>
             <button type="button" class="tg-btn tg-wbtn">How it’s scored ${S.weightsOpen ? '▴' : '▾'}</button>
           </div></div>
@@ -165,7 +166,7 @@
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 60%; the 10-year average counts 40%.`, sc('ocD')],
       ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} counts 60%; the last 10 years count 40%.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
       ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building with a first move-in in the last 3 years, read at 90% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score.', `${sc('pp12')} units / mo`],
-      ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product being built there (same costs and target yield as the matrix).', '25% short = 0 · clears = 100'],
+      ['feas', 'Feasibility', `Class A effective rent per SF today against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (pick the product at the top; same costs and target yield as the matrix). Every submarket is measured against the same product.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
@@ -268,6 +269,7 @@
   function wire(view, R) {
     view.querySelectorAll('.tg-table tbody tr').forEach((tr) => { tr.onclick = () => { S.msg = ''; openModal(tr.dataset.geo); }; });
     const sh = view.querySelector('.tg-show'); if (sh) sh.onchange = () => { S.show = sh.value; render(); };
+    const pr = view.querySelector('.tg-prod'); if (pr) pr.onchange = () => { S.product = pr.value; render(); };
     const dy = view.querySelector('.tg-dy'); if (dy) dy.onchange = async () => { S.cfg.delivery = +dy.value; try { await saveCfg({ delivery: +dy.value }, 'delivery year'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
     const wb = view.querySelector('.tg-wbtn'); if (wb) wb.onclick = () => { S.weightsOpen = !S.weightsOpen; render(); };
     view.querySelectorAll('[data-w]').forEach((inp) => { inp.onchange = () => { S.cfg.weights = Object.assign({}, R.weights, { [inp.dataset.w]: Math.max(0, Math.round(+inp.value || 0)) }); render(); }; });
