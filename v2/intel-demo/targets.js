@@ -53,9 +53,10 @@
     return null;
   }
   const nowYear = () => new Date().getFullYear();
-  // Today's rent for feasibility: CoStar effective rent per SF, unit-weighted, on the submarket's newer stock
-  // (built in the last 10 years, 50+ units, existing or leasing up). Same product as the toggle when there are 3+;
-  // otherwise all newer product in the submarket. RealPage Class A is the last resort.
+  // Today's rent for feasibility. RealPage decides WHICH properties are in the submarket (its own property list,
+  // linked to the dashboard by CoStar ID); the dashboard supplies their rents (CoStar plus any hand edits).
+  // Comps: built in the last 10 years, 50+ units, existing or leasing up, unit-weighted effective rent per SF.
+  // Same product as the toggle when there are 3+; otherwise all newer product. RealPage Class A is the last resort.
   function srcTag(d) {
     const s = d.rentSrc || {};
     return s.src === 'product' ? `${s.n} ${E(S.product || S.cfg.product || 'Garden')} comps` : s.src === 'all' ? `${s.n} comps, all product` : 'RealPage Class A';
@@ -63,7 +64,10 @@
   function compsFor(g, product) {
     const minYr = nowYear() - 10;
     const pt = (p) => { try { return typeof computeWbProductType === 'function' ? computeWbProductType(p) : (p.wbProductType || p.style); } catch (e) { return p.style; } };
-    const pool = propsIn(g).filter((p) => p.status === 'Existing' && (p.yearBuilt || 0) >= minYr && (p.units || 0) >= 50 && p.avgEffectiveSF > 0);
+    const byId = S.byId || (S.byId = new Map((typeof RAW_DATA !== 'undefined' ? RAW_DATA : []).map((p) => [String(p.id), p])));
+    const rp = Object.values(window.__WBD.RP_PROPERTIES || {}).filter((x) => x.sm === g);
+    const linked = rp.map((x) => x.cId && byId.get(String(x.cId))).filter(Boolean).map((p) => (typeof applyUserEdits === 'function' ? applyUserEdits(p) : p));
+    const pool = linked.filter((p) => p.status === 'Existing' && (p.yearBuilt || 0) >= minYr && (p.units || 0) >= 50 && p.avgEffectiveSF > 0);
     const same = pool.filter((p) => pt(p) === product);
     const use = same.length >= 3 ? same : pool.length >= 3 ? pool : null;
     if (!use) return null;
