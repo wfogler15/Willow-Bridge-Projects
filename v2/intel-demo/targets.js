@@ -145,11 +145,18 @@
     const targets = R.rows.filter((r) => r.tier === 'target'), ed = canEdit(), now = nowYear();
     const W = R.weights;
     const kpi = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
-    const kpiInner = kpi('Targets', targets.length, ` of ${R.rows.length}`, E(targets.map((r) => r.geo.split('/')[0]).join(', ')) || `none at ${window.WBTargets.TIERS.target}+`)
-      + kpi('Delivery year', R.delivery, '', `stabilized ${R.stabilized}`)
-      + kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `forecast ${now}–${R.stabilized}`)
-      + kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${pct1(R.metro.oc0)} today`)
-      + kpi('Clear feasibility', R.rows.filter((r) => r.d.clears).length, ` of ${R.rows.length}`, 'comp rent ≥ rent needed today');
+    // hero: the whole market on the same five weighted metrics, forecast and 10-year history
+    const MR = R.marketRow, md = (MR && MR.d) || {}, mm = (MR && MR.m) || {};
+    const sgn = (v, dp) => (nn(v) ? (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(dp) : '—');
+    const wl = (k) => ` · ${W[k] || 0}%`;
+    const compAll = R.rows.map((r) => r.d.rentSrc).filter((x) => x && nn(x.psf) && x.units);
+    const cU = compAll.reduce((a, x) => a + x.units, 0), cRent = cU ? compAll.reduce((a, x) => a + x.psf * x.units, 0) / cU : null;
+    const need = R.rows[0] && R.rows[0].d.need, nClear = R.rows.filter((r) => r.d.clears).length;
+    const kpiInner = kpi('Rent growth' + wl('rent'), sgn(mm.fwd, 1), nn(mm.fwd) ? '%/yr' : '', `forecast ${now}–${R.stabilized} · 10-yr ${sgn(mm.hist, 1)}%/yr`)
+      + kpi('Occupancy' + wl('occ'), nn(mm.ocD) ? (mm.ocD * 100).toFixed(1) : '—', nn(mm.ocD) ? '%' : '', `in ${R.delivery} · 10-yr avg ${pct1(mm.ocAvg)}`)
+      + kpi('Net absorption' + wl('sd'), nn(md.dmF) ? net(md.dmF - md.spF) : '—', ' units', `forecast ${String(now + 1).slice(2)}–${String(R.delivery).slice(2)} · 10-yr ${nn(md.dmH) ? net(md.dmH - md.spH) : '—'}`)
+      + kpi('Lease-up pace' + wl('lu'), nn(R.rows[0] && R.rows[0].d.metroPace) ? R.rows[0].d.metroPace.toFixed(1) : '—', ' /mo', `metro avg, 150+ unit buildings, last 3 yrs`)
+      + kpi('Feasibility' + wl('feas'), psf(cRent), '/SF', `comps vs ${psf(need)} needed · ${nClear} of ${R.rows.length} clear`);
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
