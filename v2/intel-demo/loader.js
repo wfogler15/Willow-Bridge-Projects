@@ -131,7 +131,7 @@
     s.src = 'app.js?v=' + (window.WB_BUILD || '1');
     s.onload = () => {
       const c = document.createElement('script'); c.src = 'compsets.js?v=' + (window.WB_BUILD || '1');
-      c.onload = c.onerror = () => { const w = document.createElement('script'); w.src = 'webtrack.js?v=' + (window.WB_BUILD || '1'); w.onload = w.onerror = () => { const nt = document.createElement('script'); nt.src = 'notes.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(nt); const mp = document.createElement('script'); mp.src = 'mapplus.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(mp); const mg = document.createElement('script'); mg.src = 'mapgl.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(mg); const k = document.createElement('script'); k.src = 'costarpaste.js?v=' + (window.WB_BUILD || '1'); k.onload = k.onerror = () => { const pp = document.createElement('script'); pp.src = 'propage.js?v=' + (window.WB_BUILD || '1'); pp.onload = pp.onerror = () => { const sh = document.createElement('script'); sh.src = 'shell.js?v=' + (window.WB_BUILD || '1'); sh.onload = sh.onerror = start; document.body.appendChild(sh); }; document.body.appendChild(pp); }; document.body.appendChild(k); }; document.body.appendChild(w); };
+      c.onload = c.onerror = () => { const w = document.createElement('script'); w.src = 'webtrack.js?v=' + (window.WB_BUILD || '1'); w.onload = w.onerror = () => { const nt = document.createElement('script'); nt.src = 'notes.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(nt); const te = document.createElement('script'); te.src = 'targets-engine.js?v=' + (window.WB_BUILD || '1'); te.onload = () => { const tv = document.createElement('script'); tv.src = 'targets.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(tv); }; document.body.appendChild(te); const mp = document.createElement('script'); mp.src = 'mapplus.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(mp); const mg = document.createElement('script'); mg.src = 'mapgl.js?v=' + (window.WB_BUILD || '1'); document.body.appendChild(mg); const k = document.createElement('script'); k.src = 'costarpaste.js?v=' + (window.WB_BUILD || '1'); k.onload = k.onerror = () => { const pp = document.createElement('script'); pp.src = 'propage.js?v=' + (window.WB_BUILD || '1'); pp.onload = pp.onerror = () => { const sh = document.createElement('script'); sh.src = 'shell.js?v=' + (window.WB_BUILD || '1'); sh.onload = sh.onerror = start; document.body.appendChild(sh); }; document.body.appendChild(pp); }; document.body.appendChild(k); }; document.body.appendChild(w); };
       document.body.appendChild(c);
     };
     const start = () => { try { buildShell(); sentenceCase(); } finally { document.documentElement.classList.add('wbi-ready'); requestAnimationFrame(() => overlay.remove()); } document.addEventListener('click', scLater, true); };
@@ -157,7 +157,7 @@
     const ttl = document.createElement('div'); ttl.className = 'wbi-rail-title'; ttl.textContent = (window.__WBD && window.__WBD.title) || 'Market Intel';
     mkt.append(ttl, WB.marketToggle()); rail.appendChild(mkt);
     const tabBy = Object.fromEntries($$('.tab', tabs).map((t) => [t.dataset.view, t]));
-    [['Market', ['overview', 'trends', 'submarkets', 'properties']], ['Supply', ['absorption', 'pipeline']], ['Underwriting', ['compsets', 'yoc', 'salecomps']]]
+    [['Market', ['overview', 'trends', 'submarkets', 'properties']], ['Supply', ['absorption', 'pipeline']], ['Underwriting', ['targets', 'compsets', 'yoc', 'salecomps']]]
       .forEach(([label, ids]) => {
         const h = document.createElement('div'); h.className = 'wbi-rail-h'; h.textContent = label; rail.appendChild(h);
         ids.forEach((id) => { if (tabBy[id]) { rail.appendChild(tabBy[id]); delete tabBy[id]; } });
@@ -167,6 +167,7 @@
     const IC = {
       overview: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
       trends: '<path d="M2.5 12.5l3.5-4 3 2.5 4.5-6"/><path d="M10.5 5h3v3"/>',
+      targets: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.75"/><circle cx="8" cy="8" r=".5"/>',
       submarkets: '<path d="M2.5 4l3.5-1.5 4 1.5 3.5-1.5v9.5l-3.5 1.5-4-1.5-3.5 1.5z"/><path d="M6 2.5v9.5M10 4v9.5"/>',
       properties: '<path d="M3 4h10M3 8h10M3 12h10"/><circle cx="3" cy="4" r=".4"/>',
       absorption: '<path d="M2.5 13.5h11"/><path d="M4 11V8M7 11V5.5M10 11V7M13 11V3.5"/>',

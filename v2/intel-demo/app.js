@@ -18379,6 +18379,7 @@ function renderActive() {
   else if (view === 'absorption') renderAbsorption();
   else if (view === 'pipeline') renderPipeline();
   else if (view === 'trends') renderTrends();
+  else if (view === 'targets') { if (window.wbTargetsRender) window.wbTargetsRender(); }
   else if (view === 'yoc') renderYoc();
   else if (view === 'submarkets') renderSubmarkets();
   else if (view === 'properties') renderProperties();
