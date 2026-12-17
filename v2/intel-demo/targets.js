@@ -157,6 +157,21 @@
     sec.querySelectorAll('[data-pv]').forEach((b) => { b.onclick = () => { S.pview = b.dataset.pv; if (S.pview === 'comps') S.pstat = 'all'; redraw(); }; });
     sec.querySelectorAll('[data-ps]').forEach((b) => { b.onclick = () => { S.pstat = b.dataset.ps; redraw(); }; });
   }
+  // Ctrl (or ⌘) + scroll zooms the map under the cursor; a plain scroll still scrolls the page.
+  function ctrlZoom(map) {
+    const c = map.getContainer(); let acc = 0, t = null;
+    c.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault(); e.stopPropagation();          // stop the browser's page zoom
+      acc += e.deltaY;
+      if (t) return;
+      t = setTimeout(() => {
+        const step = Math.max(-2, Math.min(2, -acc / 100)); acc = 0; t = null;
+        const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() || 19, map.getZoom() + (Math.abs(step) < 0.5 ? Math.sign(step) * 0.5 : step)));
+        map.setZoomAround(map.mouseEventToContainerPoint(e), z);
+      }, 40);
+    }, { passive: false });
+  }
   function phaseLbl(p) {
     if (p.status !== 'Existing') return /plan|propos/i.test(p.pipelineStage || p.costarStatus || '') ? 'Proposed' : 'Under construction';
     try { if (typeof wbIsLeaseUp === 'function' && wbIsLeaseUp(p)) return 'Lease-up'; } catch (e) { /* */ }
@@ -299,7 +314,7 @@
   function drawModalMap(g, props) {
     const el = document.getElementById('tg-mmap'); if (!el || typeof L === 'undefined') return;
     if (S.mmap) { try { S.mmap.remove(); } catch (e) { /* gone */ } S.mmap = null; }
-    const map = L.map(el, { scrollWheelZoom: false }); S.mmap = map;
+    const map = L.map(el, { scrollWheelZoom: false }); S.mmap = map; ctrlZoom(map);
     map.setView([39.74, -104.99], 10);   // a view must exist before vector layers are added
     (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
     const B = geoLayer(); let fit = null;
@@ -344,7 +359,7 @@
     Object.values((window.__WBD && window.__WBD.RP_PROPERTIES) || {}).forEach((p) => { if (!p || !p.sm || !nn(p.la) || !nn(p.ln)) return; const a = (acc[p.sm] = acc[p.sm] || { la: 0, ln: 0, n: 0 }); a.la += p.la; a.ln += p.ln; a.n++; });
     const pts = R.rows.filter((r) => acc[r.geo]).map((r) => ({ r, la: acc[r.geo].la / acc[r.geo].n, ln: acc[r.geo].ln / acc[r.geo].n }));
     if (!pts.length) { el.innerHTML = '<div class="tg-mut" style="padding:20px">No locations.</div>'; return; }
-    const map = L.map(el, { zoomControl: true, scrollWheelZoom: false }); S.map = map;
+    const map = L.map(el, { zoomControl: true, scrollWheelZoom: false }); S.map = map; ctrlZoom(map);
     map.setView([39.74, -104.99], 9);
     (typeof wbStreetLayer === 'function' ? wbStreetLayer() : L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')).addTo(map);
     const maxU = Math.max(...pts.map((p) => p.r.d.eu || 0), 1);
