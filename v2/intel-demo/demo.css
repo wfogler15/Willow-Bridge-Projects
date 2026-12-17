@@ -2394,3 +2394,4 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .wbi-hero .kpi-value .unit, .wbi-hero .kpi .unit { color: rgba(255,255,255,.88) !important; }
 .wbi-hero .kpi-sub { color: rgba(255,255,255,.80) !important; }
 .wbi-hero .wbi-hero-sub, .wbi-hero-head small, .wbi-hero-head span:not(.unit) { color: rgba(255,255,255,.80) !important; }
+.wbi-hero .wbi-sum { color: rgba(255,255,255,.80) !important; }
