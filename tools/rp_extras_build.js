@@ -1,3 +1,4 @@
+const MON={};try{for(const x of require('./monthly.json').props){MON[String(x.realpage_id)]={oc:x.data&&x.data.s&&x.data.s.oc,units:x.attrs&&x.attrs.units}}}catch(e){console.error('no monthly',e.message)}
 const X=require('xlsx'),fs=require('fs');const up='/mnt/user-data/uploads/';
 const ser=(n)=>{if(n==null||n==='')return null;if(typeof n==='number'){const d=X.SSF.parse_date_code(n);return `${d.y}-${String(d.m).padStart(2,'0')}`}return String(n)};
 const num=(v)=>v==null||v===''?null:(typeof v==='number'?v:(isNaN(+v)?null:+v));
@@ -11,7 +12,8 @@ const out={};
   const o=((geos[g]=geos[g]||{})[c]=geos[g][c]||Object.fromEntries(Object.keys(F).map(k=>[k,Array(keep.length).fill(null)])));for(const[k,col]of Object.entries(F))o[k][qi]=num(x[ix(col)]);}
  out.asset_class={periods:keep,geos,asOf:String(r[1][0]).replace(/^Data as of\s*/,'')};}
 // lease-up: submarket monthly, last 36 months
-{const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Market');const months=r[2].slice(3).map(ser);const n=36,s0=months.length-n;
+{const MON={};try{for(const x of require('./monthly.json').props){MON[String(x.realpage_id)]={oc:x.data&&x.data.s&&x.data.s.oc,units:x.attrs&&x.attrs.units}}}catch(e){}
+ const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Market');const months=r[2].slice(3).map(ser);const n=36,s0=months.length-n;
  const M={'Total Properties':'np','Total Units':'u','Total Units Under Construction':'uc','Occupancy Based on Total Units':'oc','Absorption (Units)':'ab','Absorption (Units) Per Property Per Month':'pp','Effective RPSF':'eS','Effective Rent':'eR','Concession (% of Asking Rent)':'cR','Concession ($)':'cD'};
  const geos={};for(const x of r.slice(3)){const k=M[x[2]];if(!k)continue;const g=x[1]||'Market';(geos[g]=geos[g]||{})[k]=x.slice(3+s0).map(num);}
  out.leaseup={months:months.slice(s0),geos,asOf:String(r[1][0]).replace(/^Data as of\s*/,'')};}
@@ -23,7 +25,7 @@ const out={};
  for(const o of Object.values(by)) o.mo=o.mo.map(([s,n])=>n?+(s/n).toFixed(1):null);
  out.leaseup.bySub=by;out.leaseup.metro=tot;out.leaseup.window=[months[cut],months[months.length-1]];}
 // lease-up pace per building: occupied units ÷ months since RealPage's First Move-In date, read when the building reaches 95% occupied
-// (or its latest month if still leasing). RealPage often starts tracking a building mid lease-up, so the first tracked month is NOT
+// (or today, Nov 2026, if it hasn't) using the Monthly Property Performance occupancy. RealPage often starts tracking a building mid lease-up, so the first tracked month is NOT
 // used as the start. Buildings with a first move-in in the last 36 months and 4+ months of leasing.
 {const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Property');const H=r[2];const m0=6;const months=H.slice(m0).map(ser);
  const ym=(s)=>{const m=String(s||'').match(/(\d\d)\/\d\d\/(\d{4})/);return m?m[2]+'-'+m[1]:null};
@@ -31,9 +33,15 @@ const out={};
  const props={};for(const x of r.slice(3)){if(!x[0])continue;const p=props[x[0]]=props[x[0]]||{id:String(x[0]),nm:x[1],sm:x[3],info:{},m:{}};if(x[4]){const mm=String(x[4]).match(/^([^:]+):\s*(.*)$/);if(mm)p.info[mm[1].trim()]=mm[2].trim();}if(x[5])p.m[x[5]]=x.slice(m0);}
  const asOf=months[months.length-1];const cutoff=(()=>{const y=+asOf.slice(0,4),m=+asOf.slice(5);const t=y*12+m-1-36;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')})();
  const B=[];for(const p of Object.values(props)){const fm=ym(p.info['First Move-In']);if(!fm||fm<cutoff)continue;const oc=(p.m['Occupancy Based on Total Units']||[]).map(num),tu=(p.m['Total Units']||[]).map(num);
-  const i0=oc.findIndex(v=>v!=null);if(i0<0)continue;let iE=-1;for(let i=i0;i<oc.length;i++){if(oc[i]!=null&&oc[i]>=0.95){iE=i;break}}let last=-1;oc.forEach((v,i)=>{if(v!=null)last=i});const end=iE>=0?iE:last;
-  const units=tu[end]||tu.filter(v=>v).pop();const mo=mdiff(fm,months[end])+1;if(!units||mo<4)continue;
-  B.push({id:p.id,nm:p.nm,sm:p.sm,u:units,s:fm,e:months[end],mo,oc:+oc[end].toFixed(3),pace:+(oc[end]*units/mo).toFixed(1),done:iE>=0});}
+  // occupancy path: the Monthly Property Performance file (runs to today; the lease-up report drops a building when RealPage calls it
+  // stabilized, often well short of 95%), falling back to the lease-up report's own series when the property isn't in the monthly file
+  const MP=MON[p.id];let ser2=null;
+  if(MP&&MP.oc){const st=MP.oc.s;const y0=Math.floor(st/100),m0=st%100;ser2=MP.oc.v.map((v,i)=>{const t=y0*12+m0-1+i;return[Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0'),num(v)]}).filter(x=>x[1]!=null&&x[0]>=fm);}
+  if(!ser2||!ser2.length)ser2=months.map((mm,i)=>[mm,oc[i]]).filter(x=>x[1]!=null&&x[0]>=fm);
+  if(!ser2.length)continue;
+  const hit=ser2.find(x=>x[1]>=0.95);const endP=hit||ser2[ser2.length-1];
+  const units=(MP&&MP.units)||tu.filter(v=>v).pop();const mo=mdiff(fm,endP[0])+1;if(!units||mo<4)continue;
+  B.push({id:p.id,nm:p.nm,sm:p.sm,u:units,s:fm,e:endP[0],mo,oc:+endP[1].toFixed(3),pace:+(endP[1]*units/mo).toFixed(1),done:!!hit,src:MP&&MP.oc?'monthly':'leaseup'});}
  out.leaseup.buildings=B;out.leaseup.buildingsSince=cutoff;}
 // deliveries summary
 {const r=rd('bf6c0ea2-Pipeline_Deliveries__Denver-Aurora-Centennial__CO.xlsx','Delivery Summary');const H=r[2].map(h=>String(h).replace(/\n/g,' '));const qs=H.slice(3).filter(h=>/^\dQ\d\d$/.test(h));const ys=H.slice(3).filter(h=>/^\d{4}$/.test(h));const geos={};
