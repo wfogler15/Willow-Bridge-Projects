@@ -55,11 +55,12 @@
   const nowYear = () => new Date().getFullYear();
   // Today's rent for feasibility. RealPage decides WHICH properties are in the submarket (its own property list,
   // linked to the dashboard by CoStar ID); the dashboard supplies their rents (CoStar plus any hand edits).
-  // Comps: built in the last 10 years, 50+ units, existing or leasing up, unit-weighted ASKING rent per SF (Will, Dec 17: asking, not effective).
-  // Same product as the toggle when there are 3+; otherwise all newer product. RealPage Class A is the last resort.
+  // Comps: institutional (YOC rule), every product type, unit-weighted ASKING rent per SF (Will, Dec 17: asking, not effective).
+  // The Product toggle does NOT filter comps (Will, Dec 17): it only picks which rent-needed figure comes from the YOC matrix.
+  // Fewer than 3 comps → RealPage Class A as the last resort.
   function srcTag(d) {
     const s = d.rentSrc || {};
-    return s.src === 'product' ? `${s.n} ${E(S.product || S.cfg.product || 'Garden')} comps` : s.src === 'all' ? `${s.n} comps, all product` : 'RealPage Class A';
+    return s.src === 'all' ? `${s.n} institutional comps` : 'RealPage Class A';
   }
   function compsFor(g, product) {
     const minYr = nowYear() - 10;
@@ -72,11 +73,10 @@
     const sfOf = (p) => p.avgUnitSF || ((p.avgAskingUnit && p.avgAskingSF) ? p.avgAskingUnit / p.avgAskingSF : null);
     const pool = linked.filter((p) => p.status === 'Existing' && (p.class === 'A' || p.class === 'B') && (p.yearBuilt || 0) >= minYr
       && (p.units || 0) >= 100 && !(sfOf(p) != null && sfOf(p) < 600) && p.avgAskingSF > 0);
-    const same = pool.filter((p) => pt(p) === product);
-    const use = same.length >= 3 ? same : pool.length >= 3 ? pool : null;
+    const use = pool.length >= 3 ? pool : null;
     if (!use) return null;
     const u = use.reduce((a, p) => a + p.units, 0);
-    return { psf: use.reduce((a, p) => a + p.avgAskingSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all', props: use };
+    return { psf: use.reduce((a, p) => a + p.avgAskingSF * p.units, 0) / u, n: use.length, units: u, src: 'all', props: use };
   }
   function compute() {
     const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden', rentToday: compsFor });
@@ -141,7 +141,7 @@
     if (view === 'all' && st !== 'all') list = list.filter((p) => phaseLbl(p) === st);
     const seg = (v, label, n) => `<button type="button" class="tg-seg${view === v ? ' on' : ''}" data-pv="${v}">${label} <span>${n}</span></button>`;
     const chip = (v, label, n) => `<button type="button" class="tg-chip${st === v ? ' on' : ''}" data-ps="${v}"${n ? '' : ' disabled'}>${label} <span>${n}</span></button>`;
-    const compNote = view === 'comps' ? `<div class="tg-mut tg-pnote">${src.src === 'realpage' || !comps.length ? 'No institutional comps here, so feasibility uses RealPage’s Class A rent.' : `The ${comps.length} buildings that set today’s rent (${psf(src.psf)}/SF asking, unit-weighted): Class A or B, built ${nowYear() - 10}+, 100+ units, 600 SF+ units, ${src.src === 'product' ? E(S.product || S.cfg.product || 'Garden') + ' only' : 'all product (fewer than 3 ' + E(S.product || S.cfg.product || 'Garden') + ')'}.`}</div>` : '';
+    const compNote = view === 'comps' ? `<div class="tg-mut tg-pnote">${src.src === 'realpage' || !comps.length ? 'No institutional comps here, so feasibility uses RealPage’s Class A rent.' : `The ${comps.length} buildings that set today’s rent (${psf(src.psf)}/SF asking, unit-weighted): Class A or B, built ${nowYear() - 10}+, 100+ units, 600 SF+ units, every product type. The Product setting only changes the rent needed, not the comps.`}</div>` : '';
     return `<div class="tg-phead"><h3>Properties in ${E(r.geo)}</h3>
         <div class="tg-segs">${seg('comps', 'Feasibility comps', comps.length)}${seg('all', 'All properties', props.length)}</div></div>
       ${view === 'all' ? `<div class="tg-chips">${chip('all', 'All', props.length)}${STATS.map((k) => chip(k, k, counts[k] || 0)).join('')}</div>` : compNote}
@@ -248,7 +248,7 @@
       ['lvl', 'Rent level', 'Institutional asking rent per SF today (the same comps as feasibility) against the metro’s, unit-weighted across every submarket’s comps. Says whether the location already supports top-of-market rents.', sc('lvl')],
       ['sd', 'Demand', `Four parts, 25% each, forecast to ${R.delivery} and the last 10 years: units absorbed as a share of inventory (how deep renter demand is) and absorbed minus delivered (how tight it is). Each is scored against the whole market, so a submarket gets credit for renters moving in, not just for nothing being built.`, `Absorbed: ${sc('demF')} fcst · ${sc('demH')} 10-yr<br>Net: ${sc('netF')} fcst · ${sc('netH')} 10-yr`],
       ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building of 150+ units with a first move-in in the last 3 years, read at 85% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score. Scored against the metro average.', sc('pp12', ' units/mo')],
-      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted asking rent per SF of institutional product: Class A or B, built in the last 10 years, 100+ units, 600 SF+ average unit (the YOC matrix’s rule) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
+      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted asking rent per SF of institutional product: Class A or B, built in the last 10 years, 100+ units, 600 SF+ average unit (the YOC matrix’s rule), every product type. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')}, the product picked at the top (the only thing that setting changes) (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 against the whole market: matching the market is 50 (feasibility is the exception: clears or not). The six metric scores are weighted, then put on a curve: <b>a submarket that matches the market on everything scores 65</b>, and every point above or below the market moves the score about 0.86 points (so a submarket well ahead of the market lands in the 90s). The curve is fixed, the same in every market, so a weak market doesn’t get 90s by default. Team judgment adds or subtracts up to 10 points after the curve. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
