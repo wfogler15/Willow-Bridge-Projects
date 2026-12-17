@@ -96,14 +96,17 @@
     const kpi = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
     const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>Delivering ${y}</option>`).join('');
-    view.innerHTML = `
-      <div class="kpi-row" id="tg-kpis">
+    const kpiInner = `
         ${kpi('Submarkets scored', R.rows.length, '', `${E((window.__WBD && window.__WBD.title) || '')} · RealPage`)}
         ${kpi('Targets', targets.length, '', E(targets.slice(0, 3).map((r) => r.geo.split('/')[0]).join(', ')) + (targets.length > 3 ? '…' : ''))}
         ${kpi('Delivery year', R.delivery, '', `scored on ${R.delivery} conditions, ${R.stabilized} rents`)}
         ${kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `${now}–${R.stabilized} · RealPage forecast`)}
-        ${kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${nn(R.metro.oc0) ? (R.metro.oc0 * 100).toFixed(1) + '% today' : ''}`)}
-      </div>
+        ${kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${nn(R.metro.oc0) ? (R.metro.oc0 * 100).toFixed(1) + '% today' : ''}`)}`;
+    // the shell moves the view's first KPI row into the dark band; once it's there, update it in place
+    const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
+    if (inBand) held.innerHTML = kpiInner;
+    view.innerHTML = `
+      ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
 
       <section class="tg-sec">
         <div class="tg-hd"><h2><i></i>Submarket ranking <span class="tg-ct">${rows.length}</span></h2>
@@ -148,6 +151,7 @@
         </div></section>`;
     wire(view, R);
     drawMap(R);
+    if (!inBand) { const a = document.querySelector('.wbi-rail .tab.active'); if (a) { a.classList.add('tg-poke'); requestAnimationFrame(() => a.classList.remove('tg-poke')); } }
   }
 
   function detail(r, R, ed) {
