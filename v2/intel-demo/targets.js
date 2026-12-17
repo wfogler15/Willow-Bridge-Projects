@@ -104,9 +104,9 @@
       cv(sgn(m.fwd), '/yr') + cs(`10-yr ${sgn(m.hist)}/yr`),
       nn(m.lvl) ? cv(psf(m.lvl), '/SF') + cs(nn(mr) ? `<span class="${m.lvl >= mr ? 'tg-pos' : 'tg-neg'}">${pctv(m.lvl / mr - 1)}</span> vs metro` : '') : cv('—') + cs('no comps'),
       cv(pct1(d.ocD)) + cs(`10-yr avg ${pct1(d.ocAvg)}`),
-      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net · 10-yr ${kfmt(d.dmH)}`),
+      cv(kfmt(d.dmF), ' absorbed') + cs(`<span class="${nF >= 0 ? 'tg-pos' : 'tg-neg'}">${net(nF)}</span> net of new supply`),
       nn(d.pp12) ? cv(d.pp12.toFixed(1), '/mo') + cs(`${d.luN ? `${d.luN} lease-up${d.luN === 1 ? '' : 's'}` : 'metro avg'}${thin}`) : cv('—'),
-      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`${psf(d.aRent)} vs ${psf(d.need)} needed`) : cv('—') + cs('no comps'),
+      nn(d.aRent) && nn(d.need) ? cv(d.clears ? 'Clears' : Math.abs(m.gap) < 0.01 ? '<1% short' : `${Math.abs(m.gap * 100).toFixed(0)}% short`, '', d.clears ? 'tg-pos' : 'tg-neg') + cs(`needs ${psf(d.need)}/SF`) : cv('—') + cs('no comps'),
     ];
   }
   // tiny charts for the modal
@@ -233,7 +233,7 @@
             ${cells(r).map((c) => `<td class="tg-m">${c}</td>`).join('')}
             <td class="tg-sc">${tierChip(r.tier)}<b>${nn(r.score) ? r.score.toFixed(0) : '—'}</b></td>
           </tr>`).join('')}</tbody></table></div>
-        <div class="tg-foot"><span><b>Fcst</b> = RealPage forecast · <b>10-yr</b> = the last 10 years of actuals</span><span>${tierChip('target')} ${window.WBTargets.TIERS.target}+</span><span>${tierChip('watch')} ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1}</span><span>${tierChip('pass')} below ${window.WBTargets.TIERS.watch}</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
+        <div class="tg-foot"><span>Big number = forecast or today · second line = 10-year history or context</span><span>${tierChip('target')} ${window.WBTargets.TIERS.target}+</span><span>${tierChip('watch')} ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1}</span><span>${tierChip('pass')} below ${window.WBTargets.TIERS.watch}</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
       </section>
       <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">RealPage submarket boundaries · color = tier, darker = in our buy-box · number = rank · click to open</span></div><div id="tg-map"></div></section>`;
     wire(view, R);
