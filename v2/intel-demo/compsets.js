@@ -605,71 +605,71 @@
     const lastV = all2.map((x) => (x.kind === 'now' && x.l.done ? null : x.atV)).filter(Boolean).sort((a, b) => b - a)[0];
     return { V, now, cur, fut, all2, vNow, uNow, uNext, leased, lastOwn, lastV };
   }
+  // Dec 17 rebuild: one list (table + timeline in the same row), one pace setting, researcher-style stats
+  const paceOwn = (cs) => !(cs.settings && cs.settings.paceMode === 'fixed');
   function leaseOutlook(cs, lu, pi) {
     const withPipe = !!UI.luPipe, O = outlook(cs, lu, pi, withPipe);
     const ucN = (pi || []).filter((p) => !isProposed(p) && !isStalled(p)).length;
     const modeSw = `<div class="csx-lumode" role="group" aria-label="Show"><button type="button" data-lu="0" class="${withPipe ? '' : 'on'}">Leasing now</button><button type="button" data-lu="1" class="${withPipe ? 'on' : ''}">+ Under construction${ucN ? ` (${ucN})` : ''}</button></div>`;
-    if (!O && withPipe) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, '<span class="csx-none2">Nothing leasing up or under construction.</span>', null, modeSw)}</section>`;
-    if (!O) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, '<span class="csx-none2">None. Nothing in this set is leasing up.</span>', null, ucN ? modeSw : '')}</section>`;
-    const { V, now, cur, fut, all2, vNow, uNow, uNext, leased, lastOwn, lastV } = O;
-    const cardsUnused = hero('Leasing now', intC(uNow) + '<u> units</u>', cur.length ? `${cur.length} ${cur.length === 1 ? 'property' : 'properties'} · ${uNow ? ((leased / uNow) * 100).toFixed(0) + '% occupied' : ''}` : 'None in this set')
-      + hero('Coming', intC(uNext) + '<u> units</u>', fut.length ? `${fut.length} under construction` : 'Nothing under construction')
-      + hero('Pace now', vNow ? vNow.toFixed(0) + '<u> leases/mo</u>' : '—', cur.length ? 'Combined, since leasing began' : '')
-      + hero('All stabilized · own pace', lastOwn ? monYr(lastOwn) : '—', 'Pipeline at ' + V + '/mo (no pace yet)')
-      + hero(`All stabilized · ${V}/mo`, lastV ? monYr(lastV) : '—', 'Every property at the assumed pace');
-    // Dec 17 rebuild: one bar per property, one projection, outcome in its own column.
-    // Bar = leasing start → 95%. Dark = done so far, light = still to go. Under construction = hatched until delivery.
-    const proj = UI.luProj === 'v' ? 'v' : 'own';
-    const MO = 30.44 * 86400000, cap = addMo(now, 48);
-    const mk = (x) => {
-      const l = x.l || {};
-      if (x.kind === 'next') return Object.assign({}, x, { end: x.atV, pace: V, assumed: true });
-      if (l.done) return Object.assign({}, x, { end: null, done: true });
-      const useV = proj === 'v' || !(l.v > 0);
-      return Object.assign({}, x, { end: useV ? x.atV : l.stab, pace: useV ? V : l.v, assumed: useV });
-    };
-    const R1 = cur.map(mk).sort((a, b) => (a.done ? 0 : 1) - (b.done ? 0 : 1) || (a.end || 0) - (b.end || 0));
-    const R2 = fut.map(mk).sort((a, b) => a.end - b.end);
-    const RR = R1.concat(R2);
+    if (!O) return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', 0, `<span class="csx-none2">${withPipe ? 'Nothing leasing up or under construction.' : 'None. Nothing in this set is leasing up.'}</span>`, null, ucN || withPipe ? modeSw : '')}</section>`;
+    const { now, cur, fut } = O, Vset = O.V, own = paceOwn(cs), MO = 30.44 * 86400000;
+    // the researcher's number: average absorption per property per month (each property's leases ÷ months leasing)
+    const paces = cur.map((x) => x.l.v).filter((v) => v > 0);
+    const avgPace = paces.length ? paces.reduce((a, v) => a + v, 0) / paces.length : null;
+    const uNow = cur.reduce((a, x) => a + (x.p.units || 0), 0), leasedN = cur.reduce((a, x) => a + (x.l.leased || 0), 0);
+    const pctMo = (() => { const r = cur.filter((x) => x.l.v > 0 && x.p.units).map((x) => x.l.v / x.p.units); return r.length ? (r.reduce((a, v) => a + v, 0) / r.length) * 100 : null; })();
+    // the one pace used for projections: each property's own (under construction gets the set average), or one assumed figure for all
+    const ucPace = own ? avgPace || Vset : Vset;
+    const R1 = cur.map((x) => {
+      const l = x.l; if (l.done) return Object.assign({}, x, { done: true });
+      const pace = own && l.v > 0 ? l.v : Vset; const end = pace > 0 && l.target ? new Date(+l.asOf + ((l.target - l.leased) / pace) * MO) : null;
+      return Object.assign({}, x, { pace, end });
+    }).sort((a, b) => (a.done ? 0 : 1) - (b.done ? 0 : 1) || (a.end || 0) - (b.end || 0));
+    const R2 = fut.map((x) => Object.assign({}, x, { pace: ucPace, end: addMo(x.start, ((x.p.units || 0) * 0.95) / ucPace) })).sort((a, b) => a.end - b.end);
+    const RR = R1.concat(R2), cap = addMo(now, 48);
+    const lastEnd = RR.filter((x) => !x.done && x.end).map((x) => x.end).sort((a, b) => b - a)[0];
+    // timeline scale
     const t0 = new Date(Math.max(Math.min(...RR.map((x) => +((x.kind === 'next' ? x.begun || x.start : x.start) || now))), +addMo(now, -36)));
     const t1 = new Date(Math.max(+addMo(now, 6), ...RR.map((x) => (x.end ? Math.min(+x.end, +cap) : 0))));
-    const span = (t1 - t0) * 1.04 || 1, XP = (d) => Math.max(0, Math.min(100, ((+d - t0) / span) * 100)), X = (d) => XP(d).toFixed(2) + '%';
-    const mDiff = (d) => Math.round((d - now) / MO);
+    const span = (t1 - t0) * 1.03 || 1, XP = (d) => Math.max(0, Math.min(100, ((+d - t0) / span) * 100)), X = (d) => XP(d).toFixed(2) + '%';
     const ticks = []; const stp = span / MO > 40 ? 6 : 3;
-    for (let d = new Date(t0.getFullYear(), Math.ceil((t0.getMonth() + 1) / stp) * stp, 1); d < t0.getTime() + span; d = new Date(d.getFullYear(), d.getMonth() + stp, 1)) ticks.push(d);
-    const tickL = (d) => (d.getMonth() === 0 ? `<b>${d.getFullYear()}</b>` : MON[d.getMonth()]);
+    for (let d = new Date(t0.getFullYear(), Math.ceil((t0.getMonth() + 1) / stp) * stp, 1); +d < +t0 + span; d = new Date(d.getFullYear(), d.getMonth() + stp, 1)) ticks.push(d);
     const segL = (cls, a0, e0) => `<i class="lt-seg ${cls}" style="left:${X(a0)};width:${Math.max(0, XP(e0) - XP(a0)).toFixed(2)}%"></i>`;
     const todayL = `<i class="lt-today" style="left:${X(now)}"></i>`;
+    const inMo = (d) => { const m = Math.round((d - now) / MO); return m <= 0 ? 'any day now' : `in ${m} mo`; };
     const row = (x) => {
-      const p = x.p, l = x.l || {}, nm = `<div class="lt-n"><b title="${E(p.name)}">${E(p.name)}</b>`;
+      const p = x.p, l = x.l || {}, open = UI.upd === String(p.id);
+      const tr = (cells, cls) => `<tr data-pid="${E(p.id)}" class="${cls || ''}${open ? ' csx-open' : ''}">${cells}</tr>${open ? updForm(p, x.kind === 'next' ? 'pipe' : 'lease', 8) : ''}`;
       if (x.kind === 'next') {
         const b0 = x.begun && x.begun < x.start ? x.begun : now;
-        return `<div class="lt-row nx" data-pid="${E(p.id)}">${nm}<small>${intC(p.units)} units · under construction</small></div>
-          <div class="lt-track">${todayL}${b0 < x.start ? segL('build', b0, x.start) : ''}${segL('todo', x.start, x.end)}<i class="lt-cap" style="left:${X(x.end)}"></i></div>
-          <div class="lt-out"><b>${monYr(x.end)}</b><small>${x.dv && x.dv < now ? 'delivery passed' : 'delivers ' + monYr(x.start)} · ${V}/mo</small></div></div>`;
+        return tr(`${nameCell(p, 'under construction')}<td class="num">${intC(p.units)}</td><td class="num lt-mut">—</td><td class="num lt-mut">${ucPace.toFixed(1)}<small> est.</small></td>
+          <td class="lt-cell">${todayL}${b0 < x.start ? segL('build', b0, x.start) : ''}${segL('todo solo', x.start, x.end)}</td>
+          <td class="lt-hit"><b>${monYr(x.end)}</b><small>${x.dv && x.dv < now ? 'delivery passed' : 'delivers ' + monYr(x.start)}</small></td><td></td><td></td>`, 'lt-nx');
       }
-      const sub = `${intC(p.units)} units · <em>${l.o != null ? Math.round(l.o) + '%' : '—'} leased</em>${l.v ? ' · ' + l.v.toFixed(1) + '/mo' : ''}`;
-      if (x.done) return `<div class="lt-row" data-pid="${E(p.id)}">${nm}<small>${sub}</small></div><div class="lt-track">${todayL}${segL('done full', x.start || now, now)}</div><div class="lt-out ok"><b>Stabilized</b><small>95%+ leased</small></div></div>`;
+      const occC = `<td class="num">${pct(l.o)}<span class="csx-bar1"><i style="width:${Math.min(100, l.o || 0)}%"></i></span></td>`;
+      const paceC = `<td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td>`;
+      if (x.done) return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${occC}${paceC}<td class="lt-cell">${todayL}${segL('done solo', x.start || now, now)}</td><td class="lt-hit ok"><b>Stabilized</b><small>95%+ leased</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
       const over = !x.end || x.end > cap;
-      const m = x.end ? mDiff(x.end) : null;
-      return `<div class="lt-row" data-pid="${E(p.id)}">${nm}<small>${sub}</small></div>
-        <div class="lt-track">${todayL}${segL('done', x.start || now, now)}${segL('todo' + (over ? ' fade' : ''), now, over ? cap : x.end)}${over ? '' : `<i class="lt-cap" style="left:${X(x.end)}"></i>`}</div>
-        <div class="lt-out${over ? ' slow' : ''}"><b>${over ? (x.end ? cap.getFullYear() + '+' : '—') : monYr(x.end)}</b><small>${over ? 'pace too slow to project' : m <= 0 ? 'any day now' : 'in ' + m + ' mo'}${x.assumed ? ` · at ${V}/mo` : ''}</small></div></div>`;
+      return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${occC}${paceC}
+        <td class="lt-cell">${todayL}${segL('done', x.start || now, now)}${segL('todo' + (over ? ' fade' : ''), now, over ? cap : x.end)}</td>
+        <td class="lt-hit${over ? ' slow' : ''}"><b>${over ? (x.end ? cap.getFullYear() + '+' : '—') : monYr(x.end)}</b><small>${over ? 'pace too slow' : inMo(x.end)}</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
     };
-    const projSw = `<div class="lt-proj" role="group" aria-label="Project at"><span>Project at</span><button type="button" data-lp="own" class="${proj === 'own' ? 'on' : ''}">Each property's pace</button><button type="button" data-lp="v" class="${proj === 'v' ? 'on' : ''}">${V}/mo for all</button></div>`;
-    const tl = `<div class="lt">
-      <div class="lt-top">${projSw}<div class="lt-key"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease, to 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}</div></div>
-      <div class="lt-row lt-axis"><div class="lt-n"></div><div class="lt-track">${ticks.filter((d) => Math.abs(XP(d) - XP(now)) > 4).map((d) => `<span style="left:${X(d)}">${tickL(d)}</span>`).join('')}<span class="lt-tlab" style="left:${X(now)}">Today</span></div><div class="lt-out"><small>Hits 95%</small></div></div>
-      ${R1.map(row).join('')}${R2.length ? `<div class="lt-grp">Under construction · leases up from delivery at ${V}/mo</div>` + R2.map(row).join('') : ''}
-    </div>`;
-    const rows = cur.map(({ p, l, atV }) => `<tr data-pid="${E(p.id)}"${UI.upd === String(p.id) ? ' class="csx-open"' : ''}>${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(l.d)}</td><td class="num">${pct(l.o)}${l.o != null ? `<span class="csx-bar1"><i style="width:${Math.min(100, l.o)}%"></i></span>` : ''}</td><td class="num csx-k">${l.v ? l.v.toFixed(1) : '—'}</td><td><b>${l.done ? '<span class="csx-ok">Stabilized</span>' : atV ? monYr(atV) : '—'}</b></td><td class="csx-k2">${l.done ? '' : l.stab ? monYr(l.stab) : '—'}</td><td class="num">${money(p.avgAskingSF)}</td>${wksCell(p)}${updCell(p)}<td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}</tr>${UI.upd === String(p.id) ? updForm(p, 'lease', 12) : ''}`).join('')
-      + (fut.length ? `<tr class="csx-grp"><td colspan="12">Under construction · leasing from estimated delivery at ${V}/mo</td></tr>` + fut.map(({ p, start, atV }) => `<tr data-pid="${E(p.id)}" class="csx-fut">${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td><td>${monYr(start)} <small>est.</small></td><td class="num">—</td><td class="num">—</td><td><b>${monYr(atV)}</b></td><td>—</td><td class="num">—</td><td class="num">—</td>${updCell(p)}<td></td><td></td></tr>`).join('') : '');
-    const velSel = `<label class="csx-velsel">Assumed pace <select class="csx-in csx-vel">${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${v === V ? ' selected' : ''}>${v} leases/mo</option>`).join('')}</select></label>`;
-    const allV = withPipe && fut.length ? [cur.map((x) => (x.l.done ? null : x.atV)), fut.map((x) => x.atV)].flat().filter(Boolean).sort((a, b) => b - a)[0] : null;
-    const line = withPipe && fut.length ? sumLine([[intC(uNow), 'units leasing now'], [intC(uNext), `units under construction (${fut.length})`], [allV ? monYr(allV) : '—', `all supply at 95% at ${V}/mo`]]) : sumLine([[intC(uNow), 'units leasing now' + (uNow ? ` · ${((leased / uNow) * 100).toFixed(0)}% occupied` : '')], [vNow ? vNow.toFixed(0) : '—', 'leases/mo now'], [lastV ? monYr(lastV) : '—', `all at 95% at ${V}/mo`], [lastOwn ? monYr(lastOwn) : '—', 'at current pace']]);
-    return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, line, null, `<div class="csx-luctl">${ucN ? modeSw : ''}${velSel}</div>`)}
-      ${tl}
-      <div class="table-scroll"><table class="csx-table csx-dense csx-fixed csx-even">${colg([20, 8, 8, 8, 8, 8, 8, 8, 8, 8, '40px', '32px'])}<thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th>Leasing since</th><th class="num">Occ.</th><th class="num">Leases/mo</th><th>95% at ${V}/mo</th><th>Current pace</th><th class="num">Asking $/SF</th><th class="num">Wks free</th><th>Updated</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    const paceSel = `<label class="csx-velsel">Project with <select class="csx-in csx-pace"><option value="own"${own ? ' selected' : ''}>Each property's own pace</option>${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${!own && v === Vset ? ' selected' : ''}>${v} leases/mo for all</option>`).join('')}</select></label>`;
+    const uNext = fut.reduce((a, x) => a + (x.p.units || 0), 0);
+    const stats = sumLine([
+      [intC(uNow), `units leasing up · ${cur.length} ${cur.length === 1 ? 'property' : 'properties'}`],
+      [uNow ? Math.round((leasedN / uNow) * 100) + '%' : '—', 'leased'],
+      [avgPace ? avgPace.toFixed(1) : '—', `leases/mo avg per property${pctMo ? ` · ${pctMo.toFixed(1)}% of units` : ''}`],
+      ...(withPipe && fut.length ? [[intC(uNext), `units under construction · ${fut.length}`]] : []),
+      [lastEnd ? monYr(lastEnd) : '—', `all at 95%${own ? '' : ` at ${Vset}/mo`}`],
+    ]);
+    const note = own ? `Each property projected at its own average pace since leasing began${R2.length ? `; under construction at the set average (${ucPace.toFixed(1)}/mo) from delivery` : ''}.` : `Every property projected at ${Vset} leases/mo from today${R2.length ? ' (under construction from delivery)' : ''}.`;
+    const axis = `${ticks.filter((d) => Math.abs(XP(d) - XP(now)) > 4).map((d) => `<span style="left:${X(d)}">${d.getMonth() === 0 ? `<b>${d.getFullYear()}</b>` : MON[d.getMonth()]}</span>`).join('')}<span class="lt-tlab" style="left:${X(now)}">Today</span>`;
+    return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, stats, null, `<div class="csx-luctl">${ucN ? modeSw : ''}${paceSel}</div>`)}
+      <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg([19, 6, 9, 7, 41, 10, '40px', '32px'])}
+        <thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th class="num">Leased</th><th class="num" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th>Hits 95%</th><th></th><th></th></tr></thead>
+        <tbody>${R1.map(row).join('')}${R2.length ? `<tr class="csx-grp"><td colspan="8">Under construction</td></tr>` + R2.map(row).join('') : ''}</tbody></table></div>
+      <div class="lt-foot"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease, to 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}<em>${note}</em></div></section>`;
   }
   // rent comps sort: newest delivery first unless a header is clicked
   const RC_COLS = [['name', 'Property', 'csx-pc', (p) => (p.name || '').toLowerCase()], ['owner', 'Owner', 'csx-o', (p) => (p.owner || '').toLowerCase()], ['style', 'Type', '', (p) => p.style || ''],
@@ -1490,9 +1490,9 @@
     $$('.csx-sec-ex th.csx-sortable').forEach((th) => (th.onclick = () => { const k = th.dataset.sk, st = UI.rcSort || { k: 'built', d: -1 };
       UI.rcSort = st.k === k ? { k, d: -st.d } : { k, d: ['name', 'owner', 'style'].includes(k) ? 1 : -1 }; render(); }));
     wireSales(cs, membersOf(cs));
-    document.querySelectorAll('.lt-proj [data-lp]').forEach((bt) => { bt.onclick = () => { UI.luProj = bt.dataset.lp; render(); }; });
     document.querySelectorAll('.csx-lumode [data-lu]').forEach((bt) => { bt.onclick = () => { UI.luPipe = bt.dataset.lu === '1'; render(); }; });
     const vs = $('.csx-vel'); if (vs) vs.onchange = () => { cs.settings = { ...(cs.settings || {}), vel: +vs.value }; touch(cs); render(); };
+    const ps = $('.csx-pace'); if (ps) ps.onchange = () => { cs.settings = ps.value === 'own' ? { ...(cs.settings || {}), paceMode: 'own' } : { ...(cs.settings || {}), paceMode: 'fixed', vel: +ps.value }; touch(cs); render(); };
     const sd = $('.csx-stl'); if (sd) sd.ontoggle = () => { UI.stalledOpen = sd.open; };
     const prd = $('.csx-prop'); if (prd) prd.ontoggle = () => { UI.propOpen = prd.open; };
     const smy = $('.csx-smyrs'); if (smy) smy.ontoggle = () => { UI.smYrs = smy.open; };
