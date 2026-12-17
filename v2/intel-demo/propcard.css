@@ -730,3 +730,11 @@ body:has(.panel.map-fullscreen) header.wb-nav { display: none !important; }
 #modal-content .luc-key i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 #modal-content .luc-key i.fix { background: #432890; }
 #modal-content .luc-key i.own { background: #C99A2E; }
+
+/* Dec 17: location editor on the property card */
+.wb-locedit { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.wb-locbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wb-locq { flex: 1 1 320px; height: 36px; border: 1px solid #dcd8e6; border-radius: 8px; padding: 0 12px; font: 400 13.5px Aptos, sans-serif; }
+.wb-locgo { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #432890; color: #fff; font: 600 13px Aptos, sans-serif; cursor: pointer; }
+.wb-locgo:disabled { opacity: .6; }
+.wb-locll { font-size: 12px; color: #77718e; }

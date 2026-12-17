@@ -12469,7 +12469,14 @@ function renderModal() {
 
       ${editing ? '' : buildSaleCompsSection(p)}
 
-      ${editing ? '' : `
+      ${editing ? `
+        <div class="detail-section-title">Location <span class="edit-opt">search an address or drag the pin</span></div>
+        <div class="wb-locedit">
+          <div class="wb-locbar"><input type="text" class="wb-locq" value="${escapeHTML([p.address, p.city, wbStateAbbr()].filter(Boolean).join(', '))}" aria-label="Address to find"><button type="button" class="wb-locgo">Find</button><span class="wb-locll">${p.lat != null ? (+p.lat).toFixed(5) + ', ' + (+p.lng).toFixed(5) : 'No location yet'}</span></div>
+          <div id="prop-edit-map" style="height:320px;width:100%;border-radius:8px;position:relative;background:#e8e4dc;"></div>
+          <input type="hidden" class="edit-input" data-field="lat" data-type="number" value="${p.lat != null ? p.lat : ''}">
+          <input type="hidden" class="edit-input" data-field="lng" data-type="number" value="${p.lng != null ? p.lng : ''}">
+        </div>` : `
         <div class="detail-section-title">Location</div>
         <div id="prop-modal-map" style="height:320px;width:100%;background:#e8e4dc;border-radius:3px;position:relative;">
           <div id="prop-modal-map-status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Inter Tight',sans-serif;font-size:12.5px;color:var(--ink-3);letter-spacing:0.12em;text-transform:uppercase;">Locating…</div>
@@ -12479,7 +12486,7 @@ function renderModal() {
   `;
 
   if (window.wbPropLayout) window.wbPropLayout(p);   // quick summary in the modal / two columns on the full page (propage.js)
-  if (editing) { wbMixWire(p); if (window.wbCostarPasteWire) window.wbCostarPasteWire(p); }
+  if (editing) { wbMixWire(p); if (window.wbCostarPasteWire) window.wbCostarPasteWire(p); setTimeout(() => wbLocEditWire(p), 100); }
   else if (window.wbWebFill) window.wbWebFill(p);   // website tracking (webtrack.js)
   if (!editing && window.wbNotesFill) { const nh = document.querySelector('#modal-content .wb-notes'); if (nh) window.wbNotesFill(nh.dataset.pid, p); }   // hand-added history events (notes.js)
   // Initialize the embedded property location map (only in view mode)
@@ -12751,6 +12758,29 @@ function buildSaleCompsSection(p) {
   `;
 }
 
+// Dec 17: edit a property's location: search an address (OpenStreetMap) or drag the pin; saves lat/lng as overrides
+function wbStateAbbr() { return ({ denver: 'CO', phoenix: 'AZ', dfw: 'TX', dallas: 'TX', austin: 'TX', houston: 'TX', portland: 'OR', 'fort-lauderdale': 'FL' })[String(typeof ACTIVE_MARKET !== 'undefined' ? ACTIVE_MARKET : '').toLowerCase()] || ''; }
+function wbLocEditWire(p) {
+  const el = document.getElementById('prop-edit-map'); if (!el || el.__lmap || typeof L === 'undefined') return;
+  const box = el.closest('.wb-locedit'), la = box.querySelector('[data-field="lat"]'), ln = box.querySelector('[data-field="lng"]'), lbl = box.querySelector('.wb-locll'), q = box.querySelector('.wb-locq'), go = box.querySelector('.wb-locgo');
+  const start = p.lat != null && p.lng != null ? [+p.lat, +p.lng] : [39.74, -104.99];
+  const map = L.map(el, { center: start, zoom: p.lat != null ? 16 : 10 }); el.__lmap = map;
+  const street = wbStreetLayer(), sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+  street.addTo(map); L.control.layers({ Street: street, Satellite: sat }, null, { position: 'topright', collapsed: false }).addTo(map);
+  const mk = L.marker(start, { draggable: true, title: 'Drag to the right spot' }).addTo(map);
+  const set = (ll, zoom) => { mk.setLatLng(ll); la.value = (+ll[0]).toFixed(6); ln.value = (+ll[1]).toFixed(6); lbl.textContent = (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5) + ' · moved, save to keep'; if (zoom) map.setView(ll, zoom); };
+  mk.on('dragend', () => { const ll = mk.getLatLng(); set([ll.lat, ll.lng]); });
+  map.on('click', (e) => set([e.latlng.lat, e.latlng.lng]));
+  const find = async () => {
+    const t = q.value.trim(); if (!t) return; go.disabled = true; lbl.textContent = 'Searching…';
+    try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(t)); const a = r.ok ? await r.json() : []; if (a && a.length) set([+a[0].lat, +a[0].lon], 17); else lbl.textContent = 'Address not found. Drag the pin instead'; }
+    catch (e) { lbl.textContent = 'Search failed. Drag the pin instead'; }
+    go.disabled = false;
+  };
+  go.onclick = find; q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } };
+  setTimeout(() => map.invalidateSize(), 60);
+}
+
 // Initialize an embedded Leaflet map inside the property modal showing the property's location.
 // Uses the property's stored lat/lng if available; otherwise falls back to geocoding via Nominatim.
 async function initPropertyModalMap(p) {
@@ -12764,7 +12794,7 @@ async function initPropertyModalMap(p) {
     coords = { lat: p.lat, lng: p.lng, precise: true };
   } else {
     // Try Nominatim geocode
-    const fullAddr = [p.address, p.city, 'AZ'].filter(Boolean).join(', ');
+    const fullAddr = [p.address, p.city, wbStateAbbr()].filter(Boolean).join(', ');
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(fullAddr)}&limit=1`;
       const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
