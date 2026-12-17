@@ -652,7 +652,7 @@
       const over = !x.end || x.end > cap;
       return tr(`${nameCell(p, E(p.style || ''))}<td class="num">${intC(p.units)}</td>${dvC}${occC}${paceC}
         <td class="lt-cell">${todayL}${segL('done', x.start || now, now)}${segL('todo' + (over ? ' fade' : ''), now, over ? cap : x.end)}${over ? '' : `<i class="lt-end" style="left:${X(x.end)}"></i>`}</td>
-        <td class="lt-hit${over ? ' slow' : ''}"><b>${over ? (x.end ? cap.getFullYear() + '+' : '—') : monYr(x.end)}</b><small>${over ? 'pace too slow' : inMo(x.end)}</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
+        <td class="lt-hit${over ? ' slow' : ''}"><b>${over ? (x.end ? cap.getFullYear() + '+' : '—') : monYr(x.end)}</b><small>${l.o == null ? 'needs occupancy' : over ? 'pace too slow' : inMo(x.end)}</small></td><td class="csx-ub">${updBtn(p)}</td>${rmCell(p)}`);
     };
     const paceSel = `<label class="lt-pill"><span>Pace</span><select class="csx-pace"><option value="own"${own ? ' selected' : ''}>Each property's own${avgPace ? ` (avg ${avgPace.toFixed(1)}/mo)` : ''}</option>${[10, 15, 20, 25, 30, 35, 40].map((v) => `<option value="${v}"${!own && v === Vset ? ' selected' : ''}>${v} leases/mo, all properties</option>`).join('')}</select></label>`;
     const uNext = fut.reduce((a, x) => a + (x.p.units || 0), 0);
