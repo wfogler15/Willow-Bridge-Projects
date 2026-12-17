@@ -55,7 +55,7 @@
   const nowYear = () => new Date().getFullYear();
   // Today's rent for feasibility. RealPage decides WHICH properties are in the submarket (its own property list,
   // linked to the dashboard by CoStar ID); the dashboard supplies their rents (CoStar plus any hand edits).
-  // Comps: built in the last 10 years, 50+ units, existing or leasing up, unit-weighted effective rent per SF.
+  // Comps: built in the last 10 years, 50+ units, existing or leasing up, unit-weighted ASKING rent per SF (Will, Dec 17: asking, not effective).
   // Same product as the toggle when there are 3+; otherwise all newer product. RealPage Class A is the last resort.
   function srcTag(d) {
     const s = d.rentSrc || {};
@@ -71,12 +71,12 @@
     // last 10 years, average unit 600 SF+ (unknown stays in), and 100+ units
     const sfOf = (p) => p.avgUnitSF || ((p.avgAskingUnit && p.avgAskingSF) ? p.avgAskingUnit / p.avgAskingSF : null);
     const pool = linked.filter((p) => p.status === 'Existing' && (p.class === 'A' || p.class === 'B') && (p.yearBuilt || 0) >= minYr
-      && (p.units || 0) >= 100 && !(sfOf(p) != null && sfOf(p) < 600) && p.avgEffectiveSF > 0);
+      && (p.units || 0) >= 100 && !(sfOf(p) != null && sfOf(p) < 600) && p.avgAskingSF > 0);
     const same = pool.filter((p) => pt(p) === product);
     const use = same.length >= 3 ? same : pool.length >= 3 ? pool : null;
     if (!use) return null;
     const u = use.reduce((a, p) => a + p.units, 0);
-    return { psf: use.reduce((a, p) => a + p.avgEffectiveSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all', props: use };
+    return { psf: use.reduce((a, p) => a + p.avgAskingSF * p.units, 0) / u, n: use.length, units: u, src: use === same ? 'product' : 'all', props: use };
   }
   function compute() {
     const R = window.WBTargets.score({ trends: (window.__WBD && window.__WBD.RP_FORECAST) || {}, extras: S.extras || {}, required, cfg: S.cfg || {}, delivery: S.cfg.delivery || nowYear() + 3, now: nowYear(), product: S.product || S.cfg.product || 'Garden', rentToday: compsFor });
@@ -201,7 +201,7 @@
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} counts 65%; the 10-year average counts 35%. Each is scored against the whole market.`, `Forecast: ${sc('ocD')}<br>10-yr: ${sc('ocAvg')}`],
       ['sd', 'Net absorption', `Units absorbed minus units delivered, as a share of inventory. Forecast to ${R.delivery} and the last 10 years count 50/50, each scored against the whole market’s figure.`, `Forecast: ${sc('netF')} of inventory<br>10-yr: ${sc('netH')}`],
       ['lu', 'Lease-up pace', 'Occupied units ÷ months since first move-in (RealPage’s date), for each building of 150+ units with a first move-in in the last 3 years, read at 85% occupied or today. The submarket average is blended with 5 buildings’ worth of the metro average, so one or two buildings can’t carry the score. Scored against the metro average.', sc('pp12', ' units/mo')],
-      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted effective rent per SF of institutional product: Class A or B, built in the last 10 years, 100+ units, 600 SF+ average unit (the YOC matrix’s rule) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
+      ['feas', 'Feasibility', `RealPage’s property list sets the comps in each submarket; their rents come from the dashboard (CoStar plus your edits). Today’s rent is the unit-weighted asking rent per SF of institutional product: Class A or B, built in the last 10 years, 100+ units, 600 SF+ average unit (the YOC matrix’s rule) of the product picked at the top; if fewer than 3, all newer product. It’s measured against the rent the YOC matrix needs for ${E(S.product || S.cfg.product || 'Garden')} (same costs and target yield). Rent growth stays on RealPage. The one absolute score: a deal clears or it doesn’t, whatever the market average.`, '30% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
       <p class="tg-howp">Each metric is scored 0–100 against the whole market: matching the market is 50 (feasibility is the exception: clears or not). The five metric scores are weighted, then put on a curve: <b>a submarket that matches the market on everything scores 65</b>, and every point above or below the market moves the score about 0.86 points (so a submarket well ahead of the market lands in the 90s). The curve is fixed, the same in every market, so a weak market doesn’t get 90s by default. Team judgment adds or subtracts up to 10 points after the curve. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
@@ -235,7 +235,7 @@
           ${card('occ', 'Occupancy', pct1(d.ocD), `forecast for ${R.delivery}<br>last 10 yrs avg: ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
           ${card('sd', 'Net absorption', `${net(d.dmF - d.spF)}<small> units</small>`, `forecast ${yrs2(now + 1, R.delivery)}: ${kfmt(d.dmF)} absorbed − ${kfmt(d.spF)} delivered<br>last 10 yrs: ${kfmt(d.dmH)} − ${kfmt(d.spH)} = ${net(d.dmH - d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
           ${card('lu', 'Lease-up pace', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> units/mo</small>` : '—', `occupied units ÷ months since first move-in, ${d.luN || 'no'} lease-up${d.luN === 1 ? '' : 's'} in the last 3 years${nn(d.luRaw) ? `: own average ${d.luRaw.toFixed(1)}, blended with the metro’s ${d.metroPace.toFixed(1)}` : `, so the metro’s ${nn(d.metroPace) ? d.metroPace.toFixed(1) : ''}`}${d.luN && d.luN < 3 ? '. Thin sample: read with care' : ''}`, (d.luB || []).length ? `<div class="tg-lub">${d.luB.slice().sort((a, b) => b.s.localeCompare(a.s)).slice(0, 6).map((b) => `<div><span title="${E(b.nm)}">${E(b.nm)}</span><b>${b.pace.toFixed(1)}</b><em>from ${b.s} · ${b.mo} mo${b.done ? '' : ', leasing'}</em></div>`).join('')}</div>` : '')}
-          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `CoStar comp rent today (${srcTag(d)}) vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Comps today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
+          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)}<small> /SF</small>` : '—', `CoStar asking rent today (${srcTag(d)}) vs ${psf(d.need)} needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Comps today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
         <div class="tg-msec"><h3>Where it is <span class="tg-mut">RealPage submarket boundary · properties by status</span></h3>
           <div id="tg-mmap"></div>
