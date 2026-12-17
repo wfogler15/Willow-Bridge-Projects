@@ -2300,7 +2300,7 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .tg-mhd .tg-bb { background: rgba(255,255,255,.14); color: #fff; }
 .tg-x { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
 .tg-mbody { padding: 20px 24px 26px; display: flex; flex-direction: column; gap: 20px; }
-.tg-mcs5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tg-mcs5 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .tg-mc { background: #fff; border-radius: 12px; padding: 14px 16px 12px; box-shadow: 0 1px 2px rgba(29,18,71,.06); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tg-mch { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #6f6a86; }
 .tg-mcv { font-size: 24px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }

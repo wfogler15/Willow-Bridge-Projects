@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   // our assumptions: rents and the supply/demand balance drive a Class A lease-up the most; feasibility is the go/no-go
-  const DEFAULT_WEIGHTS = { rent: 25, occ: 15, sd: 25, lu: 15, feas: 20 };
+  const DEFAULT_WEIGHTS = { rent: 25, lvl: 15, occ: 15, sd: 25, lu: 5, feas: 15 };
   // fixed scales: a metric at `lo` scores 0, at `hi` scores 100, straight line between (clamped). Same in every market.
   // relative scales: score = 50 + (submarket − market) ÷ band × 50, clamped 0–100. `band` = how far from the market earns 0 or 100.
   const SCALES = {
@@ -22,6 +22,11 @@
     ocAvg: { band: 0.0075, label: '10-yr avg occupancy', fmt: 'pts', rel: true },      // ±0.75 pt
     netF: { band: 0.0075, label: 'Forecast demand − supply', fmt: 'pts', rel: true },  // ±0.75% of inventory
     netH: { band: 0.04, label: '10-yr demand − supply', fmt: 'pts', rel: true },       // ±4% of inventory
+    // demand depth: units absorbed as a share of inventory, compared to the market as a ratio (±60% of the market's rate = 100 / 0)
+    demF: { band: 0.6, label: 'Forecast absorption', fmt: 'pct', rel: 'ratio' },
+    demH: { band: 0.6, label: '10-yr absorption', fmt: 'pct', rel: 'ratio' },
+    // rent level: institutional asking rent per SF vs the metro's (unit-weighted, same comps as feasibility); ±12% = 100 / 0
+    lvl: { band: 0.12, label: 'Asking rent vs market', fmt: 'psf', rel: 'ratio' },
     pp12: { band: 4, label: 'Lease-up velocity', fmt: 'num', rel: true },              // ±4 units/mo vs the metro average
     gap: { lo: -0.3, hi: 0, label: 'Comp rent vs needed', fmt: 'pct' },              // absolute: 30% short → 0, clears → 100
   };
@@ -29,7 +34,7 @@
   const CURVE_MID = 65, CURVE = 30 / 35;   // see the curve note in score()
   const TIERS = { target: 75, watch: 65 };   // score ≥ 75 Target, 65–74 Watch, below Pass
   const PILLARS = [
-    ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Supply vs demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
+    ['rent', 'Rent growth'], ['lvl', 'Rent level'], ['occ', 'Occupancy'], ['sd', 'Demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
   ];
   const nn = (v) => v != null && isFinite(v);
   const lastOf = (a) => { if (!a) return null; for (let i = a.length - 1; i >= 0; i--) if (nn(a[i])) return a[i]; return null; };
@@ -82,6 +87,7 @@
     // weights saved before Dec 17 used supply / demand keys: carry them over (demand → demand vs supply, supply → lease-up)
     let saved = cfg.weights || {};
     if (saved.sd == null && (saved.supply != null || saved.demand != null)) saved = { rent: saved.rent, occ: saved.occ, sd: saved.demand, lu: saved.supply, feas: saved.feas };
+    if (saved.lvl == null) saved = DEFAULT_WEIGHTS;   // saved before Rent level existed: use the new defaults (totals 100)
     const W = {}; PILLARS.forEach(([k]) => { W[k] = nn(+saved[k]) ? +saved[k] : DEFAULT_WEIGHTS[k]; });
     const geos = Object.keys(T).filter((g) => g !== 'Market' && T[g][String(now)] && (!X.zips || !X.zips.geos || X.zips.geos[g] || !Object.keys(X.zips.geos).length));
     const yr = (g, y, k) => { const r = T[g] && T[g][String(y)]; return r && nn(r[k]) ? r[k] : null; };
@@ -130,6 +136,7 @@
         m: {
           fwd, hist, ocD, ocAvg,
           netF: eu ? (dmF - spF) / eu : null, netH: euH ? (dmH - spH) / euH : null,
+          demF: eu ? dmF / eu : null, demH: euH ? dmH / euH : null, lvl: aRent,
           pp12, gap,
         },
         d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, rpRent, rentSrc, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luB, metroPace,
@@ -140,12 +147,16 @@
     const MR = T.Market && T.Market[String(now)] ? rowFor('Market') : null;   // the whole market, same math
     // ranks
     // the market's own value for each input: RealPage's Market row; lease-up uses the metro average pace; fallback = mean of submarkets
+    // the metro's institutional asking rent: unit-weighted across every submarket's comps
+    const compAll = rows.map((r) => r.d.rentSrc).filter((x) => x && x.src !== 'realpage' && nn(x.psf) && x.units);
+    const cU = sum(compAll.map((x) => x.units)), metroRent = cU ? sum(compAll.map((x) => x.psf * x.units)) / cU : null;
     const base = {}; Object.keys(SCALES).forEach((k) => {
-      const mv = k === 'pp12' ? (rows[0] && rows[0].d.metroPace) : MR && MR.m[k];
+      const mv = k === 'pp12' ? (rows[0] && rows[0].d.metroPace) : k === 'lvl' ? metroRent : MR && MR.m[k];
       base[k] = nn(mv) ? mv : mean(rows.map((r) => r.m[k]).filter(nn));
     });
     const P = {}; Object.keys(SCALES).forEach((k) => { const sc = SCALES[k]; P[k] = {}; rows.forEach((r) => { const v = r.m[k];
-      const raw = !nn(v) ? null : sc.rel ? 50 + (v - base[k]) / sc.band * 50 : (v - sc.lo) / (sc.hi - sc.lo) * 100;
+      const raw = !nn(v) ? null : sc.rel === 'ratio' ? (nn(base[k]) && base[k] > 0 ? 50 + (v / base[k] - 1) / sc.band * 50 : null)
+        : sc.rel ? 50 + (v - base[k]) / sc.band * 50 : (v - sc.lo) / (sc.hi - sc.lo) * 100;
       P[k][r.geo] = nn(raw) ? Math.max(0, Math.min(100, raw)) : null; }); });
     const overlay = cfg.overlay || {}, buybox = new Set(cfg.buybox || []);
     rows.forEach((r) => {
@@ -153,7 +164,9 @@
       r.p = {
         rent: blend([[P.fwd[g], 0.7], [P.hist[g], 0.3]]),
         occ: blend([[P.ocD[g], 0.65], [P.ocAvg[g], 0.35]]),
-        sd: blend([[P.netF[g], 0.5], [P.netH[g], 0.5]]),
+        // demand: how much renters absorb (depth) and absorption net of new supply (tightness), forecast and 10-yr, 25% each
+        sd: blend([[P.demF[g], 0.25], [P.demH[g], 0.25], [P.netF[g], 0.25], [P.netH[g], 0.25]]),
+        lvl: P.lvl[g],
         lu: P.pp12[g],
         feas: P.gap[g],
       };
@@ -177,7 +190,7 @@
     rows.forEach((r, i) => { r.rank = i + 1; r.tier = !nn(r.score) ? 'na' : Math.round(r.score) >= TIERS.target ? 'target' : Math.round(r.score) >= TIERS.watch ? 'watch' : 'pass'; });
     const mk = T.Market || {};
     return {
-      rows, weights: W, base, marketRow: MR, anchor, delivery: D, stabilized: D1, now,
+      rows, weights: W, base, marketRow: MR, anchor, metroRent, delivery: D, stabilized: D1, now,
       metro: { eR0: mk[now] && mk[now].eR, eR1: mk[D1] && mk[D1].eR, ocD: mk[D] && mk[D].oc, oc0: mk[now] && mk[now].oc,
         fwd: mk[now] && mk[D1] && mk[now].eR ? Math.pow(mk[D1].eR / mk[now].eR, 1 / (D1 - now)) - 1 : null },
       asOf: { annual: o.annualAsOf || null, asset: X.asset_class && X.asset_class.asOf, pipeline: X.pipeline && X.pipeline.asOf, leaseup: X.leaseup && X.leaseup.asOf, deliveries: X.deliveries && X.deliveries.asOf },
