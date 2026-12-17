@@ -111,7 +111,7 @@
       const projs = PP.filter((p) => p.sm === g);
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
       const lu = LU[g] || {};
-      // lease-up pace: occupied units ÷ months since RealPage's First Move-In date, per building (to 90% occupied, or today if still
+      // lease-up pace: occupied units ÷ months since RealPage's First Move-In date, per building (to 85% occupied, or today if still
       // leasing), buildings with a first move-in in the last 36 months. Submarket = average of its buildings, blended with 5 buildings'
       // worth of the metro average, so one or two buildings can't carry the score.
       const LBs = (X.leaseup && X.leaseup.buildings) || null;

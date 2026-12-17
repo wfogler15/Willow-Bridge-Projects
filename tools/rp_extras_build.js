@@ -24,7 +24,7 @@ const out={};
  for(const p of Object.values(props)){const ab=p.m['Absorption (Units)']||[];let used=false;for(let i=cut;i<months.length;i++){const v=num(ab[i]);if(v==null)continue;const o=by[p.sm]=by[p.sm]||{n:0,s:0,props:0,mo:Array(36).fill(null).map(()=>[0,0])};o.n++;o.s+=v;o.mo[i-cut][0]+=v;o.mo[i-cut][1]++;tot.n++;tot.s+=v;used=true;}if(used)by[p.sm].props++;}
  for(const o of Object.values(by)) o.mo=o.mo.map(([s,n])=>n?+(s/n).toFixed(1):null);
  out.leaseup.bySub=by;out.leaseup.metro=tot;out.leaseup.window=[months[cut],months[months.length-1]];}
-// lease-up pace per building: occupied units ÷ months since RealPage's First Move-In date, read when the building reaches 95% occupied
+// lease-up pace per building: occupied units ÷ months since RealPage's First Move-In date, read when the building reaches 85% occupied
 // (or today, Nov 2026, if it hasn't) using the Monthly Property Performance occupancy. RealPage often starts tracking a building mid lease-up, so the first tracked month is NOT
 // used as the start. Buildings with a first move-in in the last 36 months and 4+ months of leasing.
 {const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Property');const H=r[2];const m0=6;const months=H.slice(m0).map(ser);
@@ -39,7 +39,7 @@ const out={};
   if(MP&&MP.oc){const st=MP.oc.s;const y0=Math.floor(st/100),m0=st%100;ser2=MP.oc.v.map((v,i)=>{const t=y0*12+m0-1+i;return[Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0'),num(v)]}).filter(x=>x[1]!=null&&x[0]>=fm);}
   if(!ser2||!ser2.length)ser2=months.map((mm,i)=>[mm,oc[i]]).filter(x=>x[1]!=null&&x[0]>=fm);
   if(!ser2.length)continue;
-  const hit=ser2.find(x=>x[1]>=0.95);const endP=hit||ser2[ser2.length-1];
+  const hit=ser2.find(x=>x[1]>=0.85);const endP=hit||ser2[ser2.length-1];
   const units=(MP&&MP.units)||tu.filter(v=>v).pop();const mo=mdiff(fm,endP[0])+1;if(!units||mo<4)continue;
   B.push({id:p.id,nm:p.nm,sm:p.sm,u:units,s:fm,e:endP[0],mo,oc:+endP[1].toFixed(3),pace:+(endP[1]*units/mo).toFixed(1),done:!!hit,src:MP&&MP.oc?'monthly':'leaseup'});}
  out.leaseup.buildings=B;out.leaseup.buildingsSince=cutoff;}
