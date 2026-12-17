@@ -3,7 +3,7 @@
      rent  effective rent growth: forecast (today → the year after delivery) and the last 10 years, per year
      occ   occupancy: forecast in the delivery year and the 10-year average
      sd    supply vs demand: units absorbed minus units delivered, as % of inventory, forecast (to delivery) and last 10 years
-     lu    lease-up velocity: units leased per lease-up property per month, last 12 months (RealPage lease-up report)
+     lu    lease-up velocity: units leased per leasing property per month over the last 36 months (each building's months, RealPage lease-up report); thin samples lean toward the metro average
      feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
    Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
    Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 60 Target, 45–59 Watch, below Pass. */
@@ -101,7 +101,12 @@
       const projs = PP.filter((p) => p.sm === g);
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
       const lu = LU[g] || {};
-      const pp12 = lu.pp ? mean(lu.pp.slice(-12)) : null, luProps = lu.np ? lastOf(lu.np) : null;
+      // lease-up pace: every leasing building's monthly absorption in the last 36 months; thin samples lean toward the metro average (24 property-months)
+      const LB = (X.leaseup && X.leaseup.bySub) || null, LM = X.leaseup && X.leaseup.metro;
+      const lb = LB && LB[g], metroPace = LM && LM.n ? LM.s / LM.n : null, K = 24;
+      const luRaw = lb && lb.n ? lb.s / lb.n : null;
+      const pp12 = LB ? (lb && lb.n ? (lb.s + (nn(metroPace) ? K * metroPace : 0)) / (lb.n + (nn(metroPace) ? K : 0)) : null) : (lu.pp ? mean(lu.pp.slice(-12)) : null);
+      const luProps = LB ? (lb ? lb.props : 0) : (lu.np ? lastOf(lu.np) : null), luN = lb ? lb.n : 0;
       const built = projs.filter((p) => !/pre-planned/i.test(p.st || ''));
       const product = productFor(built.length ? built : projs);
       const need = o.required ? o.required(product) : null;
@@ -113,7 +118,7 @@
           netF: eu ? (dmF - spF) / eu : null, netH: euH ? (dmH - spH) / euH : null,
           pp12, gap,
         },
-        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps,
+        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps, luN, luRaw, luMo: lb ? lb.mo : null,
           clears: nn(gap) ? gap >= 0 : null, projects: projs.length, D, D1, now, h0: h0 + 1, h1 },
       };
     });

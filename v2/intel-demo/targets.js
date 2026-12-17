@@ -72,7 +72,7 @@
       `<b>${sgn(m.fwd)}<small>/yr</small></b><span>10-yr ${sgn(m.hist)}/yr</span>`,
       `<b>${pct1(d.ocD)}</b><span>10-yr avg ${pct1(d.ocAvg)}</span>`,
       `<b class="${sdF >= 0 ? 'tg-pos' : 'tg-neg'}">${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}</b><span>10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}</span>`,
-      nn(d.pp12) ? `<b>${d.pp12.toFixed(1)}<small> /mo</small></b><span>per property${nn(d.luProps) ? ` · ${d.luProps} leasing` : ''}</span>` : '<b class="tg-mut">—</b><span>no lease-ups</span>',
+      nn(d.pp12) ? `<b>${d.pp12.toFixed(1)}<small> /mo</small></b><span>${d.luProps ? `${d.luProps} lease-up${d.luProps === 1 ? '' : 's'}, 3 yrs` : 'no recent lease-ups'}</span>` : '<b class="tg-mut">—</b><span>no lease-ups</span>',
       nn(d.aRent) ? `<b class="${d.clears ? 'tg-pos' : 'tg-neg'}">${psf(d.aRent)} <small>vs</small> ${psf(d.need)}</b><span>${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : '—'} · ${E(r.product)}</span>` : '<b class="tg-mut">—</b><span>no Class A rent</span>',
     ];
   }
@@ -126,7 +126,7 @@
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
     const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
-    const H = [['rent', 'Rent growth', `forecast to ${R.stabilized} · 10-yr`], ['occ', 'Occupancy', `${R.delivery} · 10-yr avg`], ['sd', 'Demand vs supply', `${yrs2(now + 1, R.delivery)} units · 10-yr`], ['lu', 'Lease-up velocity', 'leases / property / mo, 12 mo'], ['feas', 'Feasibility', 'Class A rent vs needed, /SF']];
+    const H = [['rent', 'Rent growth', `forecast to ${R.stabilized} · 10-yr`], ['occ', 'Occupancy', `${R.delivery} · 10-yr avg`], ['sd', 'Demand vs supply', `${yrs2(now + 1, R.delivery)} units · 10-yr`], ['lu', 'Lease-up velocity', 'leases / property / mo, 3 yrs'], ['feas', 'Feasibility', 'Class A rent vs needed, /SF']];
     view.innerHTML = `
       ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
       <section class="tg-sec">
@@ -162,7 +162,7 @@
       ['rent', 'Rent growth', `Forecast effective rent growth to ${R.stabilized} (60%) and the last 10 years (40%).`, `forecast ${sc('fwd')}/yr · 10-yr ${sc('hist')}/yr`],
       ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} (60%) and the 10-year average (40%).`, `${sc('ocD')}`],
       ['sd', 'Demand vs supply', `Units absorbed minus units delivered as a share of inventory: forecast to ${R.delivery} (60%) and the last 10 years (40%).`, `forecast ${sc('netF')} of inventory · 10-yr ${sc('netH')}`],
-      ['lu', 'Lease-up velocity', 'Leases per lease-up property per month over the last 12 months (RealPage lease-up report).', `${sc('pp12')} per month`],
+      ['lu', 'Lease-up velocity', 'Units leased per month at each building while it was leasing up, over the last 3 years (RealPage lease-up report). A submarket with few lease-ups leans toward the metro average.', `${sc('pp12')} per month`],
       ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product built there (same costs and target yield as the matrix).', `${sc('gap')} (25% short → 0, clears → 100)`],
     ];
     return `<div class="tg-how">
@@ -182,7 +182,6 @@
     if (!m) { m = document.createElement('div'); m.id = 'tg-modal'; m.className = 'tg-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m) closeModal(); }); }
     const d = r.d, T = (window.__WBD.RP_FORECAST || {})[g] || {}, ed = canEdit(), now = R.now;
     const ser = (k, a, b) => { const o = []; for (let y = a; y <= b; y++) o.push([y, T[y] ? T[y][k] : null]); return o; };
-    const lu = (S.extras.leaseup && S.extras.leaseup.geos && S.extras.leaseup.geos[g]) || {}, lm = (S.extras.leaseup && S.extras.leaseup.months) || [];
     const props = propsIn(g).sort((a, b) => (b.yearBuilt || 0) - (a.yearBuilt || 0) || (b.units || 0) - (a.units || 0));
     const projs = ((S.extras.pipeline && S.extras.pipeline.projects) || []).filter((p) => p.sm === g && !/pre-planned/i.test(p.st || '')).sort((a, b) => (b.u || 0) - (a.u || 0));
     const card = (k, title, big, sub, chart) => `<div class="tg-mc"><div class="tg-mch"><span>${title}</span>${dot(r.p[k])}</div><div class="tg-mcv">${big}</div><div class="tg-mcs">${sub}</div>${chart || ''}</div>`;
@@ -196,7 +195,7 @@
           ${card('rent', 'Rent growth', `${sgn(r.m.fwd)}<small>/yr</small>`, `forecast to ${R.stabilized} · 10-yr ${sgn(r.m.hist)}/yr`, lineChart([{ pts: ser('eR', now - 10, now), c: '#1D1247' }, { pts: ser('eR', now, R.stabilized), c: '#432890', dash: 1 }], { split: now, l0: now - 10, l1: R.stabilized }))}
           ${card('occ', 'Occupancy', pct1(d.ocD), `in ${R.delivery} · 10-yr avg ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
           ${card('sd', 'Demand vs supply', `${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}`, `units absorbed vs delivered ${yrs2(now + 1, R.delivery)} · 10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
-          ${card('lu', 'Lease-up velocity', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> /mo</small>` : '—', `leases per property per month, last 12 months${nn(d.luProps) ? ` · ${d.luProps} leasing now` : ''}`, lu.pp ? lineChart([{ pts: lu.pp.map((v, i) => [i, v]), c: '#432890' }], { l0: lm[0], l1: lm[lm.length - 1] }) : '')}
+          ${card('lu', 'Lease-up velocity', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> /mo</small>` : '—', `units leased per building per month, last 3 years · ${d.luProps || 0} lease-ups, ${d.luN || 0} building-months${nn(d.luRaw) && Math.abs(d.luRaw - d.pp12) > 0.3 ? ` (own figure ${d.luRaw.toFixed(1)}, blended toward the metro)` : ''}`, d.luMo && d.luMo.filter((v) => v != null).length > 2 ? lineChart([{ pts: d.luMo.map((v, i) => [i, v]), c: '#432890' }], { l0: (S.extras.leaseup.window || [])[0], l1: (S.extras.leaseup.window || [])[1] }) : '')}
           ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)} <small>vs</small> ${psf(d.need)}` : '—', `Class A effective rent today vs needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
         <div class="tg-msec"><h3>Properties in ${E(g)} <span class="tg-ct">${props.length}</span></h3>

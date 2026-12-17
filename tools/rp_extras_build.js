@@ -15,6 +15,13 @@ const out={};
  const M={'Total Properties':'np','Total Units':'u','Total Units Under Construction':'uc','Occupancy Based on Total Units':'oc','Absorption (Units)':'ab','Absorption (Units) Per Property Per Month':'pp','Effective RPSF':'eS','Effective Rent':'eR','Concession (% of Asking Rent)':'cR','Concession ($)':'cD'};
  const geos={};for(const x of r.slice(3)){const k=M[x[2]];if(!k)continue;const g=x[1]||'Market';(geos[g]=geos[g]||{})[k]=x.slice(3+s0).map(num);}
  out.leaseup={months:months.slice(s0),geos,asOf:String(r[1][0]).replace(/^Data as of\s*/,'')};}
+// lease-up pace from each building's own months (property sheet): average units leased per leasing property per month, last 36 months
+{const r=rd('1a9e8e17-Lease-Up_Performance__Denver-Aurora-Centennial__CO.xlsx','Property');const H=r[2];const m0=6;const months=H.slice(m0).map(ser);const cut=months.length-36;
+ const props={};for(const x of r.slice(3)){if(!x[0])continue;const p=props[x[0]]=props[x[0]]||{nm:x[1],sm:x[3],m:{}};p.m[x[5]]=x.slice(m0);}
+ const by={};const tot={n:0,s:0};
+ for(const p of Object.values(props)){const ab=p.m['Absorption (Units)']||[];let used=false;for(let i=cut;i<months.length;i++){const v=num(ab[i]);if(v==null)continue;const o=by[p.sm]=by[p.sm]||{n:0,s:0,props:0,mo:Array(36).fill(null).map(()=>[0,0])};o.n++;o.s+=v;o.mo[i-cut][0]+=v;o.mo[i-cut][1]++;tot.n++;tot.s+=v;used=true;}if(used)by[p.sm].props++;}
+ for(const o of Object.values(by)) o.mo=o.mo.map(([s,n])=>n?+(s/n).toFixed(1):null);
+ out.leaseup.bySub=by;out.leaseup.metro=tot;out.leaseup.window=[months[cut],months[months.length-1]];}
 // deliveries summary
 {const r=rd('bf6c0ea2-Pipeline_Deliveries__Denver-Aurora-Centennial__CO.xlsx','Delivery Summary');const H=r[2].map(h=>String(h).replace(/\n/g,' '));const qs=H.slice(3).filter(h=>/^\dQ\d\d$/.test(h));const ys=H.slice(3).filter(h=>/^\d{4}$/.test(h));const geos={};
  for(const x of r.slice(3)){if(!x[2])continue;geos[x[2]]={q:qs.map(q=>num(x[H.indexOf(q)])||0),y:Object.fromEntries(ys.map(y=>[y,num(x[H.indexOf(y)])||0]))};}
