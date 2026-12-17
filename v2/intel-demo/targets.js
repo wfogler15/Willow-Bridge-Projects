@@ -129,6 +129,34 @@
     const rpIds = new Set(Object.values(window.__WBD.RP_PROPERTIES || {}).filter((x) => x.sm === g && x.cId).map((x) => String(x.cId)));
     return all.filter((p) => rpIds.has(String(p.id)));
   }
+  // Modal property list. Default: the feasibility comps (exactly the buildings whose asking rents set the submarket's rent).
+  // "All properties" opens every property RealPage's zips place here, filterable by status.
+  const STATS = ['Existing', 'Lease-up', 'Under construction', 'Proposed'];
+  function propSection(r, props) {
+    const src = r.d.rentSrc || {}, comps = (src.props || []).slice().sort((a, b) => (b.yearBuilt || 0) - (a.yearBuilt || 0) || (b.units || 0) - (a.units || 0));
+    const view = S.pview || 'comps', st = S.pstat || 'all';
+    const counts = {}; props.forEach((p) => { const k = phaseLbl(p); counts[k] = (counts[k] || 0) + 1; });
+    let list = view === 'comps' ? comps : props;
+    if (view === 'all' && st !== 'all') list = list.filter((p) => phaseLbl(p) === st);
+    const seg = (v, label, n) => `<button type="button" class="tg-seg${view === v ? ' on' : ''}" data-pv="${v}">${label} <span>${n}</span></button>`;
+    const chip = (v, label, n) => `<button type="button" class="tg-chip${st === v ? ' on' : ''}" data-ps="${v}"${n ? '' : ' disabled'}>${label} <span>${n}</span></button>`;
+    const compNote = view === 'comps' ? `<div class="tg-mut tg-pnote">${src.src === 'realpage' || !comps.length ? 'No institutional comps here, so feasibility uses RealPage’s Class A rent.' : `The ${comps.length} buildings that set today’s rent (${psf(src.psf)}/SF asking, unit-weighted): Class A or B, built ${nowYear() - 10}+, 100+ units, 600 SF+ units, ${src.src === 'product' ? E(S.product || S.cfg.product || 'Garden') + ' only' : 'all product (fewer than 3 ' + E(S.product || S.cfg.product || 'Garden') + ')'}.`}</div>` : '';
+    return `<div class="tg-phead"><h3>Properties in ${E(r.geo)}</h3>
+        <div class="tg-segs">${seg('comps', 'Feasibility comps', comps.length)}${seg('all', 'All properties', props.length)}</div></div>
+      ${view === 'all' ? `<div class="tg-chips">${chip('all', 'All', props.length)}${STATS.map((k) => chip(k, k, counts[k] || 0)).join('')}</div>` : compNote}
+      ${list.length ? `<div class="tg-ptw"><table class="tg-ptab"><thead><tr><th>Property</th><th>Status</th><th class="num">Units</th><th class="num">Built</th><th>Class</th><th class="num">Asking /SF</th><th class="num">Asking /mo</th><th class="num">Effective /SF</th><th class="num">Occupancy</th></tr></thead><tbody>
+        ${list.map((p) => `<tr data-pid="${E(p.id)}"><td><b>${E(p.name || p.address)}</b><span class="tg-sub">${E(p.address || '')}${p.city ? ' · ' + E(p.city) : ''}</span></td><td>${E(phaseLbl(p))}</td><td class="num">${int(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td>${E(p.class || '—')}</td><td class="num"><b>${psf(p.avgAskingSF)}</b></td><td class="num">${nn(p.avgAskingUnit) ? '$' + int(p.avgAskingUnit) : '—'}</td><td class="num">${psf(p.avgEffectiveSF)}</td><td class="num">${p.vacancy != null ? (100 - p.vacancy).toFixed(1) + '%' : '—'}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="tg-mut">None.</div>'}`;
+  }
+  function wireRows(m) {
+    m.querySelectorAll('.tg-ptab tr[data-pid]').forEach((tr) => { tr.onclick = () => { closeModal(); (window.openPropertyPage || window.openDetail)(tr.dataset.pid); }; });
+  }
+  function wireProps(m, r, props) {
+    const sec = m.querySelector('#tg-psec'); if (!sec) return;
+    const redraw = () => { sec.innerHTML = propSection(r, props); wireRows(sec); wireProps(m, r, props); };
+    sec.querySelectorAll('[data-pv]').forEach((b) => { b.onclick = () => { S.pview = b.dataset.pv; if (S.pview === 'comps') S.pstat = 'all'; redraw(); }; });
+    sec.querySelectorAll('[data-ps]').forEach((b) => { b.onclick = () => { S.pstat = b.dataset.ps; redraw(); }; });
+  }
   function phaseLbl(p) {
     if (p.status !== 'Existing') return /plan|propos/i.test(p.pipelineStage || p.costarStatus || '') ? 'Proposed' : 'Under construction';
     try { if (typeof wbIsLeaseUp === 'function' && wbIsLeaseUp(p)) return 'Lease-up'; } catch (e) { /* */ }
@@ -241,11 +269,7 @@
           <div id="tg-mmap"></div>
           <div class="tg-key tg-mkey"><span><i style="background:#1D1247"></i>Existing</span><span><i style="background:#432890"></i>Lease-up</span><span><i style="background:#C99A2E"></i>Under construction</span><span><i style="background:#e9cf8f"></i>Proposed</span><span><i class="ln"></i>Other submarkets</span></div>
         </div>
-        <div class="tg-msec"><h3>Properties in ${E(g)} <span class="tg-ct">${props.length}</span></h3>
-          ${props.length ? `<div class="tg-ptw"><table class="tg-ptab"><thead><tr><th>Property</th><th>Status</th><th class="num">Units</th><th class="num">Built</th><th>Class</th><th class="num">Asking /SF</th><th class="num">Effective /SF</th><th class="num">Occupancy</th></tr></thead><tbody>
-            ${props.map((p) => `<tr data-pid="${E(p.id)}"><td><b>${E(p.name || p.address)}</b><span class="tg-sub">${E(p.address || '')}${p.city ? ' · ' + E(p.city) : ''}</span></td><td>${E(phaseLbl(p))}</td><td class="num">${int(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td>${E(p.class || '—')}</td><td class="num">${psf(p.avgAskingSF)}</td><td class="num">${psf(p.avgEffectiveSF)}</td><td class="num">${p.vacancy != null ? (100 - p.vacancy).toFixed(1) + '%' : '—'}</td></tr>`).join('')}
-            </tbody></table></div>` : '<div class="tg-mut">No properties mapped to this submarket.</div>'}
-        </div>
+        <div class="tg-msec" id="tg-psec">${propSection(r, props)}</div>
         <div class="tg-msec"><h3>Pipeline (RealPage) <span class="tg-ct">${projs.length}</span></h3>
           ${projs.length ? `<table class="tg-ptab"><thead><tr><th>Project</th><th>Status</th><th class="num">Units</th><th>Developer</th><th>Finish</th></tr></thead><tbody>${projs.map((p) => `<tr><td><b>${E(p.nm || p.ad)}</b><span class="tg-sub">${E(p.ad || '')}${p.ci ? ' · ' + E(p.ci) : ''}</span></td><td>${E(p.st)}</td><td class="num">${int(p.u)}</td><td>${E(p.dv || '—')}</td><td>${E(p.cf || '—')}</td></tr>`).join('')}</tbody></table>` : '<div class="tg-mut">Nothing under construction or planned.</div>'}
         </div>
@@ -261,7 +285,7 @@
     m.classList.add('on');
     drawModalMap(g, props);
     m.querySelector('.tg-x').onclick = closeModal;
-    m.querySelectorAll('.tg-ptab tr[data-pid]').forEach((tr) => { tr.onclick = () => { closeModal(); (window.openPropertyPage || window.openDetail)(tr.dataset.pid); }; });
+    wireRows(m); wireProps(m, r, props);
     const ts = m.querySelector('.tg-tsave'); if (ts) ts.onclick = async () => {
       const ovv = +m.querySelector('.tg-ov').value, note = m.querySelector('.tg-note').value.trim(), inBB = m.querySelector('.tg-bbx').checked;
       const overlay = Object.assign({}, S.cfg.overlay || {}); if (ovv) overlay[g] = ovv; else delete overlay[g];

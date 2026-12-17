@@ -2370,3 +2370,18 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .tg-mkey { margin-top: 8px; }
 .tg-mkey i { border-radius: 50%; } .tg-mkey i.ln { border-radius: 0; height: 0; border-top: 1.5px dashed #8b86a0; background: none; width: 14px; }
 .tg-mlab2 span { background: #fff; color: #1D1247; border-radius: 50%; box-shadow: 0 1px 3px rgba(29,18,71,.35); text-shadow: none; font-size: 11px; }
+
+/* Targets modal: property list views */
+#tg-psec .tg-phead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+#tg-psec .tg-phead h3 { margin: 0; }
+.tg-segs { display: inline-flex; border: 1px solid #dcd8e6; border-radius: 999px; padding: 3px; background: #fff; }
+.tg-seg { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; font: 600 12.5px var(--x-font); color: #5b5670; cursor: pointer; }
+.tg-seg span { font-weight: 500; color: #9a95ad; margin-left: 4px; }
+.tg-seg.on { background: #432890; color: #fff; }
+.tg-seg.on span { color: #d9d0f5; }
+.tg-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tg-chip { border: 1px solid #dcd8e6; background: #fff; border-radius: 999px; padding: 4px 11px; font: 600 12px var(--x-font); color: #3d3854; cursor: pointer; }
+.tg-chip span { color: #9a95ad; font-weight: 500; margin-left: 3px; }
+.tg-chip.on { border-color: #432890; background: #f1edfb; color: #2a1a66; }
+.tg-chip:disabled { opacity: .4; cursor: default; }
+.tg-pnote { margin: 0 0 10px; font-size: 12.5px; color: #5b5670 !important; }
