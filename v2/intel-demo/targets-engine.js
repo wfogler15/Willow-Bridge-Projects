@@ -6,23 +6,23 @@
      lu    lease-up velocity: occupied units ÷ months since first move-in for each building that started leasing in 2022+ (RealPage lease-up report); few buildings lean toward the metro average
      feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
    Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
-   Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 60 Target, 45–59 Watch, below Pass. */
+   Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 80 Target, 70–79 Watch, below Pass. */
 (function (root) {
   'use strict';
   // our assumptions: rents and the supply/demand balance drive a Class A lease-up the most; feasibility is the go/no-go
   const DEFAULT_WEIGHTS = { rent: 25, occ: 15, sd: 25, lu: 15, feas: 20 };
   // fixed scales: a metric at `lo` scores 0, at `hi` scores 100, straight line between (clamped). Same in every market.
   const SCALES = {
-    fwd: { lo: 0, hi: 0.04, label: 'Forecast rent growth', fmt: 'pct' },          // 0%/yr → 0, 4%/yr → 100
-    hist: { lo: 0, hi: 0.05, label: '10-yr rent growth', fmt: 'pct' },            // 0%/yr → 0, 5%/yr → 100
-    ocD: { lo: 0.92, hi: 0.96, label: 'Occupancy at delivery', fmt: 'pct' },      // 92% → 0, 96% → 100
-    ocAvg: { lo: 0.92, hi: 0.96, label: '10-yr avg occupancy', fmt: 'pct' },
-    netF: { lo: -0.03, hi: 0.01, label: 'Forecast demand − supply', fmt: 'pct' },  // −3% of inventory → 0, +1% → 100
-    netH: { lo: -0.08, hi: 0.02, label: '10-yr demand − supply', fmt: 'pct' },     // −8% → 0, +2% → 100
-    pp12: { lo: 8, hi: 24, label: 'Lease-up velocity', fmt: 'num' },              // 8 units/mo → 0, 24 → 100
-    gap: { lo: -0.25, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },        // 25% short → 0, clears → 100
+    fwd: { lo: 0, hi: 0.03, label: 'Forecast rent growth', fmt: 'pct' },          // 0%/yr → 0, 3%/yr → 100
+    hist: { lo: 0, hi: 0.04, label: '10-yr rent growth', fmt: 'pct' },            // 0%/yr → 0, 4%/yr → 100
+    ocD: { lo: 0.92, hi: 0.95, label: 'Occupancy at delivery', fmt: 'pct' },     // 92% → 0, 95% → 100
+    ocAvg: { lo: 0.92, hi: 0.95, label: '10-yr avg occupancy', fmt: 'pct' },
+    netF: { lo: -0.015, hi: 0.003, label: 'Forecast demand − supply', fmt: 'pct' }, // −1.5% of inventory → 0, +0.3% → 100
+    netH: { lo: -0.06, hi: 0, label: '10-yr demand − supply', fmt: 'pct' },        // −6% → 0, even → 100
+    pp12: { lo: 6, hi: 20, label: 'Lease-up velocity', fmt: 'num' },              // 6 units/mo → 0, 20 → 100
+    gap: { lo: -0.3, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },         // 30% short → 0, clears → 100
   };
-  const TIERS = { target: 60, watch: 45 };   // score ≥ 60 Target, 45–59 Watch, below Pass
+  const TIERS = { target: 80, watch: 70 };   // score ≥ 80 Target, 70–79 Watch, below Pass
   const PILLARS = [
     ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Supply vs demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
   ];

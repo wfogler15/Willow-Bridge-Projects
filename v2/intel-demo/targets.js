@@ -120,7 +120,7 @@
     const targets = R.rows.filter((r) => r.tier === 'target'), ed = canEdit(), now = nowYear();
     const W = R.weights;
     const kpi = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
-    const kpiInner = kpi('Targets', targets.length, ` of ${R.rows.length}`, E(targets.map((r) => r.geo.split('/')[0]).join(', ')) || 'none clear 60')
+    const kpiInner = kpi('Targets', targets.length, ` of ${R.rows.length}`, E(targets.map((r) => r.geo.split('/')[0]).join(', ')) || `none at ${window.WBTargets.TIERS.target}+`)
       + kpi('Delivery year', R.delivery, '', `stabilized ${R.stabilized}`)
       + kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `forecast ${now}–${R.stabilized}`)
       + kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${pct1(R.metro.oc0)} today`)
@@ -148,7 +148,7 @@
             ${cells(r).map((c) => `<td class="tg-m">${c}</td>`).join('')}
             <td class="tg-sc">${tierChip(r.tier)}<b>${nn(r.score) ? r.score.toFixed(0) : '—'}</b></td>
           </tr>`).join('')}</tbody></table></div>
-        <div class="tg-foot"><span><b>Fcst</b> = RealPage forecast · <b>10-yr</b> = the last 10 years of actuals</span><span>${tierChip('target')} 60+</span><span>${tierChip('watch')} 45–59</span><span>${tierChip('pass')} below 45</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
+        <div class="tg-foot"><span><b>Fcst</b> = RealPage forecast · <b>10-yr</b> = the last 10 years of actuals</span><span>${tierChip('target')} ${window.WBTargets.TIERS.target}+</span><span>${tierChip('watch')} ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1}</span><span>${tierChip('pass')} below ${window.WBTargets.TIERS.watch}</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
       </section>
       <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">Color = tier · size = existing units · number = rank</span></div><div id="tg-map"></div></section>`;
     wire(view, R);
@@ -168,7 +168,7 @@
       ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product being built there (same costs and target yield as the matrix).', '25% short = 0 · clears = 100'],
     ];
     return `<div class="tg-how">
-      <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>60 or more is a Target, 45–59 Watch, below 45 Pass.</b></p>
+      <p class="tg-howp">Each metric is scored 0–100 on a fixed scale (the same in every market). A submarket’s score is the weighted average of its five metric scores, plus or minus up to 10 points of team judgment. <b>${window.WBTargets.TIERS.target} or more is a Target, ${window.WBTargets.TIERS.watch}–${window.WBTargets.TIERS.target - 1} Watch, below ${window.WBTargets.TIERS.watch} Pass.</b></p>
       <table class="tg-howt"><thead><tr><th>Metric</th><th>What it measures</th><th>Scoring scale</th><th class="num">Weight</th></tr></thead><tbody>
       ${rows.map(([k, l, what, scale]) => `<tr><td><b>${l}</b></td><td>${what}</td><td>${scale}</td><td class="num"><span class="tg-win"><input type="number" min="0" max="100" step="1" data-w="${k}" value="${W[k]}"${ed ? '' : ' disabled'}>%</span></td></tr>`).join('')}
       <tr class="tg-tot"><td colspan="3">Total</td><td class="num ${tot === 100 ? 'ok' : 'bad'}">${tot}%${tot === 100 ? ' ✓' : ` · needs ${tot < 100 ? 100 - tot + ' more' : tot - 100 + ' less'}`}</td></tr>
