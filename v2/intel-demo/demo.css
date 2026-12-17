@@ -2092,11 +2092,24 @@ tr.csx-pre td small{color:var(--muted,#6b6880);font-size:10px}
 .lt-foot em { font-style: normal; margin-left: auto; color: #8b86a0; }
 @media (max-width: 760px) { .lt-table col:nth-child(5), .lt-table th.lt-axis, .lt-table .lt-cell { display: none; } .lt-foot { display: none; } }
 
-/* Dec 17: section summary lines become a stat strip (value over label), everywhere in comp sets */
-.csx-secline { padding: 0 8px; gap: 0; background: #fff; border-bottom: 1px solid #efedf4; }
-.csx-sum { gap: 0; flex-wrap: wrap; }
-.csx-sum > span { display: flex; flex-direction: column; gap: 3px; padding: 12px 22px 12px 12px; margin-right: 10px; border-right: 1px solid #efedf4; font-size: 11.5px; color: #77718e; white-space: nowrap; line-height: 1.2; }
-.csx-sum > span:last-child { border-right: 0; }
-.csx-sum b { font: 650 19px var(--x-font); letter-spacing: -.01em; color: var(--x-ink); margin: 0; line-height: 1.1; }
-.csx-secline .csx-fresh { align-self: center; padding-right: 12px; }
-@media (max-width: 760px) { .csx-sum > span { padding: 8px 12px 8px 4px; margin-right: 4px; } .csx-sum b { font-size: 16px; } }
+/* Dec 17 (v2): section summaries are full-width stat tiles — label, value, one line of context */
+.csx-secline { padding: 0; gap: 0; background: #fff; border-bottom: 1px solid #efedf4; align-items: stretch; }
+.csx-sum { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; }
+.csx-sum > span { display: flex; flex-direction: column; padding: 16px 22px 15px; border-left: 1px solid #efedf4; min-width: 0; }
+.csx-sum > span:first-child { border-left: 0; }
+.csx-sum > span > em { order: -1; font: 600 10.5px var(--x-font); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #8b86a0; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csx-sum > span > b { font: 650 24px var(--x-font); letter-spacing: -.02em; color: var(--x-ink); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.csx-sum > span > b u { text-decoration: none; font-size: 13px; font-weight: 500; color: #8b86a0; letter-spacing: 0; margin-left: 2px; }
+.csx-sum > span > small { margin-top: 5px; font-size: 12px; color: #77718e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csx-secline .csx-fresh { align-self: center; padding: 0 20px; max-width: 280px; }
+.csx-sstrip .csx-sum > span { padding: 4px 18px; }
+.csx-sstrip .csx-sum > span > b { font-size: 18px; }
+@media (max-width: 760px) { .csx-sum { grid-template-columns: repeat(2, 1fr); } .csx-sum > span { padding: 10px 14px; border-top: 1px solid #efedf4; } .csx-sum > span > b { font-size: 19px; } }
+
+/* Dec 17: lease-up header controls — two matching pill selects */
+.lt-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lt-pill { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 14px; border: 1px solid #dcd8e6; border-radius: 999px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.lt-pill:hover { border-color: #b9b1d3; }
+.lt-pill:focus-within { border-color: #432890; box-shadow: 0 0 0 3px rgba(67,40,144,.12); }
+.lt-pill > span { font: 600 10.5px var(--x-font); letter-spacing: .08em; text-transform: uppercase; color: #8b86a0; }
+.lt-pill select { appearance: none; -webkit-appearance: none; border: 0; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23432890' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right center; padding: 0 18px 0 0; font: 600 13px var(--x-font); color: #1D1247; cursor: pointer; outline: none; }
