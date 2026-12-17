@@ -61,147 +61,184 @@
 
   // ---------- pieces ----------
   const tierChip = (t) => `<span class="tg-tier tg-${t}">${TIER[t]}</span>`;
-  const bar = (v) => (nn(v) ? `<span class="tg-pb"><i style="width:${Math.max(3, v).toFixed(0)}%"></i></span><b>${v.toFixed(0)}</b>` : '<b class="tg-mut">—</b>');
-  function sparkRent(g, D1) {
-    const T = (window.__WBD.RP_FORECAST || {})[g] || {}, now = nowYear();
-    const ys = []; for (let y = now - 10; y <= D1; y++) if (T[y] && nn(T[y].eR)) ys.push([y, T[y].eR]);
-    if (ys.length < 3) return '';
-    const W = 300, H = 74, P = 4, xs = ys.map((v) => v[0]), vs = ys.map((v) => v[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), v0 = Math.min(...vs), v1 = Math.max(...vs);
-    const X = (x) => P + (x - x0) / (x1 - x0 || 1) * (W - 2 * P), Y = (v) => H - P - (v - v0) / (v1 - v0 || 1) * (H - 2 * P);
-    const act = ys.filter((v) => v[0] <= now), fc = ys.filter((v) => v[0] >= now);
-    const line = (a) => a.map((v) => `${X(v[0]).toFixed(1)},${Y(v[1]).toFixed(1)}`).join(' ');
-    return `<svg class="tg-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Effective rent ${x0}–${x1}"><polyline points="${line(act)}" fill="none" stroke="#1D1247" stroke-width="2"/><polyline points="${line(fc)}" fill="none" stroke="#432890" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${X(now)}" cy="${Y((T[now] || {}).eR)}" r="3" fill="#432890"/></svg>
-      <div class="tg-spark-ax"><span>${x0}</span><span>today $${int((T[now] || {}).eR)}/mo</span><span>${x1} $${int((T[x1] || {}).eR)}/mo</span></div>`;
+  const dot = (v) => (nn(v) ? `<i class="tg-dot" style="--v:${Math.max(4, v).toFixed(0)}%" title="Score ${v.toFixed(0)} of 100">${v.toFixed(0)}</i>` : '');
+  const kfmt = (v) => (nn(v) ? (Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toLocaleString()) : '—');
+  const yrs2 = (a, b) => `’${String(a).slice(2)}–’${String(b).slice(2)}`;
+  // one table cell per metric: forecast on top, history underneath, its 0–100 score at the right
+  function cells(r) {
+    const d = r.d, m = r.m;
+    const sdF = d.dmF - d.spF, sdH = d.dmH - d.spH;
+    return [
+      `<b>${sgn(m.fwd)}<small>/yr</small></b><span>10-yr ${sgn(m.hist)}/yr</span>`,
+      `<b>${pct1(d.ocD)}</b><span>10-yr avg ${pct1(d.ocAvg)}</span>`,
+      `<b class="${sdF >= 0 ? 'tg-pos' : 'tg-neg'}">${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}</b><span>10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}</span>`,
+      nn(d.pp12) ? `<b>${d.pp12.toFixed(1)}<small> /mo</small></b><span>per property${nn(d.luProps) ? ` · ${d.luProps} leasing` : ''}</span>` : '<b class="tg-mut">—</b><span>no lease-ups</span>',
+      nn(d.aRent) ? `<b class="${d.clears ? 'tg-pos' : 'tg-neg'}">${psf(d.aRent)} <small>vs</small> ${psf(d.need)}</b><span>${d.clears ? '✓ clears' : nn(m.gap) ? `✗ ${Math.abs(m.gap * 100).toFixed(0)}% short` : '—'} · ${E(r.product)}</span>` : '<b class="tg-mut">—</b><span>no Class A rent</span>',
+    ];
   }
-  function deliveriesBars(r, R) {
-    const DL = (S.extras && S.extras.deliveries) || {}, q = r.d.nearQ || [];
-    if (!q.length) return '<div class="tg-mut">No delivery schedule.</div>';
-    const qs = DL.quarters || [], start = Math.max(0, qs.length - (DL.geos && DL.geos[r.geo] ? DL.geos[r.geo].q.length : 0));
-    const nowQ = `${Math.floor(new Date().getMonth() / 3) + 1}Q${String(nowYear()).slice(2)}`; let i0 = qs.indexOf(nowQ); if (i0 < 0) i0 = Math.max(0, qs.length - 8);
-    const mx = Math.max(1, ...q);
-    return `<div class="tg-dl">${q.map((v, i) => `<div class="tg-dlc" title="${qs[i0 + i] || ''}: ${int(v)} units"><i style="height:${(v / mx * 100).toFixed(0)}%"></i><span>${(qs[i0 + i] || '').replace(/Q(\d\d)$/, "Q'$1")}</span></div>`).join('')}</div>`;
+  // tiny charts for the modal
+  function lineChart(series, opts) {
+    opts = opts || {}; const W = 320, H = 96, P = 6;
+    const all = series.flatMap((s) => s.pts).filter((p) => nn(p[1])); if (all.length < 2) return '<div class="tg-mut">Not enough data.</div>';
+    const xs = all.map((p) => p[0]), vs = all.map((p) => p[1]).concat(opts.ref != null ? [opts.ref] : []);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), v0 = Math.min(...vs), v1 = Math.max(...vs), pad = (v1 - v0) * 0.08 || 0.01;
+    const X = (x) => P + (x - x0) / (x1 - x0 || 1) * (W - 2 * P), Y = (v) => H - P - (v - v0 + pad) / (v1 - v0 + 2 * pad) * (H - 2 * P);
+    const pl = (pts) => pts.filter((p) => nn(p[1])).map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
+    return `<svg class="tg-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${opts.ref != null ? `<line x1="${P}" x2="${W - P}" y1="${Y(opts.ref)}" y2="${Y(opts.ref)}" stroke="#C99A2E" stroke-dasharray="3 3" stroke-width="1.2"/>` : ''}${opts.split != null ? `<rect x="${X(opts.split)}" y="0" width="${W - X(opts.split)}" height="${H}" fill="#f5f2fc"/>` : ''}${series.map((s) => `<polyline points="${pl(s.pts)}" fill="none" stroke="${s.c}" stroke-width="2"${s.dash ? ' stroke-dasharray="4 3"' : ''}/>`).join('')}</svg>
+      <div class="tg-chart-ax"><span>${opts.l0 || x0}</span><span>${opts.l1 || x1}</span></div>`;
   }
-
-  // ---------- render ----------
+  function barsSD(g, R) {
+    const T = (window.__WBD.RP_FORECAST || {})[g] || {}, ys = [];
+    for (let y = R.now - 10; y <= R.delivery; y++) if (T[y]) ys.push([y, T[y].sp || 0, T[y].dm || 0]);
+    if (!ys.length) return '';
+    const mx = Math.max(1, ...ys.flatMap((v) => [v[1], v[2]]));
+    return `<div class="tg-sd">${ys.map(([y, sp, dm]) => `<div class="tg-sdc${y > R.now ? ' f' : ''}" title="${y}: ${int(sp)} delivered, ${int(dm)} absorbed"><div class="tg-sdb"><i class="s" style="height:${(sp / mx * 100).toFixed(0)}%"></i><i class="d" style="height:${(dm / mx * 100).toFixed(0)}%"></i></div><span>’${String(y).slice(2)}</span></div>`).join('')}</div>`;
+  }
+  function propsIn(g) {
+    const z = S.extras.zips && S.extras.zips.geos && S.extras.zips.geos[g], zips = new Set((z && z.z) || []);
+    const all = (typeof RAW_DATA !== 'undefined' ? RAW_DATA : []).map((p) => (typeof applyUserEdits === 'function' ? applyUserEdits(p) : p));
+    const byZip = zips.size ? all.filter((p) => zips.has(String(p.zip || '').slice(0, 5))) : [];
+    if (byZip.length) return byZip;
+    const rpIds = new Set(Object.values(window.__WBD.RP_PROPERTIES || {}).filter((x) => x.sm === g && x.cId).map((x) => String(x.cId)));
+    return all.filter((p) => rpIds.has(String(p.id)));
+  }
+  function phaseLbl(p) {
+    if (p.status !== 'Existing') return /plan|propos/i.test(p.pipelineStage || p.costarStatus || '') ? 'Proposed' : 'Under construction';
+    try { if (typeof wbIsLeaseUp === 'function' && wbIsLeaseUp(p)) return 'Lease-up'; } catch (e) { /* */ }
+    return 'Existing';
+  }
+  // ---------- page ----------
   async function render() {
     const view = document.getElementById('view-targets'); if (!view) return;
     if (!window.WBTargets) { view.innerHTML = '<div class="tg-empty">Loading…</div>'; return; }
     if (!S.extras || S.market !== mk()) { view.innerHTML = '<div class="tg-empty">Loading RealPage submarket data…</div>'; try { await load(); } catch (e) { view.innerHTML = `<div class="tg-empty">Couldn’t load: ${E(e.message || e)}</div>`; return; } }
-    const R = compute(), rows = R.rows.filter((r) => S.show === 'all' || r.buybox);
+    const R = compute(); S.R = R;
     if (!R.rows.length) { view.innerHTML = '<div class="tg-empty">No RealPage submarket data for this market yet. Load the RealPage annual file (and the asset class, pipeline, deliveries and lease-up files) through Upload data.</div>'; return; }
-    if (!S.sel || !R.rows.find((r) => r.geo === S.sel)) S.sel = R.rows[0].geo;
-    const sel = R.rows.find((r) => r.geo === S.sel);
+    const rows = R.rows.filter((r) => S.show === 'all' || r.buybox);
     const targets = R.rows.filter((r) => r.tier === 'target'), ed = canEdit(), now = nowYear();
+    const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1, wp = (k) => Math.round(W[k] / wsum * 100);
     const kpi = (l, v, u, sub) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}${u ? `<span class="unit">${u}</span>` : ''}</div><div class="kpi-sub">${sub}</div></div>`;
-    const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1;
-    const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>Delivering ${y}</option>`).join('');
-    const kpiInner = `
-        ${kpi('Submarkets scored', R.rows.length, '', `${E((window.__WBD && window.__WBD.title) || '')} · RealPage`)}
-        ${kpi('Targets', targets.length, '', E(targets.slice(0, 3).map((r) => r.geo.split('/')[0]).join(', ')) + (targets.length > 3 ? '…' : ''))}
-        ${kpi('Delivery year', R.delivery, '', `scored on ${R.delivery} conditions, ${R.stabilized} rents`)}
-        ${kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `${now}–${R.stabilized} · RealPage forecast`)}
-        ${kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${nn(R.metro.oc0) ? (R.metro.oc0 * 100).toFixed(1) + '% today' : ''}`)}`;
-    // the shell moves the view's first KPI row into the dark band; once it's there, update it in place
+    const kpiInner = kpi('Targets', targets.length, ` of ${R.rows.length}`, E(targets.map((r) => r.geo.split('/')[0]).join(', ')) || 'none clear 60')
+      + kpi('Delivery year', R.delivery, '', `stabilized ${R.stabilized}`)
+      + kpi('Metro rent growth', nn(R.metro.fwd) ? (R.metro.fwd * 100).toFixed(1) : '—', nn(R.metro.fwd) ? '%/yr' : '', `forecast ${now}–${R.stabilized}`)
+      + kpi('Metro occupancy', nn(R.metro.ocD) ? (R.metro.ocD * 100).toFixed(1) : '—', nn(R.metro.ocD) ? '%' : '', `in ${R.delivery} · ${pct1(R.metro.oc0)} today`)
+      + kpi('Clear feasibility', R.rows.filter((r) => r.d.clears).length, ` of ${R.rows.length}`, 'Class A rent ≥ rent needed today');
     const held = document.getElementById('tg-kpis'), inBand = held && !view.contains(held);
     if (inBand) held.innerHTML = kpiInner;
+    const dyOpts = [now + 2, now + 3, now + 4].map((y) => `<option value="${y}"${y === R.delivery ? ' selected' : ''}>${y}</option>`).join('');
+    const H = [['rent', 'Rent growth', `forecast to ${R.stabilized} · 10-yr`], ['occ', 'Occupancy', `${R.delivery} · 10-yr avg`], ['sd', 'Demand vs supply', `${yrs2(now + 1, R.delivery)} units · 10-yr`], ['lu', 'Lease-up velocity', 'leases / property / mo, 12 mo'], ['feas', 'Feasibility', 'Class A rent vs needed, /SF']];
     view.innerHTML = `
       ${inBand ? '' : `<div class="kpi-row" id="tg-kpis">${kpiInner}</div>`}
-
       <section class="tg-sec">
-        <div class="tg-hd"><h2><i></i>Submarket ranking <span class="tg-ct">${rows.length}</span></h2>
+        <div class="tg-hd"><h2><i></i>Submarkets <span class="tg-ct">${rows.length}</span></h2>
           <div class="tg-ctl">
             <label class="lt-pill"><span>Show</span><select class="tg-show"><option value="all"${S.show === 'all' ? ' selected' : ''}>All submarkets</option><option value="buybox"${S.show === 'buybox' ? ' selected' : ''}>Our buy-box only</option></select></label>
-            <label class="lt-pill"><span>Score</span><select class="tg-dy"${ed ? '' : ' disabled'}>${dyOpts}</select></label>
-            <button type="button" class="tg-btn tg-wbtn">Weights ${S.weightsOpen ? '▴' : '▾'}</button>
+            <label class="lt-pill"><span>Delivering</span><select class="tg-dy"${ed ? '' : ' disabled'}>${dyOpts}</select></label>
+            <button type="button" class="tg-btn tg-wbtn">How it’s scored ${S.weightsOpen ? '▴' : '▾'}</button>
           </div></div>
-        ${S.weightsOpen ? `<div class="tg-weights">${window.WBTargets.PILLARS.map(([k, l]) => `<label><span>${l}</span><input type="number" min="0" max="60" step="5" data-w="${k}" value="${W[k]}"${ed ? '' : ' disabled'}><em>${Math.round(W[k] / wsum * 100)}%</em></label>`).join('')}
-          ${ed ? '<button type="button" class="tg-btn tg-wsave">Save weights</button><button type="button" class="tg-btn tg-ghost tg-wreset">Reset</button>' : '<span class="tg-mut">View only</span>'}</div>` : ''}
+        ${S.weightsOpen ? weightsPanel(R, ed) : ''}
         <div class="table-scroll"><table class="tg-table">
-          <thead><tr><th class="num" style="width:44px">#</th><th style="width:24%">Submarket</th><th style="width:86px">Tier</th><th class="tg-ans" style="width:118px">Score</th>
-            ${window.WBTargets.PILLARS.map(([k, l]) => `<th style="width:108px" title="${l}, weight ${Math.round(W[k] / wsum * 100)}%">${l}</th>`).join('')}
-            <th class="num">Class A rent</th><th class="num">Rent needed</th><th class="num">Occ. ${R.delivery}</th><th class="num">Supply to ${R.delivery}</th></tr></thead>
-          <tbody>${rows.map((r) => `<tr data-geo="${E(r.geo)}" class="${r.geo === S.sel ? 'on' : ''}">
+          <colgroup><col style="width:44px"><col style="width:21%">${H.map(() => '<col>').join('')}<col style="width:118px"></colgroup>
+          <thead><tr><th class="num">#</th><th>Submarket</th>${H.map(([k, l, sub]) => `<th title="Weight ${wp(k)}%">${l} <em>${wp(k)}%</em><small>${sub}</small></th>`).join('')}<th class="tg-ans">Score</th></tr></thead>
+          <tbody>${rows.map((r) => `<tr data-geo="${E(r.geo)}">
             <td class="num tg-rk">${r.rank}</td>
-            <td><b>${E(r.geo)}</b><span class="tg-sub">${r.buybox ? '<em class="tg-bb">Buy-box</em>' : ''}${E(r.product)}${r.overlay ? ` · team ${r.overlay > 0 ? '+' : '−'}${Math.abs(r.overlay)}` : ''}</span></td>
-            <td>${tierChip(r.tier)}</td>
-            <td class="tg-sc">${nn(r.score) ? `<span class="tg-sbar"><i class="tg-${r.tier}" style="width:${r.score.toFixed(0)}%"></i></span><b>${r.score.toFixed(0)}</b>` : '—'}</td>
-            ${window.WBTargets.PILLARS.map(([k]) => `<td class="tg-p">${bar(r.p[k])}</td>`).join('')}
-            <td class="num">${psf(r.d.aRent)}<span class="tg-u">/SF</span></td>
-            <td class="num">${psf(r.d.need)}<span class="tg-u">/SF</span></td>
-            <td class="num">${pct1(r.d.ocD)}</td>
-            <td class="num">${pct1(r.m.spPct)}<span class="tg-u"> of inv.</span></td>
+            <td><b class="tg-nm">${E(r.geo)}</b><span class="tg-sub">${r.buybox ? '<em class="tg-bb">Buy-box</em>' : ''}${int(r.d.eu)} units${r.overlay ? ` · team ${r.overlay > 0 ? '+' : '−'}${Math.abs(r.overlay)}` : ''}</span></td>
+            ${cells(r).map((c, i) => `<td class="tg-m"><div class="tg-mv">${c}</div>${dot(r.p[H[i][0]])}</td>`).join('')}
+            <td class="tg-sc">${tierChip(r.tier)}<b>${nn(r.score) ? r.score.toFixed(0) : '—'}</b></td>
           </tr>`).join('')}</tbody></table></div>
-        <div class="tg-foot"><span>${tierChip('target')} top ~30%</span><span>${tierChip('watch')} next ~40%</span><span>${tierChip('pass')} the rest</span><em>Pillars are 0–100 ranks among ${E((window.__WBD && window.__WBD.title) || 'the market')}’s submarkets. Click a row for the detail.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
+        <div class="tg-foot"><span><i class="tg-dot" style="--v:70%">70</i> each metric’s score out of 100</span><span>${tierChip('target')} 60+</span><span>${tierChip('watch')} 45–59</span><span>${tierChip('pass')} below 45</span><em>Click a submarket for its full profile and property list.${S.msg ? ' · ' + E(S.msg) : ''}</em></div>
       </section>
-
-      <div class="tg-two">
-        <section class="tg-sec tg-mapsec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">Bubble size = existing units</span></div><div id="tg-map"></div></section>
-        <section class="tg-sec tg-det">${detail(sel, R, ed)}</section>
-      </div>
-
-      <section class="tg-sec tg-meth"><div class="tg-hd"><h2><i></i>Method</h2><span class="tg-mut">RealPage annual ${E((S.extras.asset_class && S.extras.asset_class.asOf) || '')} · pipeline ${E((S.extras.pipeline && S.extras.pipeline.asOf) || '')}</span></div>
-        <div class="tg-mgrid">
-          <div><b>Rent growth · ${Math.round(W.rent / wsum * 100)}%</b><p>RealPage’s forecast effective rent growth from ${now} to ${R.stabilized} (the stabilization year), plus Class A’s trailing year.</p></div>
-          <div><b>Occupancy · ${Math.round(W.occ / wsum * 100)}%</b><p>Forecast occupancy in the delivery year, and the change from today.</p></div>
-          <div><b>Supply risk · ${Math.round(W.supply / wsum * 100)}%</b><p>Forecast supply to delivery, deliveries in the next 8 quarters, and the planned and pre-planned pipeline (discounted), each as a share of inventory. Less is better.</p></div>
-          <div><b>Demand depth · ${Math.round(W.demand / wsum * 100)}%</b><p>Forecast absorption to delivery as a share of inventory, absorption net of supply, and how fast lease-ups fill (units per property per month, last 12 months).</p></div>
-          <div><b>Feasibility · ${Math.round(W.feas / wsum * 100)}%</b><p>Class A effective rent per SF today against the rent the YOC matrix needs for the product the pipeline is building there (same costs and target yield as the matrix).</p></div>
-          <div><b>Team view</b><p>Each submarket can carry a ±10 point adjustment with a note, shown separately from the data. Tiers come from rank: top ~30% Target, next ~40% Watch.</p></div>
-        </div></section>`;
+      <section class="tg-sec"><div class="tg-hd"><h2><i></i>Map</h2><span class="tg-mut">Color = tier · size = existing units · number = rank</span></div><div id="tg-map"></div></section>`;
     wire(view, R);
     drawMap(R);
     if (!inBand) { const a = document.querySelector('.wbi-rail .tab.active'); if (a) { a.classList.add('tg-poke'); requestAnimationFrame(() => a.classList.remove('tg-poke')); } }
+    if (S.open) openModal(S.open);
   }
 
-  function detail(r, R, ed) {
-    if (!r) return '';
-    const d = r.d, m = r.m, PIL = window.WBTargets.PILLARS;
-    const why = {
-      rent: `${sgn(m.fwd)}/yr to ${R.stabilized} · Class A ${sgn(m.aTrail)} last year`,
-      occ: `${pct1(d.ocD)} in ${R.delivery} (${nn(m.ocChg) ? (m.ocChg >= 0 ? '+' : '−') + Math.abs(m.ocChg * 10000).toFixed(0) + ' bps' : '—'})`,
-      supply: `${pct1(m.spPct)} of inventory to ${R.delivery} · ${int(d.near)} units in 8 qtrs · ${int(d.uc)} under construction`,
-      demand: `${pct1(m.dmPct)} absorbed to ${R.delivery} · lease-ups ${nn(d.pp12) ? d.pp12.toFixed(1) + '/property/mo' : 'n/a'}`,
-      feas: `${psf(d.aRent)} Class A vs ${psf(d.need)} needed (${r.product}) · ${sgn(m.gap, 0)}`,
-    };
-    const projs = ((S.extras.pipeline && S.extras.pipeline.projects) || []).filter((p) => p.sm === r.geo && !/pre-planned/i.test(p.st || '')).sort((a, b) => (b.u || 0) - (a.u || 0)).slice(0, 6);
+  function weightsPanel(R, ed) {
+    const W = R.weights, wsum = Object.values(W).reduce((a, b) => a + (+b || 0), 0) || 1, SC = window.WBTargets.SCALES;
+    const sc = (k) => { const x = SC[k], f = (v) => (x.fmt === 'pct' ? (v * 100).toFixed(0) + '%' : v); return `${f(x.lo)} → 0, ${f(x.hi)} → 100`; };
+    const rows = [
+      ['rent', 'Rent growth', `Forecast effective rent growth to ${R.stabilized} (60%) and the last 10 years (40%).`, `forecast ${sc('fwd')}/yr · 10-yr ${sc('hist')}/yr`],
+      ['occ', 'Occupancy', `Forecast occupancy in ${R.delivery} (60%) and the 10-year average (40%).`, `${sc('ocD')}`],
+      ['sd', 'Demand vs supply', `Units absorbed minus units delivered as a share of inventory: forecast to ${R.delivery} (60%) and the last 10 years (40%).`, `forecast ${sc('netF')} of inventory · 10-yr ${sc('netH')}`],
+      ['lu', 'Lease-up velocity', 'Leases per lease-up property per month over the last 12 months (RealPage lease-up report).', `${sc('pp12')} per month`],
+      ['feas', 'Feasibility', 'Class A effective rent per SF today against the rent the YOC matrix needs for the product built there (same costs and target yield as the matrix).', `${sc('gap')} (25% short → 0, clears → 100)`],
+    ];
+    return `<div class="tg-how">
+      <p class="tg-howp">Each metric gets a score from 0 to 100 on a fixed scale, the same in every market. The submarket’s score is the weighted average of the five, plus or minus up to 10 points of team judgment. <b>60+ is a Target, 45–59 Watch, below 45 Pass.</b></p>
+      <table class="tg-howt"><thead><tr><th>Metric</th><th>What it measures</th><th>Scale</th><th class="num">Weight</th></tr></thead><tbody>
+      ${rows.map(([k, l, what, scale]) => `<tr><td><b>${l}</b></td><td>${what}</td><td>${scale}</td><td class="num"><input type="number" min="0" max="60" step="5" data-w="${k}" value="${W[k]}"${ed ? '' : ' disabled'}> <em>${Math.round(W[k] / wsum * 100)}%</em></td></tr>`).join('')}
+      </tbody></table>
+      ${ed ? '<div class="tg-howa"><button type="button" class="tg-btn tg-wsave">Save weights for the team</button><button type="button" class="tg-btn tg-ghost tg-wreset">Back to defaults</button></div>' : ''}
+    </div>`;
+  }
+
+  // ---------- submarket profile (modal) ----------
+  function openModal(g) {
+    const R = S.R; const r = R && R.rows.find((x) => x.geo === g); if (!r) return;
+    S.open = g;
+    let m = document.getElementById('tg-modal');
+    if (!m) { m = document.createElement('div'); m.id = 'tg-modal'; m.className = 'tg-modal'; document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m) closeModal(); }); }
+    const d = r.d, T = (window.__WBD.RP_FORECAST || {})[g] || {}, ed = canEdit(), now = R.now;
+    const ser = (k, a, b) => { const o = []; for (let y = a; y <= b; y++) o.push([y, T[y] ? T[y][k] : null]); return o; };
+    const lu = (S.extras.leaseup && S.extras.leaseup.geos && S.extras.leaseup.geos[g]) || {}, lm = (S.extras.leaseup && S.extras.leaseup.months) || [];
+    const props = propsIn(g).sort((a, b) => (b.yearBuilt || 0) - (a.yearBuilt || 0) || (b.units || 0) - (a.units || 0));
+    const projs = ((S.extras.pipeline && S.extras.pipeline.projects) || []).filter((p) => p.sm === g && !/pre-planned/i.test(p.st || '')).sort((a, b) => (b.u || 0) - (a.u || 0));
+    const card = (k, title, big, sub, chart) => `<div class="tg-mc"><div class="tg-mch"><span>${title}</span>${dot(r.p[k])}</div><div class="tg-mcv">${big}</div><div class="tg-mcs">${sub}</div>${chart || ''}</div>`;
     const ov = r.overlay || 0;
-    return `<div class="tg-hd"><h2><i></i>${E(r.geo)}</h2><span>${tierChip(r.tier)} <b class="tg-big">${nn(r.score) ? r.score.toFixed(0) : '—'}</b><span class="tg-mut"> · #${r.rank}</span></span></div>
-      <div class="tg-dbody">
-        <div class="tg-why">${PIL.map(([k, l]) => `<div class="tg-wr"><span class="tg-wl">${l}</span><span class="tg-wb">${bar(r.p[k])}</span><span class="tg-wt">${why[k]}</span></div>`).join('')}</div>
-        <div class="tg-dgrid">
-          <div><div class="tg-dl-h">Effective rent, history and RealPage forecast</div>${sparkRent(r.geo, R.stabilized)}</div>
-          <div><div class="tg-dl-h">Units delivering, next 8 quarters</div>${deliveriesBars(r, R)}</div>
+    m.innerHTML = `<div class="tg-mbox" role="dialog" aria-modal="true" aria-label="${E(g)}">
+      <div class="tg-mhd"><div><div class="tg-meb">Submarket profile · RealPage</div><h2>${E(g)}</h2>
+        <div class="tg-mmeta">${tierChip(r.tier)} <b>${nn(r.score) ? r.score.toFixed(0) : '—'}</b> <span>#${r.rank} of ${R.rows.length}</span>${r.buybox ? '<em class="tg-bb">Buy-box</em>' : ''}<span>${int(d.eu)} existing units · ${int(d.uc)} under construction · ${E(r.product)} is what’s being built</span></div></div>
+        <button type="button" class="tg-x" aria-label="Close">×</button></div>
+      <div class="tg-mbody">
+        <div class="tg-mcs5">
+          ${card('rent', 'Rent growth', `${sgn(r.m.fwd)}<small>/yr</small>`, `forecast to ${R.stabilized} · 10-yr ${sgn(r.m.hist)}/yr`, lineChart([{ pts: ser('eR', now - 10, now), c: '#1D1247' }, { pts: ser('eR', now, R.stabilized), c: '#432890', dash: 1 }], { split: now, l0: now - 10, l1: R.stabilized }))}
+          ${card('occ', 'Occupancy', pct1(d.ocD), `in ${R.delivery} · 10-yr avg ${pct1(d.ocAvg)} (gold line)`, lineChart([{ pts: ser('oc', now - 10, now), c: '#1D1247' }, { pts: ser('oc', now, R.delivery), c: '#432890', dash: 1 }], { split: now, ref: d.ocAvg, l0: now - 10, l1: R.delivery }))}
+          ${card('sd', 'Demand vs supply', `${kfmt(d.dmF)} <small>vs</small> ${kfmt(d.spF)}`, `units absorbed vs delivered ${yrs2(now + 1, R.delivery)} · 10-yr ${kfmt(d.dmH)} vs ${kfmt(d.spH)}`, barsSD(g, R) + '<div class="tg-key"><span><i class="s"></i>Delivered</span><span><i class="d"></i>Absorbed</span><span>shaded = forecast</span></div>')}
+          ${card('lu', 'Lease-up velocity', nn(d.pp12) ? `${d.pp12.toFixed(1)}<small> /mo</small>` : '—', `leases per property per month, last 12 months${nn(d.luProps) ? ` · ${d.luProps} leasing now` : ''}`, lu.pp ? lineChart([{ pts: lu.pp.map((v, i) => [i, v]), c: '#432890' }], { l0: lm[0], l1: lm[lm.length - 1] }) : '')}
+          ${card('feas', 'Feasibility', nn(d.aRent) ? `${psf(d.aRent)} <small>vs</small> ${psf(d.need)}` : '—', `Class A effective rent today vs needed for ${E(r.product)} · ${d.clears ? '✓ clears' : nn(r.m.gap) ? `✗ ${Math.abs(r.m.gap * 100).toFixed(0)}% short` : ''}`, nn(d.aRent) && nn(d.need) ? `<div class="tg-fb"><div><span>Class A today</span><i style="width:${Math.min(100, d.aRent / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div><div><span>Needed</span><i class="n" style="width:${Math.min(100, d.need / Math.max(d.aRent, d.need) * 100).toFixed(0)}%"></i></div></div>` : '')}
         </div>
-        <div class="tg-dl-h">Under construction and planned (${projs.length ? 'largest' : 'none'})</div>
-        ${projs.length ? `<table class="tg-pt"><tbody>${projs.map((p) => `<tr><td><b>${E(p.nm || p.ad)}</b><span class="tg-sub">${E(p.ci || '')}${p.dv ? ' · ' + E(p.dv) : ''}</span></td><td class="num">${int(p.u)}</td><td>${E(p.st)}</td><td>${p.cf ? 'done ' + E(p.cf) : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="tg-mut">Nothing under construction or planned in RealPage’s pipeline.</div>'}
-        <div class="tg-team">
-          <div class="tg-dl-h">Team view</div>
+        <div class="tg-msec"><h3>Properties in ${E(g)} <span class="tg-ct">${props.length}</span></h3>
+          ${props.length ? `<div class="tg-ptw"><table class="tg-ptab"><thead><tr><th>Property</th><th>Status</th><th class="num">Units</th><th class="num">Built</th><th>Class</th><th class="num">Asking /SF</th><th class="num">Effective /SF</th><th class="num">Occupancy</th></tr></thead><tbody>
+            ${props.map((p) => `<tr data-pid="${E(p.id)}"><td><b>${E(p.name || p.address)}</b><span class="tg-sub">${E(p.address || '')}${p.city ? ' · ' + E(p.city) : ''}</span></td><td>${E(phaseLbl(p))}</td><td class="num">${int(p.units)}</td><td class="num">${p.yearBuilt || '—'}</td><td>${E(p.class || '—')}</td><td class="num">${psf(p.avgAskingSF)}</td><td class="num">${psf(p.avgEffectiveSF)}</td><td class="num">${p.vacancy != null ? (100 - p.vacancy).toFixed(1) + '%' : '—'}</td></tr>`).join('')}
+            </tbody></table></div>` : '<div class="tg-mut">No properties mapped to this submarket.</div>'}
+        </div>
+        <div class="tg-msec"><h3>Pipeline (RealPage) <span class="tg-ct">${projs.length}</span></h3>
+          ${projs.length ? `<table class="tg-ptab"><thead><tr><th>Project</th><th>Status</th><th class="num">Units</th><th>Developer</th><th>Finish</th></tr></thead><tbody>${projs.map((p) => `<tr><td><b>${E(p.nm || p.ad)}</b><span class="tg-sub">${E(p.ad || '')}${p.ci ? ' · ' + E(p.ci) : ''}</span></td><td>${E(p.st)}</td><td class="num">${int(p.u)}</td><td>${E(p.dv || '—')}</td><td>${E(p.cf || '—')}</td></tr>`).join('')}</tbody></table>` : '<div class="tg-mut">Nothing under construction or planned.</div>'}
+        </div>
+        <div class="tg-msec tg-team"><h3>Team view</h3>
           ${ed ? `<div class="tg-teamrow"><label class="lt-pill"><span>Adjust</span><select class="tg-ov">${[-10, -5, 0, 5, 10].map((v) => `<option value="${v}"${v === ov ? ' selected' : ''}>${v > 0 ? '+' : ''}${v} pts</option>`).join('')}</select></label>
             <label class="tg-bbl"><input type="checkbox" class="tg-bbx"${r.buybox ? ' checked' : ''}> In our buy-box</label></div>
             <textarea class="tg-note" rows="2" placeholder="Why (location quality, what we've seen on the ground, a broker's read)">${E(r.note)}</textarea>
-            <button type="button" class="tg-btn tg-tsave">Save</button>`
+            <div><button type="button" class="tg-btn tg-tsave">Save</button></div>`
           : `<div>${ov ? `Adjusted ${ov > 0 ? '+' : ''}${ov} pts. ` : ''}${E(r.note) || '<span class="tg-mut">No team note.</span>'}</div>`}
         </div>
-      </div>`;
-  }
-
-  function wire(view, R) {
-    view.querySelectorAll('.tg-table tbody tr').forEach((tr) => { tr.onclick = () => { S.sel = tr.dataset.geo; S.msg = ''; render(); }; });
-    const sh = view.querySelector('.tg-show'); if (sh) sh.onchange = () => { S.show = sh.value; render(); };
-    const dy = view.querySelector('.tg-dy'); if (dy) dy.onchange = async () => { S.cfg.delivery = +dy.value; try { await saveCfg({ delivery: +dy.value }, 'delivery year'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
-    const wb = view.querySelector('.tg-wbtn'); if (wb) wb.onclick = () => { S.weightsOpen = !S.weightsOpen; render(); };
-    view.querySelectorAll('[data-w]').forEach((inp) => { inp.oninput = () => { S.cfg.weights = Object.assign({}, R.weights, { [inp.dataset.w]: Math.max(0, +inp.value || 0) }); clearTimeout(S.t); S.t = setTimeout(render, 350); }; });
-    const ws = view.querySelector('.tg-wsave'); if (ws) ws.onclick = async () => { try { await saveCfg({ weights: S.cfg.weights || R.weights }, 'weights'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
-    const wr = view.querySelector('.tg-wreset'); if (wr) wr.onclick = () => { S.cfg.weights = Object.assign({}, window.WBTargets.DEFAULT_WEIGHTS); render(); };
-    const ts = view.querySelector('.tg-tsave'); if (ts) ts.onclick = async () => {
-      const g = S.sel, ov = +view.querySelector('.tg-ov').value, note = view.querySelector('.tg-note').value.trim(), inBB = view.querySelector('.tg-bbx').checked;
-      const overlay = Object.assign({}, S.cfg.overlay || {}); if (ov) overlay[g] = ov; else delete overlay[g];
+      </div></div>`;
+    document.documentElement.classList.add('wb-lock');
+    m.classList.add('on');
+    m.querySelector('.tg-x').onclick = closeModal;
+    m.querySelectorAll('.tg-ptab tr[data-pid]').forEach((tr) => { tr.onclick = () => { closeModal(); (window.openPropertyPage || window.openDetail)(tr.dataset.pid); }; });
+    const ts = m.querySelector('.tg-tsave'); if (ts) ts.onclick = async () => {
+      const ovv = +m.querySelector('.tg-ov').value, note = m.querySelector('.tg-note').value.trim(), inBB = m.querySelector('.tg-bbx').checked;
+      const overlay = Object.assign({}, S.cfg.overlay || {}); if (ovv) overlay[g] = ovv; else delete overlay[g];
       const notes = Object.assign({}, S.cfg.notes || {}); if (note) notes[g] = note; else delete notes[g];
       const bb = new Set(S.cfg.buybox || []); if (inBB) bb.add(g); else bb.delete(g);
       try { await saveCfg({ overlay, notes, buybox: [...bb] }, g); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); }
       render();
     };
+  }
+  function closeModal() { S.open = null; const m = document.getElementById('tg-modal'); if (m) m.classList.remove('on'); document.documentElement.classList.remove('wb-lock'); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.open) closeModal(); });
+
+  function wire(view, R) {
+    view.querySelectorAll('.tg-table tbody tr').forEach((tr) => { tr.onclick = () => { S.msg = ''; openModal(tr.dataset.geo); }; });
+    const sh = view.querySelector('.tg-show'); if (sh) sh.onchange = () => { S.show = sh.value; render(); };
+    const dy = view.querySelector('.tg-dy'); if (dy) dy.onchange = async () => { S.cfg.delivery = +dy.value; try { await saveCfg({ delivery: +dy.value }, 'delivery year'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
+    const wb = view.querySelector('.tg-wbtn'); if (wb) wb.onclick = () => { S.weightsOpen = !S.weightsOpen; render(); };
+    view.querySelectorAll('[data-w]').forEach((inp) => { inp.oninput = () => { S.cfg.weights = Object.assign({}, R.weights, { [inp.dataset.w]: Math.max(0, +inp.value || 0) }); clearTimeout(S.t); S.t = setTimeout(render, 450); }; });
+    const ws = view.querySelector('.tg-wsave'); if (ws) ws.onclick = async () => { try { await saveCfg({ weights: S.cfg.weights || R.weights }, 'weights'); } catch (e) { S.msg = 'Couldn’t save: ' + (e.message || e); } render(); };
+    const wr = view.querySelector('.tg-wreset'); if (wr) wr.onclick = () => { S.cfg.weights = Object.assign({}, window.WBTargets.DEFAULT_WEIGHTS); render(); };
   }
 
   function drawMap(R) {
@@ -218,9 +255,9 @@
     const COL = { target: '#432890', watch: '#9b85d6', pass: '#b8b4c8', na: '#d8d5e2' };
     pts.forEach(({ r, la, ln }) => {
       const rad = 10 + Math.sqrt((r.d.eu || 0) / maxU) * 22;
-      const mkr = L.circleMarker([la, ln], { radius: rad, color: r.geo === S.sel ? '#1D1247' : '#fff', weight: r.geo === S.sel ? 3 : 2, fillColor: COL[r.tier], fillOpacity: r.buybox ? 0.9 : 0.55 }).addTo(map);
+      const mkr = L.circleMarker([la, ln], { radius: rad, color: '#fff', weight: 2, fillColor: COL[r.tier], fillOpacity: r.buybox ? 0.9 : 0.55 }).addTo(map);
       mkr.bindTooltip(`<b>#${r.rank} ${E(r.geo)}</b><br>${TIER[r.tier]} · ${nn(r.score) ? r.score.toFixed(0) : '—'}`, { direction: 'top' });
-      mkr.on('click', () => { S.sel = r.geo; render(); });
+      mkr.on('click', () => openModal(r.geo));
       L.marker([la, ln], { icon: L.divIcon({ className: 'tg-mlab', html: `<span>${r.rank}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(map);
     });
     map.fitBounds(L.latLngBounds(pts.map((p) => [p.la, p.ln])).pad(0.15));

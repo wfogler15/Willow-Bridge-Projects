@@ -1,16 +1,30 @@
-/* Submarket Targets: the scoring engine (no DOM). Browser: window.WBTargets.score(...). Node: require() for testing.
-   Five pillars, each a 0–100 percentile rank among the metro's submarkets, read at the DELIVERY year:
-     rent       forward effective rent growth (RealPage forecast, today → year after delivery) + Class A trailing growth
-     occ        occupancy at delivery + its change from today
-     supply     forecast supply to delivery, deliveries in the next 8 quarters, and the shadow pipeline (planned / pre-planned), each as % of inventory (less = better)
-     demand     forecast absorption to delivery as % of inventory, absorption minus supply (% of inventory), and lease-up absorption per property per month (trailing 12 months)
-     feasibility Class A effective rent/SF today vs the rent the YOC matrix needs for the product that gets built there
-   Score = weighted pillars + the team's overlay (±10). Tiers by rank: top ~30% Target, next ~40% Watch, the rest Pass. */
+/* Submarket Targets: the engine (no DOM). Browser: window.WBTargets.score(...). Node: require() for testing.
+   Five metrics, each shown as forecast + 10-year history (RealPage annual), and each also ranked 0–100 among the metro's submarkets:
+     rent  effective rent growth: forecast (today → the year after delivery) and the last 10 years, per year
+     occ   occupancy: forecast in the delivery year and the 10-year average
+     sd    supply vs demand: units absorbed minus units delivered, as % of inventory, forecast (to delivery) and last 10 years
+     lu    lease-up velocity: units leased per lease-up property per month, last 12 months (RealPage lease-up report)
+     feas  feasibility: Class A effective rent/SF today vs the rent the YOC matrix needs for the product built there; clears when ≥ needed
+   Each input is scored 0–100 on a fixed scale (SCALES); a metric blends forecast 60% / history 40%.
+   Score = the weighted average of the five metric scores (DEFAULT_WEIGHTS) + the team's ±10. Tiers: ≥ 60 Target, 45–59 Watch, below Pass. */
 (function (root) {
   'use strict';
-  const DEFAULT_WEIGHTS = { rent: 20, occ: 15, supply: 25, demand: 20, feas: 20 };
+  // our assumptions: rents and the supply/demand balance drive a Class A lease-up the most; feasibility is the go/no-go
+  const DEFAULT_WEIGHTS = { rent: 25, occ: 15, sd: 25, lu: 15, feas: 20 };
+  // fixed scales: a metric at `lo` scores 0, at `hi` scores 100, straight line between (clamped). Same in every market.
+  const SCALES = {
+    fwd: { lo: 0, hi: 0.04, label: 'Forecast rent growth', fmt: 'pct' },          // 0%/yr → 0, 4%/yr → 100
+    hist: { lo: 0, hi: 0.05, label: '10-yr rent growth', fmt: 'pct' },            // 0%/yr → 0, 5%/yr → 100
+    ocD: { lo: 0.92, hi: 0.96, label: 'Occupancy at delivery', fmt: 'pct' },      // 92% → 0, 96% → 100
+    ocAvg: { lo: 0.92, hi: 0.96, label: '10-yr avg occupancy', fmt: 'pct' },
+    netF: { lo: -0.03, hi: 0.01, label: 'Forecast demand − supply', fmt: 'pct' },  // −3% of inventory → 0, +1% → 100
+    netH: { lo: -0.08, hi: 0.02, label: '10-yr demand − supply', fmt: 'pct' },     // −8% → 0, +2% → 100
+    pp12: { lo: 6, hi: 16, label: 'Lease-up velocity', fmt: 'num' },              // 6 leases/property/mo → 0, 16 → 100
+    gap: { lo: -0.25, hi: 0, label: 'Class A rent vs needed', fmt: 'pct' },        // 25% short → 0, clears → 100
+  };
+  const TIERS = { target: 60, watch: 45 };   // score ≥ 60 Target, 45–59 Watch, below Pass
   const PILLARS = [
-    ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['supply', 'Supply risk'], ['demand', 'Demand depth'], ['feas', 'Feasibility'],
+    ['rent', 'Rent growth'], ['occ', 'Occupancy'], ['sd', 'Supply vs demand'], ['lu', 'Lease-up velocity'], ['feas', 'Feasibility'],
   ];
   const nn = (v) => v != null && isFinite(v);
   const lastOf = (a) => { if (!a) return null; for (let i = a.length - 1; i >= 0; i--) if (nn(a[i])) return a[i]; return null; };
@@ -70,45 +84,46 @@
       const eu = yr(g, now, 'eu');
       const eR0 = yr(g, now, 'eR'), eR1 = yr(g, D1, 'eR');
       const fwd = nn(eR0) && nn(eR1) && eR0 > 0 ? Math.pow(eR1 / eR0, 1 / (D1 - now)) - 1 : null;
-      const A = AC[g] && AC[g].A, Tt = AC[g] && AC[g].T;
-      const aTrail = A ? lastOf(A.yR) : null;
+      const h0 = now - 11, h1 = now - 1;   // the last 10 full years
+      const eRh0 = yr(g, h0, 'eR'), eRh1 = yr(g, h1, 'eR');
+      const hist = nn(eRh0) && nn(eRh1) && eRh0 > 0 ? Math.pow(eRh1 / eRh0, 1 / (h1 - h0)) - 1 : null;
+      const ocs = []; for (let y = h0 + 1; y <= h1; y++) { const v = yr(g, y, 'oc'); if (nn(v)) ocs.push(v); }
+      const ocAvg = mean(ocs), ocD = yr(g, D, 'oc'), oc0 = yr(g, now, 'oc');
+      let spF = 0, dmF = 0; for (let y = now + 1; y <= D; y++) { spF += yr(g, y, 'sp') || 0; dmF += yr(g, y, 'dm') || 0; }
+      let spH = 0, dmH = 0; for (let y = h0 + 1; y <= h1; y++) { spH += yr(g, y, 'sp') || 0; dmH += yr(g, y, 'dm') || 0; }
+      const euH = yr(g, h0 + 1, 'eu') || eu;
+      const A = AC[g] && AC[g].A;
       const aRent = A ? lastOf(A.eS) : null, aRentU = A ? lastOf(A.eR) : null, aOcc = A ? lastOf(A.oc) : null, aConc = A ? lastOf(A.cR) : null;
-      const ocD = yr(g, D, 'oc'), oc0 = yr(g, now, 'oc');
-      let spTo = 0, dmTo = 0; for (let y = now + 1; y <= D; y++) { spTo += yr(g, y, 'sp') || 0; dmTo += yr(g, y, 'dm') || 0; }
       const dq = DL.geos && DL.geos[g] ? DL.geos[g].q.slice(q0, q0 + 8) : [];
-      const near = sum(dq);
       const projs = PP.filter((p) => p.sm === g);
-      const shadow = sum(projs.filter((p) => /pre-planned|^planned/i.test(p.st || '')).map((p) => (/pre/i.test(p.st) ? 0.35 : 0.7) * (p.u || 0)));
       const uc = sum(projs.filter((p) => /under construction/i.test(p.st || '')).map((p) => p.u || 0));
       const lu = LU[g] || {};
-      const pp12 = lu.pp ? mean(lu.pp.slice(-12)) : null;
-      const product = productFor(projs.filter((p) => !/pre-planned/i.test(p.st || '')).length ? projs.filter((p) => !/pre-planned/i.test(p.st || '')) : projs);
+      const pp12 = lu.pp ? mean(lu.pp.slice(-12)) : null, luProps = lu.np ? lastOf(lu.np) : null;
+      const built = projs.filter((p) => !/pre-planned/i.test(p.st || ''));
+      const product = productFor(built.length ? built : projs);
       const need = o.required ? o.required(product) : null;
       const gap = nn(aRent) && nn(need) && need > 0 ? aRent / need - 1 : null;
       return {
         geo: g, product,
         m: {
-          fwd, aTrail, ocD, ocChg: nn(ocD) && nn(oc0) ? ocD - oc0 : null,
-          spPct: eu ? spTo / eu : null, nearPct: eu ? near / eu : null, shadowPct: eu ? shadow / eu : null,
-          dmPct: eu ? dmTo / eu : null, netPct: eu ? (dmTo - spTo) / eu : null, cover: spTo > 0 ? dmTo / spTo : null, pp12, gap,
+          fwd, hist, ocD, ocAvg,
+          netF: eu ? (dmF - spF) / eu : null, netH: euH ? (dmH - spH) / euH : null,
+          pp12, gap,
         },
-        d: { eu, eR0, eR1, oc0, ocD, spTo, dmTo, near, nearQ: dq, shadow, uc, aRent, aRentU, aOcc, aConc, need, pp12, projects: projs.length, D, D1, now },
+        d: { eu, eR0, eR1, oc0, ocD, ocAvg, spF, dmF, spH, dmH, nearQ: dq, near: sum(dq), uc, aRent, aRentU, aOcc, aConc, need, pp12, luProps,
+          clears: nn(gap) ? gap >= 0 : null, projects: projs.length, D, D1, now, h0: h0 + 1, h1 },
       };
     });
-    // pillar scores
-    const P = {
-      fwd: pctRank(rows, 'fwd'), aTrail: pctRank(rows, 'aTrail'), ocD: pctRank(rows, 'ocD'), ocChg: pctRank(rows, 'ocChg'),
-      spPct: pctRank(rows, 'spPct', true), nearPct: pctRank(rows, 'nearPct', true), shadowPct: pctRank(rows, 'shadowPct', true),
-      dmPct: pctRank(rows, 'dmPct'), netPct: pctRank(rows, 'netPct'), pp12: pctRank(rows, 'pp12'), gap: pctRank(rows, 'gap'),
-    };
+    // ranks
+    const P = {}; Object.keys(SCALES).forEach((k) => { const sc = SCALES[k]; P[k] = {}; rows.forEach((r) => { const v = r.m[k]; P[k][r.geo] = nn(v) ? Math.max(0, Math.min(100, (v - sc.lo) / (sc.hi - sc.lo) * 100)) : null; }); });
     const overlay = cfg.overlay || {}, buybox = new Set(cfg.buybox || []);
     rows.forEach((r) => {
       const g = r.geo;
       r.p = {
-        rent: blend([[P.fwd[g], 0.7], [P.aTrail[g], 0.3]]),
-        occ: blend([[P.ocD[g], 0.7], [P.ocChg[g], 0.3]]),
-        supply: blend([[P.spPct[g], 0.4], [P.nearPct[g], 0.4], [P.shadowPct[g], 0.2]]),
-        demand: blend([[P.dmPct[g], 0.4], [P.netPct[g], 0.3], [P.pp12[g], 0.3]]),
+        rent: blend([[P.fwd[g], 0.6], [P.hist[g], 0.4]]),
+        occ: blend([[P.ocD[g], 0.6], [P.ocAvg[g], 0.4]]),
+        sd: blend([[P.netF[g], 0.6], [P.netH[g], 0.4]]),
+        lu: P.pp12[g],
         feas: P.gap[g],
       };
       let s = 0, w = 0; PILLARS.forEach(([k]) => { if (nn(r.p[k]) && W[k] > 0) { s += r.p[k] * W[k]; w += W[k]; } });
@@ -118,8 +133,7 @@
       r.buybox = buybox.has(g);
     });
     rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-    const n = rows.filter((r) => nn(r.score)).length, nT = Math.max(1, Math.round(n * 0.3)), nW = Math.round(n * 0.4);
-    rows.forEach((r, i) => { r.rank = i + 1; r.tier = !nn(r.score) ? 'na' : i < nT ? 'target' : i < nT + nW ? 'watch' : 'pass'; });
+    rows.forEach((r, i) => { r.rank = i + 1; r.tier = !nn(r.score) ? 'na' : Math.round(r.score) >= TIERS.target ? 'target' : Math.round(r.score) >= TIERS.watch ? 'watch' : 'pass'; });
     const mk = T.Market || {};
     return {
       rows, weights: W, delivery: D, stabilized: D1, now,
@@ -129,6 +143,6 @@
     };
   }
 
-  const api = { score, DEFAULT_WEIGHTS, PILLARS };
+  const api = { score, DEFAULT_WEIGHTS, PILLARS, SCALES, TIERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WBTargets = api;
 })(typeof window !== 'undefined' ? window : globalThis);
