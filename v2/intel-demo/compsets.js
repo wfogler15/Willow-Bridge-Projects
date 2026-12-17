@@ -631,7 +631,7 @@
     // timeline scale
     const t0 = new Date(Math.max(Math.min(...RR.map((x) => +((x.kind === 'next' ? x.begun || x.start : x.start) || now))), +addMo(now, -36)));
     const t1 = new Date(Math.max(+addMo(now, 6), ...RR.map((x) => (x.end ? Math.min(+x.end, +cap) : 0))));
-    const span = (t1 - t0) * 1.03 || 1, XP = (d) => Math.max(0, Math.min(100, ((+d - t0) / span) * 100)), X = (d) => XP(d).toFixed(2) + '%';
+    const span = (t1 - t0) * 1.03 || 1, XP = (d) => 2 + 0.96 * Math.max(0, Math.min(100, ((+d - t0) / span) * 100)), X = (d) => XP(d).toFixed(2) + '%';
     const ticks = []; const stp = span / MO > 40 ? 6 : 3;
     for (let d = new Date(t0.getFullYear(), Math.ceil((t0.getMonth() + 1) / stp) * stp, 1); +d < +t0 + span; d = new Date(d.getFullYear(), d.getMonth() + stp, 1)) ticks.push(d);
     const segL = (cls, a0, e0) => `<i class="lt-seg ${cls}" style="left:${X(a0)};width:${Math.max(0, XP(e0) - XP(a0)).toFixed(2)}%"></i>`;
@@ -667,7 +667,7 @@
     const note = own ? `Each property projected at its own average pace since leasing began${R2.length ? `; under construction at the set average (${ucPace.toFixed(1)}/mo) from delivery` : ''}.` : `Every property projected at ${Vset} leases/mo from today${R2.length ? ' (under construction from delivery)' : ''}.`;
     const axis = `${ticks.filter((d) => Math.abs(XP(d) - XP(now)) > 4).map((d) => `<span style="left:${X(d)}">${d.getMonth() === 0 ? `<b>${d.getFullYear()}</b>` : MON[d.getMonth()]}</span>`).join('')}<span class="lt-tlab" style="left:${X(now)}">Today</span>`;
     return `<section class="panel csx-sec csx-sec-lu">${panelHead('csx-s-lu', 'lu', 'Lease-up outlook', cur.length + fut.length, stats, null, `<div class="lt-ctl">${ucN ? modeSw : ''}${paceSel}</div>`)}
-      <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg(['250px', '70px', '96px', '76px', '76px', 'auto', '130px', '40px', '32px'])}
+      <div class="table-scroll"><table class="csx-table csx-fixed lt-table">${colg(['250px', '70px', '100px', '80px', '90px', 'auto', '130px', '40px', '36px'])}
         <thead><tr><th class="csx-pc">Property</th><th class="num">Units</th><th class="num">Delivered</th><th class="num">Leased</th><th class="num" title="Average leases per month since leasing began">Pace /mo</th><th class="lt-axis">${axis}</th><th>Hits 95%</th><th></th><th></th></tr></thead>
         <tbody>${R1.map(row).join('')}${R2.length ? `<tr class="csx-grp"><td colspan="9">Under construction</td></tr>` + R2.map(row).join('') : ''}</tbody></table></div>
       <div class="lt-foot"><span><i class="done"></i>Leased so far</span><span><i class="todo"></i>Still to lease, to 95%</span>${R2.length ? '<span><i class="build"></i>Under construction</span>' : ''}<em>${note}</em></div></section>`;
