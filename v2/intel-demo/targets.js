@@ -68,7 +68,7 @@
   const ln = (lab, v, sub, cls) => `<div class="tg-ln"><i>${lab}</i><b class="${cls || ''}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   const net = (v) => (nn(v) ? (v >= 0 ? '+' : '−') + kfmt(Math.abs(v)) : '—');
   function cells(r) {
-    const d = r.d, m = r.m, ny = `’${String(d.now + 1).slice(2)}–’${String(d.D).slice(2)}`, sy = `’${String(d.now + 1).slice(2)}–’${String(d.D1).slice(2)}`;
+    const d = r.d, m = r.m, ny = `’${String(d.now + 1).slice(2)}–’${String(d.D).slice(2)}`, sy = `’${String(d.now).slice(2)}–’${String(d.D1).slice(2)}`;
     const nF = d.dmF - d.spF, nH = d.dmH - d.spH;
     return [
       ln('Fcst', sgn(m.fwd), `/yr ${sy}`) + ln('10-yr', sgn(m.hist), '/yr'),
