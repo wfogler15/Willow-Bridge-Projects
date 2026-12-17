@@ -167,7 +167,7 @@
       if (t) return;
       t = setTimeout(() => {
         const step = Math.max(-2, Math.min(2, -acc / 100)); acc = 0; t = null;
-        const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() || 19, map.getZoom() + (Math.abs(step) < 0.5 ? Math.sign(step) * 0.5 : step)));
+        const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() || 19, map.getZoom() + Math.sign(step) * Math.max(1, Math.round(Math.abs(step)))));   // whole levels (zoomSnap 1)
         map.setZoomAround(map.mouseEventToContainerPoint(e), z);
       }, 40);
     }, { passive: false });
