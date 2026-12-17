@@ -72,7 +72,10 @@
     const T = o.trends || {}, X = o.extras || {}, cfg = o.cfg || {};
     const now = o.now || new Date().getFullYear();
     const D = o.delivery || now + 3, D1 = Math.min(D + 1, 2030);
-    const W = Object.assign({}, DEFAULT_WEIGHTS, cfg.weights || {});
+    // weights saved before Dec 17 used supply / demand keys: carry them over (demand → demand vs supply, supply → lease-up)
+    let saved = cfg.weights || {};
+    if (saved.sd == null && (saved.supply != null || saved.demand != null)) saved = { rent: saved.rent, occ: saved.occ, sd: saved.demand, lu: saved.supply, feas: saved.feas };
+    const W = {}; PILLARS.forEach(([k]) => { W[k] = nn(+saved[k]) ? +saved[k] : DEFAULT_WEIGHTS[k]; });
     const geos = Object.keys(T).filter((g) => g !== 'Market' && T[g][String(now)] && (!X.zips || !X.zips.geos || X.zips.geos[g] || !Object.keys(X.zips.geos).length));
     const yr = (g, y, k) => { const r = T[g] && T[g][String(y)]; return r && nn(r[k]) ? r[k] : null; };
     const AC = (X.asset_class && X.asset_class.geos) || {}, LU = (X.leaseup && X.leaseup.geos) || {}, DL = X.deliveries || {}, PP = (X.pipeline && X.pipeline.projects) || [];
