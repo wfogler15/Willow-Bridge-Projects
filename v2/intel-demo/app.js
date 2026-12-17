@@ -12069,7 +12069,15 @@ function renderModal() {
                 <div class="edit-hint">Delivered makes it existing; set the month delivered</div>
               </div>
             `;
-          })() : ''}
+          })() : (p.status === 'Existing' && userEdits[p.id] && userEdits[p.id].status === 'Existing') ? `
+              <div class="detail-cell">
+                <div class="detail-label">Pipeline Stage</div>
+                <select class="edit-input" data-field="pipelineStage">
+                  <option value="UC" selected>Delivered (marked by hand)</option>
+                  <option value="Reopen">Back to under construction</option>
+                </select>
+                <div class="edit-hint">Marked delivered by hand; switch back if it hasn't delivered yet</div>
+              </div>` : ''}
           ${cell('City', p.city, null, 'city', 'text')}
           ${cell('Class', p.class, null, 'class', 'select', '', ['A', 'B', 'C'])}
         </div>
@@ -13020,6 +13028,11 @@ function saveModalEdits() {
     }
   }
   // Delivered before CoStar caught up: the building becomes existing (leasing from its Year/Month Built)
+  // Dec 17: undo a hand-marked delivery (goes back to the project's own status)
+  if (edits.pipelineStage === 'Reopen') {
+    edits.pipelineStage = 'UC'; delete edits.status;
+    wbStampMeta(edits, ['status'], 'Property card'); changed = true;
+  }
   if (edits.pipelineStage === 'Delivered') {
     edits.pipelineStage = 'UC'; edits.status = 'Existing';
     wbStampMeta(edits, ['status'], 'Property card'); changed = true;
