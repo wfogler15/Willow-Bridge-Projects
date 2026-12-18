@@ -30,12 +30,12 @@
       const tok = typeof window.wbMapboxToken === 'function' ? await window.wbMapboxToken() : null;
       if (!tok) return null;
       const o = [];
-      (R._rent || []).forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-m-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
-      (R._uc || []).forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-m-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
-      if (R.site) o.push(`pin-l-star+432890(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
+      (R._rent || []).forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-l-${r.n}+432890(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      (R._uc || []).forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-l-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      if (R.site) o.push(`pin-l-star+e0245e(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
       if (!o.length) return null;
       const enc = encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')');
-      const url = `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${enc}/auto/${w}x${h}@2x?padding=70,70,70,70&logo=false&attribution=false&access_token=${tok}`;
+      const url = `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${enc}/auto/${w}x${h}@2x?padding=70,70,70,70&logo=false&attribution=false&access_token=${tok}`;
       const res = await fetch(url); if (!res.ok) return null;
       const blob = await res.blob();
       return await new Promise((ok2) => { const fr = new FileReader(); fr.onload = () => ok2(fr.result); fr.onerror = () => ok2(null); fr.readAsDataURL(blob); });
