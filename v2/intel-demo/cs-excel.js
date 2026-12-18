@@ -1,53 +1,109 @@
-/* Comp set workbook (Dec 2026): a formatted Excel file with live formulas, built in the browser with ExcelJS.
-   Summary · Rent comps · Unit type rents · Lease-up · Pipeline · Sale comps · Unit mix (floor plans + saturation by bucket).
-   Inputs (pace, concession weeks, inventory) are blue cells the reader can change; everything derived is a formula.
-   Rent per SF leads, monthly rent second; concessions in weeks free. Data comes from compsets.js (window.wbCsReport). */
+/* Comp set workbook (rebuilt Dec 18 2026, Will's market survey format).
+   Tabs: Rent Comps (with the map) · Lease-Up · Pipeline · Forecast (RealPage) · Sale Comps.
+   Willow Bridge formatting: Aptos Narrow, deep purple title, purple section bars, lavender header rows.
+   Every derived number is a formula; blue cells are inputs. Rent per SF leads, monthly rent second; concessions in weeks.
+   Data comes from compsets.js (window.wbCsReport). The map is a Mapbox static image (window.wbCsMapImage, shared with the PDF). */
 (function () {
   'use strict';
   const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
   let libP = null;
   const loadLib = () => libP || (libP = new Promise((res, rej) => { if (window.ExcelJS) return res(); const s = document.createElement('script'); s.src = LIB; s.onload = () => res(); s.onerror = () => { libP = null; rej(new Error('Excel library did not load')); }; document.head.appendChild(s); }));
 
-  const MID = 'FF1D1247', PUR = 'FF432890', GRAY = 'FF7D7994', LINE = 'FFE3E1EA', TINT = 'FFF6F4FB', BLUE = 'FF0000FF';
-  const FONT = 'Aptos';
-  const F = { usd0: '$#,##0;($#,##0);"–"', usd2: '$#,##0.00;($#,##0.00);"–"', int: '#,##0;(#,##0);"–"', pct1: '0.0%;(0.0%);"–"', dec1: '0.0;(0.0);"–"', dec2: '0.00', date: 'mmm yyyy', day: 'mmm d, yyyy', cap: '0.00%;;"–"', mi: '0.0 "mi"' };
+  // Willow Bridge palette (from the Centennial market survey)
+  const MID = 'FF1D1247', PUR = 'FF432890', LAV = 'FFC7C9FE', LINE = 'FFD9D7E3', SOFT = 'FFF3F1FA', BLUE = 'FF0000FF', WHITE = 'FFFFFFFF', GOLD = 'FFD08A12';
+  const FONT = 'Aptos Narrow';
+  const F = {
+    usd0: '_($* #,##0_);_($* (#,##0);_($* "-"??_);_(@_)', usd2: '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)',
+    int: '#,##0;(#,##0);"-"', pct0: '0%', pct1: '0.0%', pct2: '0.00%', dec1: '0.0', mon: 'mmm yyyy', day: 'm/d/yyyy', mi: '0.0 "mi"',
+  };
   const ok = (v) => v != null && v !== '' && !isNaN(v);
   const nz = (v) => (ok(v) ? +v : null);
   const col = (n) => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };   // 0 → A
+  const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+  const d12 = (s) => (s ? new Date(String(s).slice(0, 10) + 'T12:00:00') : null);
+  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const letter = (i) => (i < LETTERS.length ? LETTERS[i] : LETTERS[Math.floor(i / LETTERS.length) - 1] + LETTERS[i % LETTERS.length]);
 
-  // one sheet = title block, then a table; returns helpers to write rows
-  function sheet(wb, name, title, sub, cols, opts = {}) {
-    const ws = wb.addWorksheet(name, { views: [{ showGridLines: false, state: 'frozen', ySplit: 5 }], properties: { defaultRowHeight: 18 } });
-    ws.columns = cols.map((c) => ({ width: c.w || 12 }));
-    ws.getCell('A1').value = title; ws.getCell('A1').font = { name: FONT, size: 16, bold: true, color: { argb: MID } };
-    ws.getCell('A2').value = sub; ws.getCell('A2').font = { name: FONT, size: 10, color: { argb: GRAY } };
-    if (opts.note) { ws.getCell('A3').value = opts.note; ws.getCell('A3').font = { name: FONT, size: 9, italic: true, color: { argb: GRAY } }; }
-    const hr = ws.getRow(5);
-    cols.forEach((c, i) => {
-      const cell = hr.getCell(i + 1); cell.value = c.h;
-      cell.font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: MID } };
-      cell.alignment = { horizontal: c.left ? 'left' : 'right', vertical: 'middle', wrapText: true };
-    });
-    hr.height = 30;
-    let r = 6;
-    const put = (vals, style = {}) => {
-      const row = ws.getRow(r);
-      vals.forEach((v, i) => {
-        const c = cols[i], cell = row.getCell(i + 1);
-        if (v && typeof v === 'object' && !(v instanceof Date) && 'f' in v) cell.value = { formula: v.f }; else cell.value = v == null || v === '' ? null : v;
-        cell.font = { name: FONT, size: 10, color: { argb: style.input && c.input ? BLUE : 'FF1D1247' }, bold: !!style.bold };
-        if (c.fmt) cell.numFmt = c.fmt;
-        cell.alignment = { horizontal: c.left ? 'left' : 'right', vertical: 'middle' };
-        cell.border = style.total ? { top: { style: 'medium', color: { argb: MID } } } : { bottom: { style: 'thin', color: { argb: LINE } } };
-        if (style.total || c.tint) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: style.total ? 'FFF0EEF7' : TINT } };
-      });
-      return r++;
-    };
-    return { ws, put, row: () => r, skip: (n = 1) => { r += n; } };
+  // ---------- the map: one static image with numbered comps, lettered pipeline, the site as a star ----------
+  window.wbCsMapImage = async function (R, w = 1100, h = 640) {
+    try {
+      const tok = typeof window.wbMapboxToken === 'function' ? await window.wbMapboxToken() : null;
+      if (!tok) return null;
+      const o = [];
+      (R._rent || []).forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-m-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      (R._uc || []).forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-m-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
+      if (R.site) o.push(`pin-l-star+432890(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
+      if (!o.length) return null;
+      const enc = encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')');
+      const url = `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${enc}/auto/${w}x${h}@2x?padding=70,70,70,70&logo=false&attribution=false&access_token=${tok}`;
+      const res = await fetch(url); if (!res.ok) return null;
+      const blob = await res.blob();
+      return await new Promise((ok2) => { const fr = new FileReader(); fr.onload = () => ok2(fr.result); fr.onerror = () => ok2(null); fr.readAsDataURL(blob); });
+    } catch (e) { console.warn('[cs map]', e); return null; }
+  };
+
+  // shared numbering so the map, the workbook and the PDF agree: comps 1…n by asking rent per SF, pipeline A…Z by delivery
+  window.wbCsNumber = function (R) {
+    if (R._rent) return R;
+    R._rent = R.ex.slice().sort((a, b) => (b.p.avgAskingSF || 0) - (a.p.avgAskingSF || 0));
+    R._rent.forEach((r, i) => { r.n = i + 1; r.stat = r.pre ? 'Pre-Leasing' : r.lease ? 'Lease-Up' : 'Stabilized'; });
+    R._uc = R.pipe.uc.slice().sort((a, b) => (a.dl || Infinity) - (b.dl || Infinity));
+    R._uc.forEach((r, i) => { r.L = letter(i); });
+    return R;
+  };
+
+  // ---------- sheet helpers ----------
+  function newSheet(wb, name, widths) {
+    const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }], properties: { defaultRowHeight: 16 } });
+    ws.getColumn(1).width = 2;
+    widths.forEach((w, i) => { ws.getColumn(i + 2).width = w; });
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
+    return ws;
   }
-  const label = (ws, ref, text, opts = {}) => { const c = ws.getCell(ref); c.value = text; c.font = { name: FONT, size: opts.size || 10, bold: !!opts.bold, color: { argb: opts.color || MID } }; return c; };
-  const inputCell = (ws, ref, v, fmt, note) => { const c = ws.getCell(ref); c.value = v; c.numFmt = fmt; c.font = { name: FONT, size: 10, bold: true, color: { argb: BLUE } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7D6' } }; c.border = { top: { style: 'thin', color: { argb: LINE } }, bottom: { style: 'thin', color: { argb: LINE } }, left: { style: 'thin', color: { argb: LINE } }, right: { style: 'thin', color: { argb: LINE } } }; if (note) c.note = note; return c; };
+  const font = (o = {}) => ({ name: FONT, size: o.size || 11, bold: !!o.bold, italic: !!o.italic, color: { argb: o.color || 'FF000000' } });
+  function title(ws, text, meta) {
+    const c = ws.getCell('B1'); c.value = text; c.font = font({ size: 14, bold: true, color: MID });
+    ws.getRow(1).height = 22;
+    let r = 3;
+    meta.forEach(([k, v, fmt]) => {
+      const a = ws.getCell(`B${r}`); a.value = k; a.font = font({ bold: true, color: PUR });
+      const b = ws.getCell(`C${r}`); b.value = v; b.font = font(); if (fmt) b.numFmt = fmt; b.alignment = { horizontal: 'left' };
+      r++;
+    });
+    return r + 1;   // first free row after a blank
+  }
+  // purple bar across the table
+  function bar(ws, r, text, n) {
+    for (let i = 0; i < n; i++) { const c = ws.getCell(r, i + 2); c.fill = fill(PUR); c.font = font({ bold: true, color: WHITE }); }
+    ws.getCell(r, 2).value = text; ws.getRow(r).height = 18;
+  }
+  // lavender header row with a medium rule under it
+  function head(ws, r, cols) {
+    cols.forEach((c, i) => {
+      const cell = ws.getCell(r, i + 2); cell.value = c.h;
+      cell.font = font({ size: 10, bold: true }); cell.fill = fill(LAV);
+      cell.alignment = { horizontal: c.left ? 'left' : 'center', vertical: 'middle', wrapText: true };
+      cell.border = { bottom: { style: 'medium', color: { argb: MID } } };
+    });
+    ws.getRow(r).height = 30;
+  }
+  // one data row; values may be {f:'…'} formulas
+  function row(ws, r, cols, vals, st = {}) {
+    vals.forEach((v, i) => {
+      const c = cols[i], cell = ws.getCell(r, i + 2);
+      if (v && typeof v === 'object' && !(v instanceof Date) && 'f' in v) cell.value = { formula: v.f }; else cell.value = v == null || v === '' ? null : v;
+      cell.font = font({ bold: !!st.bold, color: st.input && c.input ? BLUE : 'FF000000' });
+      if (c.fmt) cell.numFmt = c.fmt;
+      cell.alignment = { horizontal: c.left ? 'left' : 'center', vertical: 'middle' };
+      cell.border = st.total ? { top: { style: 'thin', color: { argb: MID } }, bottom: { style: 'medium', color: { argb: MID } } } : { bottom: { style: 'thin', color: { argb: LINE } } };
+      if (st.total) cell.fill = fill(SOFT);
+    });
+  }
+  function input(ws, ref, v, fmt) {
+    const c = ws.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; c.font = font({ bold: true, color: BLUE }); c.alignment = { horizontal: 'left' };
+    c.fill = fill('FFFFF7D6'); c.border = { top: { style: 'thin', color: { argb: LINE } }, bottom: { style: 'thin', color: { argb: LINE } }, left: { style: 'thin', color: { argb: LINE } }, right: { style: 'thin', color: { argb: LINE } } };
+    return c;
+  }
 
   window.wbCsExcel = async function (cs) {
     if (!cs || typeof window.wbCsReport !== 'function') return;
@@ -55,157 +111,234 @@
     toast('Building the Excel workbook…');
     let R;
     try { [R] = await Promise.all([window.wbCsReport(cs), loadLib()]); } catch (e) { toast('Couldn’t build the workbook: ' + (e.message || e)); return; }
+    window.wbCsNumber(R);
     const W = window.__WBD || {};
-    const today = new Date(), todayS = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    const wb = new ExcelJS.Workbook(); wb.creator = 'Willow Bridge'; wb.created = today; wb.calcProperties.fullCalcOnLoad = true;
-    const SUB = `${W.title || ''} · Willow Bridge Property Company · ${todayS}`;
-    const rent = R.ex.slice().sort((a, b) => (b.p.avgAskingSF || 0) - (a.p.avgAskingSF || 0));
-    const sm = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });   // first tab; filled in at the end
+    const mkt = String(W.title || '').replace(/\s*(MSA|Metro)$/i, '').split(',')[0] || 'Market';
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const subs = [...new Set(R._rent.map((r) => r.p.submarket).filter(Boolean))];
+    const subText = subs.length ? subs.join(', ') : (R.pipe.bl || '');
+    const mapP = window.wbCsMapImage(R);
+    const wb = new ExcelJS.Workbook(); wb.creator = 'Willow Bridge Property Company'; wb.created = new Date(); wb.calcProperties.fullCalcOnLoad = true;
+    const T = (what) => `${mkt} - ${cs.name} - ${what}`;
 
-    // ---------- Rent comps ----------
-    const RC = [{ h: '#', w: 5 }, { h: 'Property', w: 30, left: true }, { h: 'Address', w: 26, left: true }, { h: 'Owner', w: 22, left: true }, { h: 'Type', w: 12, left: true }, { h: 'Status', w: 13, left: true }, { h: 'Built', w: 7 },
-      { h: 'Units', w: 8, fmt: F.int }, { h: 'Avg SF', w: 8, fmt: F.int }, { h: 'Occupancy', w: 10, fmt: F.pct1 }, { h: 'Asking $/SF', w: 11, fmt: F.usd2, tint: true }, { h: 'Asking $/mo', w: 11, fmt: F.usd0 }, { h: 'Effective $/SF', w: 12, fmt: F.usd2, tint: true }, { h: 'Effective $/mo', w: 12, fmt: F.usd0 }, { h: 'Weeks free', w: 9, fmt: F.dec1 }];
-    const rc = sheet(wb, 'Rent Comps', cs.name + ' · Rent comps', SUB, RC, { note: '$/SF columns are monthly rent ÷ average unit size. Totals weight by units; $/SF weights by square feet.' });
-    const r0 = rc.row();
-    rent.forEach((x, i) => {
-      const p = x.p, r = rc.row();
-      rc.put([i + 1, p.name, p.address, p.owner, p.style, x.pre ? 'Pre-leasing' : x.lease ? 'Lease-up' : 'Stabilized', p.yearBuilt, nz(p.units), nz(p.avgUnitSF),
-        x.pre ? (ok(p.preLeasing) ? p.preLeasing / 100 : null) : (ok(x.occ) ? x.occ / 100 : null),
-        ok(p.avgAskingUnit) && ok(p.avgUnitSF) ? { f: `IFERROR(L${r}/I${r},"")` } : nz(p.avgAskingSF), nz(p.avgAskingUnit),
-        ok(p.avgEffectiveUnit) && ok(p.avgUnitSF) ? { f: `IFERROR(N${r}/I${r},"")` } : nz(p.avgEffectiveSF), nz(p.avgEffectiveUnit), ok(x.wks) ? +(+x.wks).toFixed(2) : null]);
+    // ================= Rent Comps =================
+    const RC = [{ h: '#', w: 5 }, { h: 'Property Name', w: 30, left: true }, { h: 'Property Address', w: 26, left: true }, { h: 'Submarket', w: 18, left: true },
+      { h: 'Units', w: 8, fmt: F.int }, { h: 'Year Built', w: 9 }, { h: 'Status', w: 12 }, { h: 'Style', w: 11 }, { h: 'Stories', w: 8 },
+      { h: 'Avg Unit SF', w: 10, fmt: F.int }, { h: 'Occupancy', w: 11, fmt: F.pct1 },
+      { h: 'Avg Asking / SF', w: 12, fmt: F.usd2 }, { h: 'Avg Asking / Unit', w: 13, fmt: F.usd0 },
+      { h: 'Avg Effective / SF', w: 12, fmt: F.usd2 }, { h: 'Avg Effective / Unit', w: 13, fmt: F.usd0 }, { h: 'Concession (wks free)', w: 12, fmt: F.dec1 }];
+    const rc = newSheet(wb, 'Rent Comps', RC.map((c) => c.w));
+    let r = title(rc, T('Rent Comps'), [['Submarket', subText], ['Date', today, F.day]]);
+    bar(rc, r, 'Competitive Set', RC.length); r++;
+    head(rc, r, RC); r++;
+    const r0 = r;
+    // columns: B # · C name · D addr · E sub · F units · G yr · H status · I style · J stories · K SF · L occ · M ask/SF · N ask/mo · O eff/SF · P eff/mo · Q wks
+    R._rent.forEach((x) => {
+      const p = x.p, sf = nz(p.avgUnitSF), am = nz(p.avgAskingUnit), em = nz(p.avgEffectiveUnit);
+      const occ = x.pre ? (ok(p.preLeasing) ? p.preLeasing / 100 : null) : (ok(x.occ) ? x.occ / 100 : null);
+      row(rc, r, RC, [x.n, p.name, p.address, p.submarket, nz(p.units), nz(p.yearBuilt), x.stat, p.style || null, nz(p.stories), sf, occ,
+        am != null && sf ? { f: `N${r}/K${r}` } : nz(p.avgAskingSF), am,
+        em != null && sf ? { f: `P${r}/K${r}` } : nz(p.avgEffectiveSF), em,
+        am != null && em != null && am > 0 ? { f: `(N${r}-P${r})/N${r}*52` } : (ok(x.wks) ? +(+x.wks).toFixed(1) : null)]);
+      r++;
     });
-    const r1 = rc.row() - 1, rcT = rc.row();
-    const wavg = (c) => ({ f: `IFERROR(SUMPRODUCT(${c}${r0}:${c}${r1},$H$${r0}:$H$${r1})/SUMPRODUCT(--(${c}${r0}:${c}${r1}<>""),$H$${r0}:$H$${r1}),"")` });
-    if (rent.length) rc.put(['', 'Set total / weighted average', '', '', '', '', { f: `IFERROR(ROUND(SUMPRODUCT(G${r0}:G${r1},H${r0}:H${r1})/SUMPRODUCT(--(G${r0}:G${r1}<>""),H${r0}:H${r1}),0),"")` }, { f: `SUM(H${r0}:H${r1})` }, wavg('I'), wavg('J'),
-      { f: `IFERROR(SUMPRODUCT(L${r0}:L${r1},H${r0}:H${r1})/SUMPRODUCT(--(L${r0}:L${r1}<>""),I${r0}:I${r1},H${r0}:H${r1}),"")` }, wavg('L'),
-      { f: `IFERROR(SUMPRODUCT(N${r0}:N${r1},H${r0}:H${r1})/SUMPRODUCT(--(N${r0}:N${r1}<>""),I${r0}:I${r1},H${r0}:H${r1}),"")` }, wavg('N'), wavg('O')], { total: true, bold: true });
-    rc.ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: RC.length } };
+    const r1 = r - 1;
+    const rg = (c) => `${c}$${r0}:${c}$${r1}`;
+    // weighted averages for one status (or all): units-weighted; $/SF = Σ rent·units ÷ Σ SF·units
+    const tot = (label, st) => {
+      const m = st ? `(${rg('H')}="${st}")*` : '';
+      const wavg = (c) => ({ f: `IFERROR(SUMPRODUCT(${m}${rg(c)}*${rg('F')})/SUMPRODUCT(${m}(${rg(c)}<>"")*${rg('F')}),"")` });
+      const psf = (c) => ({ f: `IFERROR(SUMPRODUCT(${m}${rg(c)}*${rg('F')})/SUMPRODUCT(${m}(${rg(c)}<>"")*${rg('K')}*${rg('F')}),"")` });
+      row(rc, r, RC, ['', label, '', '', st ? { f: `SUMIF(${rg('H')},"${st}",${rg('F')})` } : { f: `SUM(${rg('F')})` },
+        { f: `IFERROR(ROUND(SUMPRODUCT(${m}${rg('G')}*${rg('F')})/SUMPRODUCT(${m}(${rg('G')}<>"")*${rg('F')}),0),"")` }, '', '', '',
+        wavg('K'), wavg('L'), psf('N'), wavg('N'), psf('P'), wavg('P'), wavg('Q')], { total: true, bold: true });
+      r++;
+    };
+    if (R._rent.length) {
+      if (R._rent.some((x) => x.stat === 'Stabilized')) tot('Avg / Totals (Stabilized)', 'Stabilized');
+      if (R._rent.some((x) => x.stat === 'Lease-Up')) tot('Avg / Totals (Lease-Up)', 'Lease-Up');
+      tot('Avg / Totals (All)', '');
+    }
+    const rcTot = r - 1;
+    const mapRow = r + 2;
 
-    // ---------- Unit type rents ----------
-    const T = [['Studio', 'unitsStudio', 'studioSF', 'studioRent'], ['1 bed', 'units1Bed', 'oneSF', 'oneRent'], ['2 bed', 'units2Bed', 'twoSF', 'twoRent'], ['3 bed', 'units3Bed', 'threeSF', 'threeRent']];
-    const UTc = [{ h: 'Property', w: 30, left: true }].concat(...T.map(([t]) => [{ h: t + ' units', w: 8, fmt: F.int }, { h: t + ' SF', w: 8, fmt: F.int }, { h: t + ' $/mo', w: 10, fmt: F.usd0 }, { h: t + ' $/SF', w: 9, fmt: F.usd2, tint: true }]));
-    const ut = sheet(wb, 'Unit Type Rents', cs.name + ' · Asking rent by unit type', SUB, UTc);
-    const u0 = ut.row();
-    rent.forEach((x) => { const p = x.p, r = ut.row(); ut.put([p.name].concat(...T.map((t, k) => { const c = 1 + k * 4; return [nz(p[t[1]]), nz(p[t[2]]), nz(p[t[3]]), ok(p[t[3]]) && ok(p[t[2]]) ? { f: `IFERROR(${col(c + 2)}${r}/${col(c + 1)}${r},"")` } : null]; }))); });
-    const u1 = ut.row() - 1;
-    if (rent.length) ut.put(['Weighted average'].concat(...T.map((t, k) => { const c = 1 + k * 4, U = col(c), S = col(c + 1), M = col(c + 2);
-      return [{ f: `SUM(${U}${u0}:${U}${u1})` }, { f: `IFERROR(SUMPRODUCT(${S}${u0}:${S}${u1},${U}${u0}:${U}${u1})/SUMPRODUCT(--(${S}${u0}:${S}${u1}<>""),${U}${u0}:${U}${u1}),"")` }, { f: `IFERROR(SUMPRODUCT(${M}${u0}:${M}${u1},${U}${u0}:${U}${u1})/SUMPRODUCT(--(${M}${u0}:${M}${u1}<>""),${U}${u0}:${U}${u1}),"")` },
-        { f: `IFERROR(SUMPRODUCT(${M}${u0}:${M}${u1},${U}${u0}:${U}${u1})/SUMPRODUCT(--(${M}${u0}:${M}${u1}<>""),${S}${u0}:${S}${u1},${U}${u0}:${U}${u1}),"")` }]; })), { total: true, bold: true });
+    // ================= Lease-Up =================
+    const O = R.O || { cur: [], fut: [] };
+    const LU = [{ h: 'Property Name', w: 30, left: true }, { h: 'Developer / Owner', w: 24, left: true }, { h: 'Style', w: 11 }, { h: 'Units', w: 8, fmt: F.int },
+      { h: 'Occupancy', w: 11, fmt: F.pct1 }, { h: 'Occupied Units', w: 10, fmt: F.int }, { h: 'Vacant Units', w: 10, fmt: F.int }, { h: 'Leasing Start', w: 11, fmt: F.mon },
+      { h: 'Months Leasing', w: 10, fmt: F.int }, { h: 'Avg Monthly Absorption', w: 12, fmt: F.dec1 }, { h: 'Units to 95%', w: 10, fmt: F.int },
+      { h: 'Est. 95% (Own Pace)', w: 12, fmt: F.mon }, { h: 'Est. 95% (Assumed Pace)', w: 13, fmt: F.mon }];
+    const lu = newSheet(wb, 'Lease-Up', LU.map((c) => c.w));
+    r = title(lu, T('Lease-Up Analysis'), [['Submarket', subText], ['Date', today, F.day]]);
+    // inputs to the right of the meta block
+    lu.getCell('E3').value = 'As of'; lu.getCell('E3').font = font({ bold: true, color: PUR }); input(lu, 'F3', today, F.day);
+    lu.getCell('E4').value = 'Assumed pace (units/mo)'; lu.getCell('E4').font = font({ bold: true, color: PUR }); input(lu, 'F4', R.V || 25, '0');
+    const AS = '$F$3', PACE = '$F$4';
+    bar(lu, r, 'Lease-Up Deals', LU.length); r++;
+    head(lu, r, LU); r++;
+    const l0 = r;
+    // B name · C dev · D style · E units · F occ · G occupied · H vacant · I start · J months · K abs · L to95 · M own · N assumed
+    O.cur.forEach((x) => {
+      const p = x.p;
+      row(lu, r, LU, [p.name, p.owner || p.developer || null, p.style || null, nz(p.units), ok(x.l.o) ? x.l.o / 100 : null,
+        { f: `IF(F${r}="","",E${r}*F${r})` }, { f: `IF(F${r}="","",E${r}-G${r})` }, x.start || null,
+        { f: `IF(I${r}="","",MAX(1,DATEDIF(I${r},${AS},"m")))` }, { f: `IFERROR(G${r}/J${r},"")` }, { f: `IF(F${r}="","",MAX(0,E${r}*0.95-G${r}))` },
+        { f: `IF(L${r}="","",IF(L${r}=0,"Stabilized",IFERROR(EDATE(${AS},ROUNDUP(L${r}/K${r},0)),"")))` },
+        { f: `IF(L${r}="","",IF(L${r}=0,"Stabilized",EDATE(${AS},ROUNDUP(L${r}/${PACE},0))))` }]);
+      r++;
+    });
+    const l1 = r - 1;
+    if (O.cur.length) {
+      row(lu, r, LU, ['Total / Avg', '', '', { f: `SUM(E${l0}:E${l1})` }, { f: `IFERROR(G${r}/E${r},"")` }, { f: `SUM(G${l0}:G${l1})` }, { f: `SUM(H${l0}:H${l1})` }, '', '',
+        { f: `IFERROR(SUMPRODUCT(K${l0}:K${l1},E${l0}:E${l1})/SUMIF(K${l0}:K${l1},"<>",E${l0}:E${l1}),"")` }, { f: `SUM(L${l0}:L${l1})` }, '', ''], { total: true, bold: true });
+      r++;
+    } else { lu.getCell(`B${r}`).value = 'No comps leasing up.'; lu.getCell(`B${r}`).font = font({ italic: true }); r++; }
+    r++;
+    const LP = [{ h: 'Property Name', w: 30, left: true }, { h: 'Developer', w: 24, left: true }, { h: 'Style', w: 11 }, { h: 'Units', w: 8, fmt: F.int },
+      { h: 'Est. Delivery', w: 11, fmt: F.mon }, { h: 'Leasing Starts', w: 10, fmt: F.mon }, { h: 'Assumed Pace', w: 10, fmt: F.int }, { h: 'Months to 95%', w: 10, fmt: F.int },
+      { h: 'Est. 95%', w: 11, fmt: F.mon }];
+    bar(lu, r, 'Pipeline Deals (Under Construction)', LU.length); r++;
+    head(lu, r, LP); r++;
+    const q0 = r;
+    O.fut.forEach((x) => {
+      const p = x.p;
+      row(lu, r, LP, [p.name, p.developer || p.owner || null, p.style || null, nz(p.units), x.dv || null, { f: `IF(F${r}="",${AS},MAX(F${r},${AS}))` },
+        { f: `${PACE}` }, { f: `ROUNDUP(E${r}*0.95/H${r},0)` }, { f: `EDATE(G${r},I${r})` }]);
+      r++;
+    });
+    if (O.fut.length) { row(lu, r, LP, ['Total', '', '', { f: `SUM(E${q0}:E${r - 1})` }, '', '', '', '', { f: `MAX(J${q0}:J${r - 1})` }], { total: true, bold: true }); r++; }
+    else { lu.getCell(`B${r}`).value = 'No projects under construction in the set.'; lu.getCell(`B${r}`).font = font({ italic: true }); }
 
-    // ---------- Lease-up ----------
-    const O = R.O;
-    const LUc = [{ h: 'Property', w: 30, left: true }, { h: 'Stage', w: 16, left: true }, { h: 'Units', w: 8, fmt: F.int }, { h: 'Leasing from', w: 12, fmt: F.date }, { h: 'Occupancy', w: 10, fmt: F.pct1 }, { h: 'Leases / mo', w: 10, fmt: F.dec1 },
-      { h: 'Units to 95%', w: 11, fmt: F.int }, { h: '95% at own pace', w: 13, fmt: F.date }, { h: '95% at assumed pace', w: 15, fmt: F.date, tint: true }];
-    const lu = sheet(wb, 'Lease-Up', cs.name + ' · Lease-up outlook', SUB, LUc, { note: 'Change the assumed pace (blue) and the stabilization dates update. Under construction starts leasing at delivery.' });
-    label(lu.ws, 'K5', 'Assumed pace (leases/mo)', { bold: true }); inputCell(lu.ws, 'K6', R.V || 25, '0');
-    label(lu.ws, 'K8', 'As of', { bold: true }); inputCell(lu.ws, 'K9', today, F.day);
-    lu.ws.getColumn(11).width = 24;
-    if (O) {
-      O.cur.forEach((x) => { const r = lu.row(); lu.put([x.p.name, 'Leasing now', nz(x.p.units), x.start || null, ok(x.l.o) ? x.l.o / 100 : null, ok(x.l.v) ? +x.l.v.toFixed(2) : null,
-        { f: `MAX(0,ROUND(C${r}*0.95-C${r}*E${r},0))` }, { f: `IF(OR(G${r}=0,F${r}=""),"",EDATE($K$9,G${r}/F${r}))` }, { f: `IF(G${r}=0,"Stabilized",EDATE($K$9,G${r}/$K$6))` }]); });
-      O.fut.forEach((x) => { const r = lu.row(); lu.put([x.p.name, 'Under construction', nz(x.p.units), x.dv || x.start || null, null, null,
-        { f: `ROUND(C${r}*0.95,0)` }, '', { f: `IF(D${r}="","",EDATE(MAX(D${r},$K$9),G${r}/$K$6))` }]); });
+    // ================= Pipeline =================
+    const PC = [{ h: 'Count', w: 7 }, { h: 'Property Address', w: 26, left: true }, { h: 'Property Name', w: 28, left: true }, { h: 'Developer', w: 24, left: true },
+      { h: 'Units', w: 8, fmt: F.int }, { h: 'Stories', w: 8 }, { h: 'Style', w: 11 }, { h: 'Construction Start', w: 12, fmt: F.mon }, { h: 'Est. Completion', w: 12, fmt: F.mon }, { h: 'Map', w: 6 }];
+    const pi = newSheet(wb, 'Pipeline', PC.map((c) => c.w));
+    r = title(pi, T('Pipeline'), [['Submarket', R.pipe.bl || subText], ['Date', today, F.day]]);
+    bar(pi, r, 'Under Construction Pipeline', PC.length); r++;
+    head(pi, r, PC); r++;
+    const u0 = r;
+    R._uc.forEach((x, i) => { const p = x.p; row(pi, r, PC, [i + 1, p.address, p.name, p.developer || p.owner || null, nz(p.units), nz(p.stories), p.style || null, x.begun || null, x.dl || null, x.L]); r++; });
+    const u1 = Math.max(u0, r - 1), ucT = r;
+    row(pi, r, PC, [R._uc.length ? { f: `COUNT(B${u0}:B${u1})` } : 0, 'Total Under Construction', '', '', R._uc.length ? { f: `SUM(F${u0}:F${u1})` } : 0, '', '', '', '', ''], { total: true, bold: true }); r += 2;
+    const pr = R.pipe.pr.slice().sort((a, b) => (a.dl || Infinity) - (b.dl || Infinity));
+    bar(pi, r, 'Planned & Proposed Pipeline', PC.length); r++;
+    head(pi, r, PC); r++;
+    const v0 = r;
+    pr.forEach((x, i) => { const p = x.p; row(pi, r, PC, [i + 1, p.address, p.name, p.developer || p.owner || null, nz(p.units), nz(p.stories), p.style || null, null, x.dl || null, '']); r++; });
+    const v1 = Math.max(v0, r - 1), prT = r;
+    row(pi, r, PC, [pr.length ? { f: `COUNT(B${v0}:B${v1})` } : 0, 'Total Planned & Proposed', '', '', pr.length ? { f: `SUM(F${v0}:F${v1})` } : 0, '', '', '', '', ''], { total: true, bold: true }); r += 2;
+    row(pi, r, PC, ['', 'Combined Total (Under Construction & Proposed)', '', '', { f: `F${ucT}+F${prT}` }, '', '', '', '', ''], { total: true, bold: true }); r += 2;
+    // delivery schedule by half-year (SUMIFS on the completion dates above)
+    const y0 = today.getFullYear(), halves = [];
+    for (let k = (today.getMonth() < 6 ? 0 : 1); halves.length < 6; k++) { const y = y0 + Math.floor(k / 2), h = k % 2; halves.push({ label: `H${h + 1} ${y}`, a: [y, h ? 7 : 1, 1], b: h ? [y + 1, 1, 1] : [y, 7, 1] }); }
+    bar(pi, r, 'Delivery Schedule (Units)', 2 + halves.length); r++;
+    const DS = [{ h: 'Status', w: 26, left: true }, { h: 'Units', w: 26, fmt: F.int }].concat(halves.map((x) => ({ h: x.label, fmt: F.int })));
+    head(pi, r, DS); r++;
+    const sumifs = (a, b, h) => `SUMIFS($F$${a}:$F$${b},$J$${a}:$J$${b},">="&DATE(${h.a.join(',')}),$J$${a}:$J$${b},"<"&DATE(${h.b.join(',')}))`;
+    const ds0 = r;
+    row(pi, r, DS, ['Under Construction', { f: `F${ucT}` }].concat(halves.map((h) => (R._uc.length ? { f: sumifs(u0, u1, h) } : 0)))); r++;
+    row(pi, r, DS, ['Planned & Proposed', { f: `F${prT}` }].concat(halves.map((h) => (pr.length ? { f: sumifs(v0, v1, h) } : 0)))); r++;
+    row(pi, r, DS, ['Total', { f: `SUM(C${ds0}:C${r - 1})` }].concat(halves.map((h, i) => ({ f: `SUM(${col(i + 3)}${ds0}:${col(i + 3)}${r - 1})` }))), { total: true, bold: true }); r += 2;
+    if (R.pipe.base) {
+      pi.getCell(`B${r}`).value = `Existing inventory (${R.pipe.bl})`; pi.getCell(`B${r}`).font = font({ bold: true, color: PUR }); input(pi, `F${r}`, R.pipe.base, F.int); r++;
+      pi.getCell(`B${r}`).value = 'Under construction as % of inventory'; pi.getCell(`B${r}`).font = font({ bold: true, color: PUR });
+      const c = pi.getCell(`F${r}`); c.value = { formula: `IFERROR(F${ucT}/F${r - 1},"")` }; c.numFmt = F.pct1; c.font = font({ bold: true }); c.alignment = { horizontal: 'left' };
     }
 
-    // ---------- Pipeline ----------
-    const PIc = [{ h: 'Project', w: 30, left: true }, { h: 'Address', w: 26, left: true }, { h: 'Developer', w: 24, left: true }, { h: 'Type', w: 12, left: true }, { h: 'Stage', w: 16, left: true }, { h: 'Units', w: 8, fmt: F.int }, { h: 'Stories', w: 8 }, { h: 'Start', w: 10, fmt: F.date }, { h: 'Completion', w: 11, fmt: F.date }];
-    const pi = sheet(wb, 'Pipeline', cs.name + ' · Pipeline', SUB, PIc, { note: 'Under construction counts as supply; proposed is listed below it and does not.' });
-    const p0 = pi.row();
-    R.pipe.uc.forEach((x) => pi.put([x.p.name, x.p.address, x.p.developer, x.p.style, 'Under construction', nz(x.p.units), nz(x.p.stories), x.begun || null, x.dl || null]));
-    const p1 = pi.row() - 1, pT = pi.row();
-    pi.put(['Total under construction', '', '', '', '', { f: R.pipe.uc.length ? `SUM(F${p0}:F${p1})` : '0' }, '', '', ''], { total: true, bold: true });
-    label(pi.ws, 'K5', `Inventory (${R.pipe.bl || 'submarket'})`, { bold: true }); inputCell(pi.ws, 'K6', R.pipe.base || 0, F.int, 'Existing units in the baseline submarket');
-    label(pi.ws, 'K8', 'UC as % of inventory', { bold: true }); const kc = pi.ws.getCell('K9'); kc.value = { formula: `IFERROR(F${pT}/K6,"")` }; kc.numFmt = F.pct1; kc.font = { name: FONT, bold: true, color: { argb: MID } };
-    pi.ws.getColumn(11).width = 26;
-    if (R.pipe.pr.length) { pi.skip(); R.pipe.pr.forEach((x) => pi.put([x.p.name, x.p.address, x.p.developer, x.p.style, 'Proposed', nz(x.p.units), nz(x.p.stories), null, x.dl || null])); }
+    // ================= Forecast (RealPage) =================
+    const fc = newSheet(wb, 'Forecast', [12, 11, 12, 11, 11, 13, 12, 12, 12, 4, 30, 12]);
+    const RP = R.rp;
+    r = title(fc, T('RealPage Forecast'), [['Submarket', RP ? RP.label : 'No RealPage submarket linked'], ['Date', today, F.day]]);
+    if (RP) {
+      const FC = [{ h: 'Year', w: 12 }, { h: 'Period', w: 11 }, { h: 'Occupancy', fmt: F.pct1 }, { h: 'Supply (Units)', fmt: F.int }, { h: 'Demand (Units)', fmt: F.int },
+        { h: 'Net Absorption', fmt: F.int }, { h: 'Effective Rent / SF', fmt: F.usd2 }, { h: 'Effective Rent / Unit', fmt: F.usd0 }, { h: 'YoY Rent Change', fmt: F.pct1 }];
+      bar(fc, r, RP.base, FC.length); r++;
+      head(fc, r, FC); r++;
+      const Y = RP.Y, ys = Object.keys(RP.f).map(Number).filter((y) => y >= Y - 10 && y <= Y + 5).sort((a, b) => a - b);
+      const f0 = r;
+      ys.forEach((y, i) => {
+        const v = RP.f[y] || {};
+        row(fc, r, FC, [String(y), y <= Y ? (y === Y ? 'Estimate' : 'Actual') : 'Forecast', nz(v.oc), nz(v.sp), nz(v.dm), { f: `F${r}-E${r}` }, nz(v.eS), nz(v.eR),
+          i && ok(v.eR) ? { f: `IFERROR(I${r}/I${r - 1}-1,"")` } : (ok(v.yR) ? v.yR : null)]);
+        if (y > Y) for (let k = 0; k < FC.length; k++) fc.getCell(r, k + 2).fill = fill(SOFT);
+        r++;
+      });
+      const f1 = r - 1, fIdx = (y) => f0 + ys.indexOf(y);
+      // headline figures to the right: forecast vs the last 10 years
+      const nx = ys.filter((y) => y > Y && y <= Y + 3), hs = ys.filter((y) => y > Y - 10 && y <= Y);
+      if (nx.length && hs.length) {
+        const a = fIdx(nx[0]), b = fIdx(nx[nx.length - 1]), c = fIdx(hs[0]), d = fIdx(hs[hs.length - 1]);
+        const K = [['Rent growth, next 3 yrs (avg/yr)', `AVERAGE(J${a}:J${b})`, F.pct1], ['Rent growth, last 10 yrs (avg/yr)', `AVERAGE(J${c}:J${d})`, F.pct1],
+          ['Occupancy, ' + nx[nx.length - 1], `D${b}`, F.pct1], ['Occupancy, last 10 yrs (avg)', `AVERAGE(D${c}:D${d})`, F.pct1],
+          ['Supply, next 3 yrs (units)', `SUM(E${a}:E${b})`, F.int], ['Demand, next 3 yrs (units)', `SUM(F${a}:F${b})`, F.int], ['Net absorption, next 3 yrs', `SUM(G${a}:G${b})`, F.int]];
+        let kr = f0 - 1;
+        const hk = fc.getCell(kr, 12); hk.value = 'Summary'; [12, 13].forEach((cc) => { const x = fc.getCell(kr, cc); x.fill = fill(LAV); x.font = font({ size: 10, bold: true }); x.border = { bottom: { style: 'medium', color: { argb: MID } } }; });
+        K.forEach(([l, f, fmt]) => { kr++; const x = fc.getCell(kr, 12); x.value = l; x.font = font(); x.border = { bottom: { style: 'thin', color: { argb: LINE } } };
+          const y = fc.getCell(kr, 13); y.value = { formula: `IFERROR(${f},"")` }; y.numFmt = fmt; y.font = font({ bold: true }); y.alignment = { horizontal: 'center' }; y.border = { bottom: { style: 'thin', color: { argb: LINE } } }; });
+      }
+      void f1;
+    }
 
-    // ---------- Sale comps ----------
-    const SCc = [{ h: 'Sold', w: 11, fmt: F.day }, { h: 'Type', w: 11, left: true }, { h: 'Property', w: 30, left: true }, { h: 'Address', w: 26, left: true }, { h: 'Units', w: 8, fmt: F.int }, { h: 'Built', w: 7 }, { h: 'Acres', w: 8, fmt: F.dec2 },
-      { h: 'Price', w: 14, fmt: F.usd0 }, { h: '$/unit', w: 11, fmt: F.usd0, tint: true }, { h: '$/land SF', w: 10, fmt: F.usd2 }, { h: 'Cap rate', w: 9, fmt: F.cap }, { h: 'Buyer', w: 26, left: true }, { h: 'Seller', w: 26, left: true }, { h: 'Distance', w: 9, fmt: F.mi }];
-    const sc = sheet(wb, 'Sale Comps', cs.name + ' · Sale comps', SUB, SCc, { note: 'Closed sales only. $/unit uses planned units for land. Distance from ' + (R.site ? (R.site.name || 'the site') : 'the center of the set') + '.' });
-    R.sales.slice().sort((a, b) => (a.x.comp_type > b.x.comp_type ? 1 : a.x.comp_type < b.x.comp_type ? -1 : String(b.x.sale_date).localeCompare(String(a.x.sale_date)))).forEach((s) => {
-      const x = s.x, r = sc.row(), units = nz(x.units) || nz(x.proposed_units);
-      sc.put([x.sale_date ? new Date(x.sale_date + 'T12:00:00') : null, x.comp_type === 'land' ? 'Land' : 'Investment', x.name || x.address, x.address, units, nz(x.year_built), nz(x.acres) || null, nz(x.sale_price),
-        { f: `IFERROR(H${r}/E${r},"")` }, x.comp_type === 'land' && ok(x.price_per_land_sf) ? +x.price_per_land_sf : null, ok(s.cap) ? s.cap / 100 : null, x.buyer, x.seller, ok(s.d) ? +s.d.toFixed(2) : null]);
-    });
-    sc.ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: SCc.length } };
+    // ================= Sale Comps =================
+    const SC = [{ h: 'Property Name', w: 28, left: true }, { h: 'Property Address', w: 26, left: true }, { h: 'City', w: 14, left: true }, { h: 'Year Built', w: 9 },
+      { h: 'Units', w: 8, fmt: F.int }, { h: 'Sale Date', w: 11, fmt: F.day }, { h: 'Sale Price', w: 15, fmt: F.usd0 }, { h: 'Price / Unit', w: 12, fmt: F.usd0 },
+      { h: 'Price / SF', w: 10, fmt: F.usd2 }, { h: 'Cap Rate', w: 9, fmt: F.pct2 }, { h: 'Buyer', w: 26, left: true }, { h: 'Seller', w: 26, left: true }, { h: 'Distance', w: 9, fmt: F.mi }];
+    const sc = newSheet(wb, 'Sale Comps', SC.map((c) => c.w));
+    r = title(sc, T('Sale Comps'), [['Submarket', subText], ['Date', today, F.day]]);
+    const inv = R.sales.filter((s) => s.x.comp_type !== 'land').sort((a, b) => String(b.x.sale_date).localeCompare(String(a.x.sale_date)));
+    const land = R.sales.filter((s) => s.x.comp_type === 'land').sort((a, b) => String(b.x.sale_date).localeCompare(String(a.x.sale_date)));
+    bar(sc, r, 'Investment Sales', SC.length); r++;
+    head(sc, r, SC); r++;
+    const s0 = r;
+    // B name · C addr · D city · E yr · F units · G date · H price · I $/unit · J $/SF · K cap · L buyer · M seller · N dist
+    inv.forEach((s) => { const x = s.x;
+      row(sc, r, SC, [x.name || x.address, x.address, x.city || x.submarket || null, nz(x.year_built), nz(x.units), d12(x.sale_date), nz(x.sale_price),
+        ok(x.sale_price) && ok(x.units) && +x.units ? { f: `H${r}/F${r}` } : nz(s.ppu), nz(x.price_per_sf), ok(s.cap) ? s.cap / 100 : null, x.buyer || null, x.seller || null, ok(s.d) ? +s.d.toFixed(1) : null]); r++; });
+    if (inv.length) {
+      const s1 = r - 1;
+      row(sc, r, SC, ['Total / Avg', '', '', { f: `IFERROR(ROUND(AVERAGE(E${s0}:E${s1}),0),"")` }, { f: `SUM(F${s0}:F${s1})` }, '', { f: `SUM(H${s0}:H${s1})` },
+        { f: `IFERROR(SUMIFS(H${s0}:H${s1},F${s0}:F${s1},">0")/SUMIFS(F${s0}:F${s1},H${s0}:H${s1},">0"),"")` }, { f: `IFERROR(AVERAGE(J${s0}:J${s1}),"")` }, { f: `IFERROR(AVERAGE(K${s0}:K${s1}),"")` }, '', '', ''], { total: true, bold: true });
+      r++;
+    } else { sc.getCell(`B${r}`).value = 'No investment sales in the set.'; sc.getCell(`B${r}`).font = font({ italic: true }); r++; }
+    if (land.length) {
+      r++;
+      const LC = [{ h: 'Property Name', left: true }, { h: 'Property Address', left: true }, { h: 'City', left: true }, { h: 'Acres', fmt: '0.00' }, { h: 'Planned Units', fmt: F.int },
+        { h: 'Sale Date', fmt: F.day }, { h: 'Sale Price', fmt: F.usd0 }, { h: 'Price / Unit', fmt: F.usd0 }, { h: 'Price / Land SF', fmt: F.usd2 }, { h: 'Units / Acre', fmt: F.dec1 },
+        { h: 'Buyer', left: true }, { h: 'Seller', left: true }, { h: 'Distance', fmt: F.mi }];
+      bar(sc, r, 'Land Sales', SC.length); r++;
+      head(sc, r, LC); r++;
+      const t0 = r;
+      land.forEach((s) => { const x = s.x, un = nz(x.proposed_units) || nz(x.units);
+        row(sc, r, LC, [x.name || x.address, x.address, x.city || x.submarket || null, nz(x.acres), un, d12(x.sale_date), nz(x.sale_price),
+          { f: `IFERROR(H${r}/F${r},"")` }, { f: `IFERROR(H${r}/(E${r}*43560),"")` }, { f: `IFERROR(F${r}/E${r},"")` }, x.buyer || null, x.seller || null, ok(s.d) ? +s.d.toFixed(1) : null]); r++; });
+      const t1 = r - 1;
+      row(sc, r, LC, ['Total / Avg', '', '', { f: `SUM(E${t0}:E${t1})` }, { f: `SUM(F${t0}:F${t1})` }, '', { f: `SUM(H${t0}:H${t1})` },
+        { f: `IFERROR(SUMIFS(H${t0}:H${t1},F${t0}:F${t1},">0")/SUMIFS(F${t0}:F${t1},H${t0}:H${t1},">0"),"")` }, { f: `IFERROR(SUMIFS(H${t0}:H${t1},E${t0}:E${t1},">0")/(SUMIFS(E${t0}:E${t1},H${t0}:H${t1},">0")*43560),"")` },
+        { f: `IFERROR(F${r}/E${r},"")` }, '', '', ''], { total: true, bold: true });
+    }
 
-    // ---------- Unit mix: every floor plan, then saturation by bucket with SUMIFS ----------
-    const M = R.ums;
-    const FPc = [{ h: 'Source', w: 10, left: true }, { h: 'Property', w: 28, left: true }, { h: 'Floor plan', w: 22, left: true }, { h: 'Beds', w: 6 }, { h: 'Bucket', w: 24, left: true }, { h: 'Units', w: 8, fmt: F.int }, { h: 'SF', w: 8, fmt: F.int },
-      { h: 'Asking $/mo', w: 11, fmt: F.usd0 }, { h: 'Asking $/SF', w: 11, fmt: F.usd2, tint: true }, { h: 'Effective $/mo', w: 12, fmt: F.usd0 }, { h: 'Effective $/SF', w: 12, fmt: F.usd2, tint: true }, { h: 'Note', w: 30, left: true }];
-    const fp = sheet(wb, 'Floor Plans', cs.name + ' · Floor plans', SUB, FPc, { note: `Comp floor plans from CoStar (type averages where a comp has none), plus ${M.name}'s plans. Our effective rent uses the lease-up concession on the Unit Mix sheet.` });
-    const f0 = fp.row();
-    const rows = M.comps.map((c) => ({ src: 'Comp', name: c.name, plan: c.plan + (c.fp ? '' : ' (type avg)'), b: c.b, sf: c.sf, u: c.u, a: c.a, e: c.e })).concat(M.ours.map((o) => ({ src: M.name, name: M.name, plan: o.n || 'Plan', b: o.b, sf: o.sf, u: o.u, a: o.r, e: null, note: o.note, ours: true })))
-      .sort((a, b) => (M.bucketOf(a.b, a.sf) - M.bucketOf(b.b, b.sf)) || ((a.sf || 0) - (b.sf || 0)));
-    rows.forEach((x) => { const r = fp.row(); fp.put([x.src, x.name, x.plan, x.b, M.buckets[M.bucketOf(x.b, x.sf)], nz(x.u), nz(x.sf), nz(x.a), { f: `IFERROR(H${r}/G${r},"")` },
-      x.ours ? { f: `IF(H${r}="","",H${r}*(1-'Unit Mix'!$C$4/52))` } : nz(x.e), { f: `IFERROR(J${r}/G${r},"")` }, x.note || ''], x.ours ? { bold: true } : {}); if (x.ours) fp.ws.getRow(r).eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFECF8' } }; }); });
-    const f1 = Math.max(f0, fp.row() - 1);
-    fp.ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: FPc.length } };
-    const um = wb.addWorksheet('Unit Mix', { views: [{ showGridLines: false, state: 'frozen', ySplit: 7 }] });
-    [26, 9, 8, 9, 11, 11, 11, 3, 9, 8, 11, 11, 11, 11].forEach((w, i) => { um.getColumn(i + 1).width = w; });
-    label(um, 'A1', cs.name + ' · Unit mix saturation', { size: 16, bold: true }); label(um, 'A2', SUB, { color: GRAY });
-    label(um, 'A4', 'Lease-up concession (weeks free) for our effective rents', { bold: true }); inputCell(um, 'C4', M.wks || 0, '0.0');
-    const hdr = ['Unit type', 'Comp units', 'Mix', 'Avg SF', 'Asking $/mo', 'Asking $/SF', 'Effective $/SF', '', 'Our units', 'Our mix', 'Our asking $/mo', 'Our $/SF', 'vs comp $/SF', 'Mix vs comps'];
-    const grp = um.getRow(6); grp.getCell(2).value = 'COMPS'; grp.getCell(9).value = (M.name || 'SUBJECT').toUpperCase(); [2, 9].forEach((c) => { grp.getCell(c).font = { name: FONT, size: 9, bold: true, color: { argb: c === 9 ? PUR : GRAY } }; });
-    const hr = um.getRow(7); hdr.forEach((h, i) => { if (!h) return; const c = hr.getCell(i + 1); c.value = h; c.font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i >= 8 ? PUR : MID } }; c.alignment = { horizontal: i ? 'right' : 'left', vertical: 'middle', wrapText: true }; }); hr.height = 30;
-    const FP = (c) => `'Floor Plans'!$${c}$${f0}:$${c}$${f1}`;
-    const b0 = 8;
-    M.buckets.forEach((b, i) => {
-      const r = b0 + i, row = um.getRow(r);
-      const cu = `SUMIFS(${FP('F')},${FP('E')},$A${r},${FP('A')},"Comp")`, ou = `SUMIFS(${FP('F')},${FP('E')},$A${r},${FP('A')},"<>Comp")`;
-      const sumprod = (val, src) => `SUMPRODUCT((${FP('E')}=$A${r})*(${FP('A')}${src})*${FP(val)}*${FP('F')})`;
-      const vals = [b, { formula: cu }, { formula: `IFERROR(B${r}/B$${b0 + M.buckets.length},"")` }, { formula: `IFERROR(${sumprod('G', '="Comp"')}/B${r},"")` }, { formula: `IFERROR(${sumprod('H', '="Comp"')}/B${r},"")` },
-        { formula: `IFERROR(${sumprod('H', '="Comp"')}/${sumprod('G', '="Comp"')},"")` }, { formula: `IFERROR(${sumprod('J', '="Comp"')}/${sumprod('G', '="Comp"')},"")` }, null,
-        { formula: ou }, { formula: `IFERROR(I${r}/I$${b0 + M.buckets.length},"")` }, { formula: `IFERROR(${sumprod('H', '<>"Comp"')}/I${r},"")` }, { formula: `IFERROR(${sumprod('H', '<>"Comp"')}/${sumprod('G', '<>"Comp"')},"")` },
-        { formula: `IF(OR(L${r}="",F${r}=""),"",L${r}-F${r})` }, { formula: `IF(I${r}=0,"",J${r}-C${r})` }];
-      const fm = [null, F.int, F.pct1, F.int, F.usd0, F.usd2, F.usd2, null, F.int, F.pct1, F.usd0, F.usd2, '+$0.00;-$0.00;"–"', '+0.0%;-0.0%;"–"'];
-      vals.forEach((v, k) => { const c = row.getCell(k + 1); c.value = v; if (fm[k]) c.numFmt = fm[k]; c.font = { name: FONT, size: 10, color: { argb: MID } }; c.alignment = { horizontal: k ? 'right' : 'left' }; c.border = { bottom: { style: 'thin', color: { argb: LINE } } }; if (k >= 8) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TINT } }; });
-    });
-    const t = b0 + M.buckets.length, tr = um.getRow(t);
-    const tot = ['Total / average', { formula: `SUM(B${b0}:B${t - 1})` }, { formula: 'IF(B' + t + '=0,"",1)' }, { formula: `IFERROR(SUMPRODUCT(${FP('G')}*${FP('F')}*(${FP('A')}="Comp"))/B${t},"")` }, { formula: `IFERROR(SUMPRODUCT(${FP('H')}*${FP('F')}*(${FP('A')}="Comp"))/B${t},"")` },
-      { formula: `IFERROR(SUMPRODUCT(${FP('H')}*${FP('F')}*(${FP('A')}="Comp"))/SUMPRODUCT(${FP('G')}*${FP('F')}*(${FP('A')}="Comp")),"")` }, { formula: `IFERROR(SUMPRODUCT(${FP('J')}*${FP('F')}*(${FP('A')}="Comp"))/SUMPRODUCT(${FP('G')}*${FP('F')}*(${FP('A')}="Comp")),"")` }, null,
-      { formula: `SUM(I${b0}:I${t - 1})` }, { formula: 'IF(I' + t + '=0,"",1)' }, { formula: `IFERROR(SUMPRODUCT(${FP('H')}*${FP('F')}*(${FP('A')}<>"Comp"))/I${t},"")` }, { formula: `IFERROR(SUMPRODUCT(${FP('H')}*${FP('F')}*(${FP('A')}<>"Comp"))/SUMPRODUCT(${FP('G')}*${FP('F')}*(${FP('A')}<>"Comp")),"")` }, { formula: `IF(OR(L${t}="",F${t}=""),"",L${t}-F${t})` }, null];
-    const fmT = [null, F.int, F.pct1, F.int, F.usd0, F.usd2, F.usd2, null, F.int, F.pct1, F.usd0, F.usd2, '+$0.00;-$0.00;"–"', null];
-    tot.forEach((v, k) => { const c = tr.getCell(k + 1); c.value = v; if (fmT[k]) c.numFmt = fmT[k]; c.font = { name: FONT, size: 10, bold: true, color: { argb: MID } }; c.alignment = { horizontal: k ? 'right' : 'left' }; c.border = { top: { style: 'medium', color: { argb: MID } } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0EEF7' } }; });
-    label(um, `A${t + 2}`, 'Every comp and subject floor plan is on the Floor Plans sheet. Add or change our plans there (Source = ' + M.name + ') and this table follows.', { color: GRAY, size: 9 });
-
-    // ---------- Summary (first sheet) ----------
-    [30, 16, 34].forEach((w, i) => { sm.getColumn(i + 1).width = w; });
-    label(sm, 'A1', 'WILLOW BRIDGE PROPERTY COMPANY', { size: 9, bold: true, color: PUR });
-    label(sm, 'A2', cs.name, { size: 22, bold: true }); label(sm, 'A3', `Rent comp set · ${W.title || ''} · ${todayS}`, { color: GRAY });
-    if (R.site) label(sm, 'A4', `Site: ${R.site.name || 'Site'} (${(+R.site.lat).toFixed(5)}, ${(+R.site.lng).toFixed(5)})`, { color: GRAY });
-    const kp = [
-      ['Rent comps', { f: `COUNTA('Rent Comps'!B${r0}:B${Math.max(r0, r1)})` }, F.int, 'properties'],
-      ['Units', { f: `'Rent Comps'!H${rcT}` }, F.int, 'in the rent comps'],
-      ['Asking rent per SF', { f: `'Rent Comps'!K${rcT}` }, F.usd2, 'weighted by square feet'],
-      ['Asking rent per month', { f: `'Rent Comps'!L${rcT}` }, F.usd0, 'weighted by units'],
-      ['Effective rent per SF', { f: `'Rent Comps'!M${rcT}` }, F.usd2, 'net of concessions'],
-      ['Effective rent per month', { f: `'Rent Comps'!N${rcT}` }, F.usd0, ''],
-      ['Concessions', { f: `'Rent Comps'!O${rcT}` }, '0.0 "wks free"', 'weighted by units'],
-      ['Occupancy', { f: `'Rent Comps'!J${rcT}` }, F.pct1, 'stabilized and leasing up'],
-      ['Average unit size', { f: `'Rent Comps'!I${rcT}` }, '#,##0 "SF"', ''],
-      ['Under construction', { f: `'Pipeline'!F${pT}` }, '#,##0 "units"', R.pipe.bl ? 'pipeline area' : ''],
-      ['UC as % of inventory', { f: `'Pipeline'!K9` }, F.pct1, R.pipe.bl || ''],
-    ];
-    const hh = sm.getRow(6); ['Figure', 'Value', 'Basis'].forEach((h, i) => { const c = hh.getCell(i + 1); c.value = h; c.font = { name: FONT, size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: MID } }; c.alignment = { horizontal: i === 1 ? 'right' : 'left' }; });
-    kp.forEach(([l, v, fmt, b], i) => { const row = sm.getRow(7 + i);
-      const a = row.getCell(1); a.value = l; a.font = { name: FONT, size: 10.5, color: { argb: MID } };
-      const c = row.getCell(2); c.value = { formula: v.f }; c.numFmt = fmt; c.font = { name: FONT, size: 11, bold: true, color: { argb: MID } }; c.alignment = { horizontal: 'right' };
-      const d = row.getCell(3); d.value = b; d.font = { name: FONT, size: 9.5, color: { argb: GRAY } }; d.alignment = { indent: 2 };
-      [a, c, d].forEach((x) => { x.border = { bottom: { style: 'thin', color: { argb: LINE } } }; });
-    });
-    label(sm, `A${8 + kp.length}`, 'Sheets: Rent Comps · Unit Type Rents · Lease-Up · Pipeline · Sale Comps · Floor Plans · Unit Mix. Blue cells are assumptions you can change.', { color: GRAY, size: 9 });
-    label(sm, `A${9 + kp.length}`, 'Source: CoStar, RealPage, brokers and Willow Bridge research. Confidential.', { color: GRAY, size: 9 });
-
-    // page setup for printing every sheet: landscape, fit to one page wide
-    wb.worksheets.forEach((s) => { s.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } }; s.headerFooter = { oddFooter: '&L&8Willow Bridge · Confidential&R&8&P of &N' }; });
+    // ================= map under the rent comps =================
+    try {
+      const png = await Promise.race([mapP, new Promise((res) => setTimeout(() => res(null), 12000))]);
+      if (png) {
+        const id = wb.addImage({ base64: png, extension: 'png' });
+        bar(rc, mapRow, 'Map', RC.length);
+        rc.addImage(id, { tl: { col: 1, row: mapRow }, ext: { width: 1100, height: 640 } });
+        const lg = rc.getCell(`B${mapRow + 35}`);
+        lg.value = `Numbers = rent comps above${R._uc.length ? ' · Gold letters = under construction (Pipeline tab)' : ''}${R.site ? ' · Star = ' + (R.site.name || 'site') : ''}`;
+        lg.font = font({ size: 10, color: 'FF555555' });
+      }
+    } catch (e) { console.warn('[cs excel] map', e); }
+    void rcTot;
 
     const buf = await wb.xlsx.writeBuffer();
+    if (typeof window.__csxCapture === 'function') { window.__csxCapture(buf); return; }   // testing hook
     const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `Willow Bridge - ${cs.name.replace(/[^\w .-]+/g, '')} comp set ${today.toISOString().slice(0, 10)}.xlsx`;
+    a.download = `${mkt} - ${cs.name.replace(/[^\w .-]+/g, '')} - Comp Set ${today.toISOString().slice(0, 10)}.xlsx`;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast('Excel workbook downloaded');
   };
+  // for testing: build the workbook and hand back the buffer instead of downloading
+  window.wbCsExcelBuffer = null;
 })();

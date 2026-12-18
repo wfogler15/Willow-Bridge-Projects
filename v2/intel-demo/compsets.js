@@ -1037,6 +1037,8 @@
       stats: stats(ex), O, V: velOf(cs), site, from,
       pipe: { uc: uc.map((p) => ({ p, dl: deliveryOf(p), begun: begunOf(p) })), pr: pr.map((p) => ({ p, dl: deliveryOf(p) })), st: st.length, prU: u(pr), ucU: u(uc), bl, base, in12 },
       sales: sales.map((x) => ({ x, d: from && x.lat != null ? mi(from, x) : null, ppu: perUnit(x), cap: capOf(x) })),
+      // RealPage history + forecast for the set's baseline submarket (the same blend the comp set page shows)
+      rp: (() => { if (!bl) return null; const r = rpFor(bl, cs); return r ? { label: blendLabel(blendOf(cs, bl).mix), f: r.f, Y: r.Y, base: bl } : null; })(),
       ums: (() => { const C = umsCompPlans(ex), U = umsOf(cs), st0 = stats(ex); const wk = U.wks != null && U.wks !== '' ? +U.wks : (st0.wks != null ? +st0.wks.toFixed(1) : 0);
         return { buckets: UMS_B.map((b) => b[3]), bucketOf: umsBucket, comps: C.plans.map((c) => ({ name: c.p.name, plan: c.plan, fp: c.fp, b: c.b, sf: c.sf, u: c.u, a: c.a, e: c.e })),
           ours: U.plans.map((pl) => { const r = umsRent(pl, C.plans); const a = pl.anc ? C.plans.find((c) => umsKey(c) === pl.anc) : null; return { n: pl.n, b: +pl.b || 0, sf: +pl.sf || null, u: +pl.u || null, r, note: pl.note || (a ? `${a.p.name} ${Math.round(a.sf)} SF ${+pl.prem >= 0 ? '+' : '-'} $${Math.abs(+pl.prem || 0)}` : '') }; }),
@@ -1271,7 +1273,7 @@
               <div class="csx-menu" role="menu" ${UI.menu ? '' : 'hidden'}>
                 ${UI.confirmDel
                   ? `<div class="csx-menuq">Delete “${E(cs.name)}” for everyone in ${E((window.__WBD && window.__WBD.title) || 'this market')}?</div><div class="csx-menurow"><button type="button" class="yx-btn csx-del2">Delete</button><button type="button" class="yx-btn csx-del-no">Keep</button></div>`
-                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF · computer</button><button type="button" role="menuitem" class="csx-pdf csx-pdfp">Download PDF · phone</button><button type="button" role="menuitem" class="csx-umsx">Unit mix saturation (Excel)</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
+                  : `<button type="button" role="menuitem" class="csx-xlsx">Download Excel</button><button type="button" role="menuitem" class="csx-pdf">Download PDF</button><button type="button" role="menuitem" class="csx-umsx">Unit mix saturation (Excel)</button><div class="csx-menusep"></div><button type="button" role="menuitem" class="csx-dup">Duplicate set</button><button type="button" role="menuitem" class="csx-del danger">Delete set…</button>`}
               </div>
             </div>
           </div>

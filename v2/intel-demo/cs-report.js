@@ -1,362 +1,291 @@
-/* Comp set report (Dec 2026): a deck-ready 16:9 PDF of the open comp set, printed from this page.
-   One section per page, long tables continue on their own pages, nothing runs off a page.
-   Cover with map and headline figures · Rent comps · Asking rent by unit type · Lease-up outlook · Pipeline · Sale comps (investment, land).
-   Rent per SF leads, monthly rent second; concessions in weeks free. Data comes from compsets.js (window.wbCsReport). */
+/* Comp set PDF (rebuilt Dec 18 2026). A landscape letter PDF that downloads straight from the Comp Sets tab.
+   Cover (headline figures + map) · Rent comps · Lease-up · Pipeline · RealPage forecast · Sale comps.
+   Same numbering and figures as the Excel workbook (window.wbCsNumber, window.wbCsMapImage in cs-excel.js).
+   Pages are laid out in HTML off screen, rendered with html2canvas and assembled with jsPDF. */
 (function () {
   'use strict';
+  const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+  let libP = null;
+  const loadOne = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('PDF library did not load')); document.head.appendChild(s); });
+  const loadLibs = () => libP || (libP = (async () => { if (!window.html2canvas) await loadOne(LIBS[0]); if (!(window.jspdf && window.jspdf.jsPDF)) await loadOne(LIBS[1]); })().catch((e) => { libP = null; throw e; }));
+
   const E = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const ok = (v) => v != null && !isNaN(v) && v !== '';
+  const ok = (v) => v != null && v !== '' && !isNaN(v);
   const n0 = (v) => (ok(v) ? Math.round(v).toLocaleString('en-US') : '–');
   const usd = (v) => (ok(v) ? '$' + Math.round(v).toLocaleString('en-US') : '–');
   const psf = (v) => (ok(v) ? '$' + (+v).toFixed(2) : '–');
-  const pct = (v, d = 1) => (ok(v) ? (+v).toFixed(d) + '%' : '–');
-  const wk = (v) => (ok(v) ? (+v).toFixed(1) : '–');
+  const pc = (v, d = 1) => (ok(v) ? (+v * 100).toFixed(d) + '%' : '–');          // v is a fraction
+  const sg = (v, d = 1) => (ok(v) ? (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(d) + '%' : '–');
   const mUSD = (v) => (!ok(v) ? '–' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : usd(v));
-  const kUSD = (v) => (ok(v) ? '$' + Math.round(v / 1000).toLocaleString('en-US') + 'K' : '–');
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const my = (d) => (d ? MON[d.getMonth()] + ' ' + d.getFullYear() : '–');
-  const sMon = (s) => { if (!s) return '–'; const [y, m] = String(s).split('-'); return MON[+m - 1] + ' ' + y; };
+  const sDay = (s) => { if (!s) return '–'; const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); return MON[d.getMonth()] + ' ' + d.getFullYear(); };
   const chunk = (a, n) => { const out = []; for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n)); return out.length ? out : [[]]; };
-  const wavg = (rows, f, w) => { let s = 0, t = 0; rows.forEach((r) => { const v = f(r), x = w(r); if (ok(v) && x) { s += v * x; t += x; } }); return t ? s / t : null; };
-  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const letter = (i) => (i < LETTERS.length ? LETTERS[i] : LETTERS[Math.floor(i / LETTERS.length) - 1] + LETTERS[i % LETTERS.length]);
+  const wavg = (rows, f, w) => { let s = 0, t = 0; rows.forEach((r) => { const v = f(r), x = w(r); if (ok(v) && ok(x) && x > 0) { s += v * x; t += x; } }); return t ? s / t : null; };
+  const addMo = (d, m) => { const x = new Date(d); x.setMonth(x.getMonth() + Math.ceil(m)); return x; };
 
-  window.wbCsPrint = async function (cs, opts) {
-    const phone = !!(opts && opts.size === 'phone');
+  // the mark in white for the purple cover panel
+  async function whiteMark() {
+    try {
+      const img = new Image(); img.src = 'shared/wb-mark.png'; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      return c.toDataURL('image/png');
+    } catch (e) { return ''; }
+  }
+
+  const CSS = `
+  #csx-pdf{position:fixed;left:-30000px;top:0;z-index:-1}
+  #csx-pdf .pg{width:1056px;height:816px;background:#fff;box-sizing:border-box;padding:40px 48px 34px;position:relative;overflow:hidden;font-family:Aptos,"Aptos Narrow","Segoe UI",Arial,sans-serif;color:#1D1247;margin-bottom:20px}
+  #csx-pdf .hd{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #432890;padding-bottom:10px;margin-bottom:18px}
+  #csx-pdf .hd .k{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#432890;margin:0 0 4px}
+  #csx-pdf .hd h2{font-size:24px;font-weight:700;margin:0;color:#1D1247;letter-spacing:-.01em}
+  #csx-pdf .hd .r{text-align:right;font-size:11.5px;color:#4a4560;line-height:1.5}
+  #csx-pdf .hd img{width:34px;height:34px;margin-left:16px;vertical-align:middle}
+  #csx-pdf .ft{position:absolute;left:48px;right:48px;bottom:18px;display:flex;justify-content:space-between;font-size:9.5px;color:#6f6a86;border-top:1px solid #e4e1ee;padding-top:7px}
+  #csx-pdf .strip{display:flex;gap:10px;margin-bottom:16px}
+  #csx-pdf .strip>div{flex:1;background:#F3F1FA;border-left:4px solid #432890;padding:9px 12px}
+  #csx-pdf .strip .l{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#432890;margin:0}
+  #csx-pdf .strip .v{font-size:21px;font-weight:700;margin:3px 0 0;color:#1D1247}
+  #csx-pdf .strip .v small{font-size:12px;font-weight:600;color:#4a4560}
+  #csx-pdf .strip .s{font-size:10.5px;color:#4a4560;margin:2px 0 0}
+  #csx-pdf .sec{background:#432890;color:#fff;font-size:12px;font-weight:700;padding:6px 10px;letter-spacing:.02em;margin:0}
+  #csx-pdf table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+  #csx-pdf th{background:#C7C9FE;color:#1D1247;font-weight:700;font-size:10.5px;padding:7px 6px;text-align:center;border-bottom:2px solid #1D1247;line-height:1.2}
+  #csx-pdf th.l,#csx-pdf td.l{text-align:left}
+  #csx-pdf td{padding:6px 6px;text-align:center;border-bottom:1px solid #e4e1ee;color:#1D1247;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #csx-pdf td.nm b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+  #csx-pdf td.nm span{display:block;font-size:10px;color:#5b5670;overflow:hidden;text-overflow:ellipsis}
+  #csx-pdf td.key{font-weight:700}
+  #csx-pdf tr.tot td{background:#F3F1FA;font-weight:700;border-top:1px solid #1D1247;border-bottom:2px solid #1D1247}
+  #csx-pdf .pin{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1D1247;color:#fff;font-size:10px;font-weight:700;font-style:normal}
+  #csx-pdf .pin.uc{background:#D08A12}
+  #csx-pdf .tag{display:inline-block;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:9px}
+  #csx-pdf .tag.lu{background:#FFF1D6;color:#8a5a00}#csx-pdf .tag.pre{background:#E8E4F7;color:#432890}#csx-pdf .tag.st{background:#E6F2EC;color:#1f6b44}
+  #csx-pdf .two{display:flex;gap:22px}#csx-pdf .two>div{flex:1;min-width:0}
+  #csx-pdf .note{font-size:10.5px;color:#4a4560;margin:8px 0 0}
+  #csx-pdf .chart{border:1px solid #e4e1ee;padding:10px 12px 6px}
+  #csx-pdf .chart h4{margin:0 0 6px;font-size:11.5px;font-weight:700;color:#1D1247}
+  #csx-pdf .chart .lg{font-size:10px;color:#4a4560;margin-top:4px}
+  #csx-pdf .chart .lg i{display:inline-block;width:10px;height:10px;margin:0 4px -1px 10px}
+  /* cover */
+  #csx-pdf .cover{padding:0;display:flex}
+  #csx-pdf .cv-l{width:360px;background:#1D1247;color:#fff;padding:44px 36px 30px;box-sizing:border-box;display:flex;flex-direction:column}
+  #csx-pdf .cv-l img{width:46px;height:46px}
+  #csx-pdf .cv-k{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#C7C9FE;margin:34px 0 8px}
+  #csx-pdf .cv-l h1{font-size:34px;line-height:1.08;margin:0;font-weight:700;letter-spacing:-.01em}
+  #csx-pdf .cv-sub{font-size:13px;color:#dcd8f2;margin:12px 0 0;line-height:1.45}
+  #csx-pdf .cks{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+  #csx-pdf .ck .l{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#C7C9FE;margin:0}
+  #csx-pdf .ck .v{font-size:22px;font-weight:700;margin:3px 0 0}
+  #csx-pdf .ck .v small{font-size:12px;font-weight:600;color:#dcd8f2}
+  #csx-pdf .ck .s{font-size:10px;color:#dcd8f2;margin:1px 0 0}
+  #csx-pdf .cv-f{margin-top:auto;font-size:10.5px;color:#C7C9FE;border-top:1px solid rgba(255,255,255,.25);padding-top:10px}
+  #csx-pdf .cv-r{flex:1;position:relative;background:#eef0f4}
+  #csx-pdf .cv-r img.map{width:100%;height:100%;object-fit:cover;display:block}
+  #csx-pdf .cv-r .nomap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#6f6a86;font-size:13px}
+  #csx-pdf .cv-key{position:absolute;left:16px;bottom:16px;background:#fff;padding:8px 12px;font-size:10.5px;color:#1D1247;box-shadow:0 1px 4px rgba(0,0,0,.18);display:flex;gap:14px;align-items:center}
+  #csx-pdf .cv-key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  `;
+
+  window.wbCsPrint = async function (cs) {
     if (!cs || typeof window.wbCsReport !== 'function') return;
-    const btn = document.querySelector('.csx-pdfbtn'); const btnTxt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Building PDF…'; }
+    const toast = (t) => { try { if (window.WB && WB.toast) WB.toast(t); } catch (e) {} };
+    toast('Building the PDF…');
     let R;
-    try { R = await window.wbCsReport(cs); } finally { if (btn) { btn.disabled = false; btn.textContent = btnTxt; } }
+    try { [R] = await Promise.all([window.wbCsReport(cs), loadLibs()]); } catch (e) { toast('Couldn’t build the PDF: ' + (e.message || e)); return; }
+    window.wbCsNumber(R);
+    const [mapImg, mark] = await Promise.all([Promise.race([window.wbCsMapImage(R, 696, 816), new Promise((r) => setTimeout(() => r(null), 12000))]), whiteMark()]);
     const W = window.__WBD || {};
+    const mkt = String(W.title || '').replace(/\s*(MSA|Metro)$/i, '').split(',')[0] || 'Market';
     const today = new Date(), todayS = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    const rent = R.ex.slice().sort((a, b) => (b.p.avgAskingSF || 0) - (a.p.avgAskingSF || 0));
-    rent.forEach((r, i) => { r.n = i + 1; });
-    const uc = R.pipe.uc.slice().sort((a, b) => (a.dl || Infinity) - (b.dl || Infinity));
-    uc.forEach((r, i) => { r.L = letter(i); });
-    const S = R.stats || {};
+    const rent = R._rent, uc = R._uc, S = R.stats || {}, O = R.O || { cur: [], fut: [] }, V = R.V || 25;
     const subs = [...new Set(rent.map((r) => r.p.submarket).filter(Boolean))];
-    const yrs = rent.map((r) => r.p.yearBuilt).filter(Boolean);
-    const subline = [subs.length === 1 ? subs[0] : subs.length ? subs.length + ' submarkets' : W.title, rent.length + ' rent comps', n0(S.units) + ' units', yrs.length ? (Math.min(...yrs) === Math.max(...yrs) ? Math.min(...yrs) : Math.min(...yrs) + '–' + Math.max(...yrs)) : null].filter(Boolean).join('   ·   ');
-    const asOf = (() => { const d = rent.map((r) => r.p.costarAsOf).filter(Boolean).sort().pop(); return d ? new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null; })();
-
-    let page = 0;
     const pages = [];
-    const head = (section, cont) => `<header><div><p class="k">${E(section)}${cont ? `<span class="ct">${E(cont)}</span>` : ''}</p><h2>${E(cs.name)}</h2></div><img src="shared/wb-mark.png" alt=""></header>`;
-    const foot = (note) => `<footer><span>${E(note)}</span><span>Willow Bridge Property Company · Confidential · ${E(todayS)} · <b>${++page}</b></span></footer>`;
-    const SRC = 'Source: CoStar' + (asOf ? ' (' + asOf + ')' : '') + ' and Willow Bridge research. Averages weighted by units; rent per SF by square feet. Concessions as weeks free on a 12-month lease.';
+    let pgN = 0;
+    const head = (k, sub) => `<div class="hd"><div><p class="k">${E(k)}</p><h2>${E(cs.name)}</h2></div><div class="r">${E(sub || (subs.join(' · ') || mkt))}<br>${E(todayS)}<img src="shared/wb-mark.png" alt=""></div></div>`;
+    const foot = (src) => `<div class="ft"><span>${E(src || 'Source: CoStar, RealPage and Willow Bridge research.')}</span><span>Willow Bridge Property Company · Confidential · ${++pgN}</span></div>`;
     const strip = (items) => `<div class="strip">${items.map(([l, v, s]) => `<div><p class="l">${l}</p><p class="v">${v}</p>${s ? `<p class="s">${s}</p>` : ''}</div>`).join('')}</div>`;
-    const cont = (k, n) => (n > 1 ? `${k + 1} of ${n}` : '');
+    const statTag = (r) => (r.pre ? '<span class="tag pre">Pre-leasing</span>' : r.lease ? '<span class="tag lu">Lease-up</span>' : '<span class="tag st">Stabilized</span>');
+    const effU = wavg(rent, (r) => r.p.avgEffectiveUnit, (r) => r.p.units);
 
-    // ---------- 1. cover ----------
-    const kpi = (l, v, s) => `<div class="ck"><p class="l">${l}</p><p class="v">${v}</p>${s ? `<p class="s">${s}</p>` : ''}</div>`;
-    const occN = rent.filter((r) => ok(r.occ)).length;
+    // ---------- cover ----------
     pages.push(`<section class="pg cover">
       <div class="cv-l">
-        <img class="cv-mark" src="shared/wb-mark.png" alt="">
+        ${mark ? `<img src="${mark}" alt="">` : ''}
         <p class="cv-k">Rent comp set</p>
         <h1>${E(cs.name)}</h1>
-        <p class="cv-sub">${E(subline)}</p>
-        ${R.site ? `<p class="cv-site"><span>★</span>${E(R.site.name || 'Site')}</p>` : ''}
+        <p class="cv-sub">${E(mkt)}${subs.length ? ' · ' + E(subs.length > 3 ? subs.length + ' submarkets' : subs.join(', ')) : ''}<br>${rent.length} rent comps · ${n0(S.units)} units${R.site ? '<br>Site: ' + E(R.site.name || 'Site') : ''}</p>
         <div class="cks">
-          ${kpi('Asking rent', psf(S.ask) + '<small>/SF</small>', ok(S.askU) ? usd(S.askU) + ' per month' : '')}
-          ${kpi('Effective rent', psf(S.eff) + '<small>/SF</small>', ok(S.ask) && ok(S.eff) ? (((S.ask - S.eff) / S.ask) * 100).toFixed(1) + '% below asking' : 'Net of concessions')}
-          ${kpi('Concessions', wk(S.wks) + '<small> wks free</small>', rent.filter((r) => r.wks > 0.25).length + ' of ' + rent.length + ' offering')}
-          ${kpi('Occupancy', pct(S.occ) , occN ? 'Stabilized and leasing up' : '')}
-          ${kpi('Average unit', n0(S.sf) + '<small> SF</small>', ok(S.units) ? n0(S.units) + ' units' : '')}
-          ${kpi('Under construction', n0(R.pipe.ucU) + '<small> units</small>', R.pipe.base ? ((R.pipe.ucU / R.pipe.base) * 100).toFixed(1) + '% of ' + E(R.pipe.bl) : uc.length + ' projects')}
+          <div class="ck"><p class="l">Asking rent</p><p class="v">${psf(S.ask)}<small> /SF</small></p><p class="s">${usd(S.askU)} per month</p></div>
+          <div class="ck"><p class="l">Effective rent</p><p class="v">${psf(S.eff)}<small> /SF</small></p><p class="s">${usd(effU)} per month</p></div>
+          <div class="ck"><p class="l">Occupancy</p><p class="v">${ok(S.occ) ? (+S.occ).toFixed(1) + '%' : '–'}</p><p class="s">Stabilized and leasing up</p></div>
+          <div class="ck"><p class="l">Concessions</p><p class="v">${ok(S.wks) ? (+S.wks).toFixed(1) : '–'}<small> wks free</small></p><p class="s">${rent.filter((r) => r.wks > 0.25).length} of ${rent.length} offering</p></div>
+          <div class="ck"><p class="l">Under construction</p><p class="v">${n0(R.pipe.ucU)}<small> units</small></p><p class="s">${R.pipe.base ? ((R.pipe.ucU / R.pipe.base) * 100).toFixed(1) + '% of ' + E(R.pipe.bl) + ' inventory' : uc.length + ' projects'}</p></div>
+          <div class="ck"><p class="l">Rent growth</p><p class="v">${R.rp ? sg(avgGrowth(R.rp, 1, 3)) : '–'}<small>${R.rp ? ' /yr' : ''}</small></p><p class="s">${R.rp ? 'RealPage forecast, next 3 yrs' : 'No RealPage link'}</p></div>
         </div>
-        <p class="cv-foot">Willow Bridge Property Company<span>${E(todayS)}</span></p>
+        <p class="cv-f">Willow Bridge Property Company<br>${E(todayS)}</p>
       </div>
-      <div class="cv-r"><div id="csr-map"></div>
-        <div class="cv-key"><span><i class="ex"></i>Rent comp</span>${uc.length ? '<span><i class="uc"></i>Under construction</span>' : ''}${R.site ? '<span><i class="st">★</i>Site</span>' : ''}</div></div>
-    </section>`);
+      <div class="cv-r">${mapImg ? `<img class="map" src="${mapImg}" alt="">` : '<div class="nomap">Map unavailable</div>'}
+        <div class="cv-key"><span><i style="background:#1D1247"></i>Rent comp (#)</span>${uc.length ? '<span><i style="background:#D08A12"></i>Under construction (letter)</span>' : ''}${R.site ? '<span><i style="background:#432890"></i>Site</span>' : ''}</div>
+      </div></section>`);
 
-    // ---------- 2. rent comps ----------
+    // ---------- rent comps ----------
     if (rent.length) {
-      const PER = 9, parts = chunk(rent, PER);
-      const th = `<tr><th class="no">#</th><th class="nm">Property</th><th>Built</th><th>Units</th><th>Avg SF</th><th>Occ.</th><th class="g">Asking $/SF</th><th>$/mo</th><th class="g">Eff. $/SF</th><th>$/mo</th><th>Wks free</th></tr>`;
-      const tag = (r) => (r.pre ? `<em class="tg pre">Pre-leasing${r.dl ? ' · delivers ' + my(r.dl) : ''}</em>` : r.lease ? '<em class="tg lu">Lease-up</em>' : '');
-      const tr = (r) => `<tr><td class="no"><i class="pin">${r.n}</i></td><td class="nm"><b>${E(r.p.name || '')}</b>${tag(r)}<span>${E([r.p.address, r.p.owner].filter(Boolean).join(' · '))}</span></td>
-        <td>${r.p.yearBuilt || '–'}</td><td>${n0(r.p.units)}</td><td>${n0(r.p.avgUnitSF)}</td><td>${r.pre ? (ok(r.p.preLeasing) ? pct(r.p.preLeasing, 0) + ' pre' : '–') : pct(r.occ)}</td>
-        <td class="g"><b>${psf(r.p.avgAskingSF)}</b></td><td>${usd(r.p.avgAskingUnit)}</td><td class="g"><b>${psf(r.p.avgEffectiveSF)}</b></td><td>${usd(r.p.avgEffectiveUnit)}</td><td>${wk(r.wks)}</td></tr>`;
-      const avg = `<tr class="avg"><td></td><td class="nm"><b>Set average</b><span>${rent.length} properties · weighted by units</span></td><td>${yrs.length ? Math.round(wavg(rent, (r) => r.p.yearBuilt, (r) => r.p.units)) : '–'}</td><td>${n0(S.units)}</td><td>${n0(S.sf)}</td><td>${pct(S.occ)}</td>
-        <td class="g"><b>${psf(S.ask)}</b></td><td>${usd(S.askU)}</td><td class="g"><b>${psf(S.eff)}</b></td><td>${usd(wavg(rent, (r) => r.p.avgEffectiveUnit, (r) => r.p.units))}</td><td>${wk(S.wks)}</td></tr>`;
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Rent comps', cont(k, parts.length))}
-        ${k === 0 ? strip([['Asking', psf(S.ask) + '<small>/SF</small>', usd(S.askU) + '/mo'], ['Effective', psf(S.eff) + '<small>/SF</small>', usd(wavg(rent, (r) => r.p.avgEffectiveUnit, (r) => r.p.units)) + '/mo'], ['Occupancy', pct(S.occ), ''], ['Concessions', wk(S.wks) + '<small> wks</small>', ''], ['Avg unit', n0(S.sf) + '<small> SF</small>', '']]) : ''}
-        <table class="t"><colgroup><col style="width:4%"><col style="width:30%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:7%"></colgroup>
-        <thead>${th}</thead><tbody>${part.map(tr).join('')}${k === parts.length - 1 ? avg : ''}</tbody></table>${foot(SRC)}</section>`));
+      const PER = 13, parts = chunk(rent, PER);
+      const totRow = (label, rows) => `<tr class="tot"><td></td><td class="l">${label}</td><td></td><td>${n0(rows.reduce((a, r) => a + (+r.p.units || 0), 0))}</td>
+        <td>${n0(wavg(rows, (r) => r.p.yearBuilt, (r) => r.p.units))}</td><td></td><td>${n0(wavg(rows, (r) => r.p.avgUnitSF, (r) => r.p.units))}</td><td>${ok(wavg(rows, (r) => r.occ, (r) => r.p.units)) ? wavg(rows, (r) => r.occ, (r) => r.p.units).toFixed(1) + '%' : '–'}</td>
+        <td class="key">${psf(wavg(rows, (r) => r.p.avgAskingSF, (r) => (r.p.units || 0) * (r.p.avgUnitSF || 0)))}</td><td>${usd(wavg(rows, (r) => r.p.avgAskingUnit, (r) => r.p.units))}</td>
+        <td class="key">${psf(wavg(rows, (r) => r.p.avgEffectiveSF, (r) => (r.p.units || 0) * (r.p.avgUnitSF || 0)))}</td><td>${usd(wavg(rows, (r) => r.p.avgEffectiveUnit, (r) => r.p.units))}</td><td>${ok(wavg(rows, (r) => r.wks, (r) => r.p.units)) ? wavg(rows, (r) => r.wks, (r) => r.p.units).toFixed(1) : '–'}</td></tr>`;
+      const stab = rent.filter((r) => r.stat === 'Stabilized'), lu = rent.filter((r) => r.stat === 'Lease-Up');
+      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Rent comps' + (parts.length > 1 ? ` · ${k + 1} of ${parts.length}` : ''))}
+        ${k === 0 ? strip([['Asking rent', psf(S.ask) + '<small> /SF</small>', usd(S.askU) + ' per month'], ['Effective rent', psf(S.eff) + '<small> /SF</small>', usd(effU) + ' per month'],
+          ['Occupancy', ok(S.occ) ? (+S.occ).toFixed(1) + '%' : '–', stab.length + ' stabilized · ' + lu.length + ' leasing up'], ['Concessions', (ok(S.wks) ? (+S.wks).toFixed(1) : '–') + '<small> wks free</small>', 'weighted by units'],
+          ['Avg unit', n0(S.sf) + '<small> SF</small>', n0(S.units) + ' units']]) : ''}
+        <table><colgroup><col style="width:4%"><col style="width:25%"><col style="width:9%"><col style="width:6%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6.5%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:6.5%"></colgroup>
+        <thead><tr><th>#</th><th class="l">Property</th><th>Status</th><th>Units</th><th>Built</th><th>Style</th><th>Avg SF</th><th>Occupancy</th><th>Asking /SF</th><th>Asking /mo</th><th>Effective /SF</th><th>Effective /mo</th><th>Wks free</th></tr></thead>
+        <tbody>${part.map((r) => `<tr><td><i class="pin">${r.n}</i></td><td class="l nm"><b>${E(r.p.name || '')}</b><span>${E([r.p.address, r.p.submarket].filter(Boolean).join(' · '))}</span></td><td>${statTag(r)}</td>
+          <td>${n0(r.p.units)}</td><td>${r.p.yearBuilt || '–'}</td><td>${E(r.p.style || '–')}</td><td>${n0(r.p.avgUnitSF)}</td><td>${r.pre ? (ok(r.p.preLeasing) ? (+r.p.preLeasing).toFixed(0) + '% pre' : '–') : ok(r.occ) ? (+r.occ).toFixed(1) + '%' : '–'}</td>
+          <td class="key">${psf(r.p.avgAskingSF)}</td><td>${usd(r.p.avgAskingUnit)}</td><td class="key">${psf(r.p.avgEffectiveSF)}</td><td>${usd(r.p.avgEffectiveUnit)}</td><td>${ok(r.wks) ? (+r.wks).toFixed(1) : '–'}</td></tr>`).join('')}
+        ${k === parts.length - 1 ? (stab.length && lu.length ? totRow('Stabilized', stab) + totRow('Lease-up', lu) : '') + totRow('All comps', rent) : ''}</tbody></table>
+        ${foot('Source: CoStar and Willow Bridge research. Averages weighted by units; rent per SF by square feet. Concessions in weeks free.')}</section>`));
     }
 
-    // ---------- 3. asking rent by unit type ----------
-    const types = [['Studio', 'studioRent', 'studioSF', 'unitsStudio'], ['1 bed', 'oneRent', 'oneSF', 'units1Bed'], ['2 bed', 'twoRent', 'twoSF', 'units2Bed'], ['3 bed', 'threeRent', 'threeSF', 'units3Bed']]
-      .filter((t) => rent.some((r) => ok(r.p[t[1]])));
-    if (types.length && rent.length) {
-      const cell = (p, t) => { const r = p[t[1]], sf = p[t[2]]; if (!ok(r)) return '<td class="mx">–</td>'; return `<td class="mx"><b>${psf(sf ? r / sf : null)}</b><span>${usd(r)} · ${n0(sf)} SF</span></td>`; };
-      const tAvg = (t) => { const xs = rent.filter((r) => ok(r.p[t[1]]) && r.p[t[2]]); const w = (r) => r.p[t[3]] || r.p.units || 1; const den = xs.reduce((a, r) => a + w(r), 0); if (!den) return '<td class="mx">–</td>';
-        const rr = xs.reduce((a, r) => a + r.p[t[1]] * w(r), 0) / den, sf = xs.reduce((a, r) => a + r.p[t[2]] * w(r), 0) / den; return `<td class="mx"><b>${psf(rr / sf)}</b><span>${usd(rr)} · ${n0(sf)} SF</span></td>`; };
-      const parts = chunk(rent, 11);
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Asking rent by unit type', cont(k, parts.length))}
-        <table class="t mix"><colgroup><col style="width:4%"><col style="width:${36 - types.length}%">${types.map(() => `<col style="width:${(60 + types.length) / types.length}%">`).join('')}</colgroup>
-        <thead><tr><th class="no">#</th><th class="nm">Property</th>${types.map((t) => `<th class="mx">${t[0]}</th>`).join('')}</tr></thead>
-        <tbody>${part.map((r) => `<tr><td class="no"><i class="pin">${r.n}</i></td><td class="nm"><b>${E(r.p.name || '')}</b><span>${[r.p.yearBuilt, r.p.units ? n0(r.p.units) + ' units' : ''].filter(Boolean).join(' · ')}</span></td>${types.map((t) => cell(r.p, t)).join('')}</tr>`).join('')}
-        ${k === parts.length - 1 ? `<tr class="avg"><td></td><td class="nm"><b>Set average</b><span>Weighted by units of each type</span></td>${types.map(tAvg).join('')}</tr>` : ''}</tbody></table>${foot('Asking rent per SF, with monthly rent and average unit size under it. ' + SRC)}</section>`));
+    // ---------- lease-up ----------
+    if (O.cur.length || O.fut.length) {
+      const cur = O.cur.slice().sort((a, b) => (a.start || 0) - (b.start || 0));
+      const ownTo95 = (x) => (x.l.done ? 'Stabilized' : x.l.stab ? my(x.l.stab) : '–');
+      const atPace = (x) => (x.l.done ? 'Stabilized' : x.atV ? my(x.atV) : '–');
+      const absAvg = wavg(cur, (x) => x.l.v, (x) => x.p.units);
+      const fut = O.fut.slice().sort((a, b) => (a.start || 0) - (b.start || 0));
+      pages.push(`<section class="pg">${head('Lease-up outlook')}
+        ${strip([['Leasing now', n0(cur.length) + '<small> properties</small>', n0(O.uNow) + ' units'], ['Avg absorption', ok(absAvg) ? absAvg.toFixed(1) + '<small> /mo</small>' : '–', 'per property, since leasing began'],
+          ['Assumed pace', n0(V) + '<small> /mo</small>', 'for projects still to deliver'], ['Delivering next', n0(fut.length) + '<small> projects</small>', n0(O.uNext) + ' units under construction']])}
+        ${cur.length ? `<p class="sec">Leasing now</p><table><colgroup><col style="width:27%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:11%"><col style="width:9%"><col style="width:8%"><col style="width:8%"></colgroup>
+          <thead><tr><th class="l">Property</th><th>Units</th><th>Occupancy</th><th>Leasing since</th><th>Months leasing</th><th>Avg absorption /mo</th><th>Units to 95%</th><th>95% (own pace)</th><th>95% (at ${n0(V)}/mo)</th></tr></thead>
+          <tbody>${cur.map((x) => `<tr><td class="l nm"><b>${E(x.p.name || '')}</b><span>${E([x.p.style, x.p.yearBuilt].filter(Boolean).join(' · '))}</span></td><td>${n0(x.p.units)}</td><td>${ok(x.l.o) ? (+x.l.o).toFixed(1) + '%' : '–'}</td>
+            <td>${my(x.start)}</td><td>${ok(x.l.mo) ? Math.round(x.l.mo) : '–'}</td><td class="key">${ok(x.l.v) ? x.l.v.toFixed(1) : '–'}</td><td>${x.l.target != null ? n0(Math.max(0, x.l.target - x.l.leased)) : '–'}</td><td>${ownTo95(x)}</td><td>${atPace(x)}</td></tr>`).join('')}
+          <tr class="tot"><td class="l">Total / avg</td><td>${n0(O.uNow)}</td><td>${O.uNow ? ((O.leased / O.uNow) * 100).toFixed(1) + '%' : '–'}</td><td></td><td></td><td>${ok(absAvg) ? absAvg.toFixed(1) : '–'}</td><td>${n0(cur.reduce((a, x) => a + (x.l.target != null ? Math.max(0, x.l.target - x.l.leased) : 0), 0))}</td><td></td><td></td></tr></tbody></table>` : ''}
+        ${fut.length ? `<p class="sec" style="margin-top:16px">Under construction · leasing from delivery at ${n0(V)} units/mo</p><table><colgroup><col style="width:4%"><col style="width:31%"><col style="width:25%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"></colgroup>
+          <thead><tr><th>Map</th><th class="l">Project</th><th class="l">Developer</th><th>Units</th><th>Est. delivery</th><th>Months to 95%</th><th>Est. 95%</th></tr></thead>
+          <tbody>${fut.slice(0, cur.length > 8 ? 4 : 8).map((x) => { const u = uc.find((q) => q.p === x.p); return `<tr><td>${u ? `<i class="pin uc">${u.L}</i>` : ''}</td><td class="l nm"><b>${E(x.p.name || '')}</b><span>${E(x.p.address || '')}</span></td><td class="l">${E(x.p.developer || x.p.owner || '–')}</td>
+            <td>${n0(x.p.units)}</td><td>${my(x.dv)}</td><td>${n0(Math.ceil(((x.p.units || 0) * 0.95) / V))}</td><td class="key">${my(x.atV)}</td></tr>`; }).join('')}</tbody></table>` : ''}
+        ${foot('Absorption = occupied units ÷ months since leasing began (CoStar occupancy). 95% dates at the assumed pace are a planning view, not a forecast.')}</section>`);
     }
 
-    // ---------- 4. lease-up outlook ----------
-    const O = R.O;
-    if (O && (O.cur.length || O.fut.length)) {
-      const rows = O.cur.map((x) => ({ x, kind: 'now' })).concat(O.fut.map((x) => ({ x, kind: 'next' })));
-      const starts = rows.map((r) => +(r.x.start || today)), ends = rows.flatMap((r) => [r.x.atV, r.x.l && !r.x.l.done ? r.x.l.stab : null].filter(Boolean).map(Number));
-      const t0 = new Date(Math.max(Math.min(...starts, +today), +today - 3 * 365 * 86400000)); t0.setDate(1);
-      const t1 = new Date(Math.max(...ends, +today + 180 * 86400000));
-      const span = (t1 - t0) / 0.84 || 1, X = (d) => Math.max(0, Math.min(100, ((+d - t0) / span) * 100));
-      const ticks = []; for (let y = t0.getFullYear() + 1; y <= t1.getFullYear() + 1; y++) { const d = new Date(y, 0, 1); if (X(d) > 2 && X(d) < 98 && Math.abs(X(d) - X(today)) > 5) ticks.push(d); }
-      const grid = `<div class="tl-ax">${ticks.map((d) => `<span style="left:${X(d)}%">${d.getFullYear()}</span>`).join('')}<span class="today" style="left:${X(today)}%">Today</span></div>`;
-      const endLbl = (d, txt, cls) => (X(d) > 90 ? `<b class="end ${cls || ''}" style="right:${(100 - X(d)).toFixed(2)}%;margin-right:6px;margin-left:0">${txt}</b>` : `<b class="end ${cls || ''}" style="left:${X(d)}%">${txt}</b>`);
-      const bar = (r) => {
-        const x = r.x, s0 = x.start || today, l = x.l || {}, end = x.atV;
-        let h = '';
-        if (r.kind === 'now') {
-          h += `<i class="seg done" style="left:${X(s0)}%;width:${Math.max(0.6, X(today) - X(s0))}%"></i>`;
-          if (end && !l.done) h += `<i class="seg ahead" style="left:${X(today)}%;width:${Math.max(0.6, X(end) - X(today))}%"></i>${endLbl(end, my(end))}`;
-          if (l.done) h += `<b class="end ok" style="left:${X(today)}%">Stabilized</b>`;
-        } else {
-          if (x.begun && x.begun < s0) h += `<i class="seg build" style="left:${X(x.begun)}%;width:${Math.max(0.6, X(s0) - X(x.begun))}%"></i>`;
-          if (end) h += `<i class="seg next" style="left:${X(s0)}%;width:${Math.max(0.6, X(end) - X(s0))}%"></i>${endLbl(end, my(end))}`;
-        }
-        return `<div class="tl-bar"><i class="tl-today" style="left:${X(today)}%"></i>${h}</div>`;
-      };
-      const label = (r) => { const p = r.x.p; const L = r.kind === 'next' ? (uc.find((u) => u.p === p) || {}).L : null; const n = r.kind === 'now' ? (rent.find((q) => q.p === p) || {}).n : null;
-        return `<td class="nm">${n ? `<i class="pin">${n}</i>` : L ? `<i class="pin uc">${L}</i>` : ''}<b>${E(p.name || '')}</b><span>${n0(p.units)} units · ${r.kind === 'now' ? 'leasing since ' + my(r.x.start) : 'delivers ' + my(r.x.dv || r.x.start)}</span></td>`; };
-      const stat = (r) => { const l = r.x.l || {}; return r.kind === 'now' ? `<td>${pct(l.o, 0)}</td><td>${ok(l.v) ? l.v.toFixed(1) : '–'}</td>` : `<td>–</td><td>–</td>`; };
-      const parts = chunk(rows, 8);
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Lease-up outlook', cont(k, parts.length))}
-        ${k === 0 ? strip([['Leasing now', n0(O.uNow) + '<small> units</small>', O.cur.length + (O.cur.length === 1 ? ' property' : ' properties') + (O.uNow ? ' · ' + ((O.leased / O.uNow) * 100).toFixed(0) + '% occupied' : '')], ['Pace now', ok(O.vNow) && O.vNow ? O.vNow.toFixed(0) + '<small> leases/mo</small>' : '–', 'Combined, since leasing began'], ['Coming', n0(O.uNext) + '<small> units</small>', O.fut.length + ' under construction'], [`All at 95% · ${O.V}/mo`, O.lastV ? my(O.lastV) : '–', 'Every property at the assumed pace']]) : ''}
-        <table class="t tl"><colgroup><col style="width:27%"><col style="width:7%"><col style="width:7%"><col style="width:59%"></colgroup>
-        <thead><tr><th class="nm">Property</th><th>Occ.</th><th>Leases/mo</th><th class="tlh">${grid}</th></tr></thead>
-        <tbody>${part.map((r) => `<tr>${label(r)}${stat(r)}<td class="tlc">${bar(r)}</td></tr>`).join('')}</tbody></table>
-        <div class="tl-key"><span><i class="done"></i>Leased to date</span><span><i class="ahead"></i>To 95% at ${O.V} leases/mo</span><span><i class="build"></i>Under construction</span><span><i class="next"></i>Lease-up after delivery at ${O.V}/mo</span></div>
-        ${foot('Stabilization is 95% occupied. Leasing now: pace is units leased since leasing began. Under construction: leasing starts at delivery at the assumed pace. ' + SRC)}</section>`));
-    }
-
-    // ---------- 5. pipeline ----------
+    // ---------- pipeline ----------
     if (uc.length || R.pipe.pr.length) {
-      const P = R.pipe, rel = (n) => (P.base ? ((n / P.base) * 100).toFixed(1) + '% of ' + P.bl + ' inventory' : '');
-      const next = uc.find((r) => r.dl && r.dl >= new Date(Date.now() - 31 * 86400000));
-      const parts = chunk(uc, 9);
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Pipeline', cont(k, parts.length))}
-        ${k === 0 ? strip([['Under construction', n0(P.ucU) + '<small> units</small>', rel(P.ucU) || uc.length + ' projects'], ['Delivering in 12 months', n0(P.in12) + '<small> units</small>', rel(P.in12)], ['Next delivery', next ? my(next.dl) : '–', next ? next.p.name : ''], ['Proposed', n0(P.prU) + '<small> units</small>', P.pr.length + ' projects · not counted as supply']]) : ''}
-        ${part.length ? `<table class="t"><colgroup><col style="width:4%"><col style="width:30%"><col style="width:20%"><col style="width:12%"><col style="width:8%"><col style="width:6%"><col style="width:10%"><col style="width:10%"></colgroup>
-        <thead><tr><th class="no"></th><th class="nm">Under construction</th><th class="lt">Developer</th><th class="lt">Type</th><th>Units</th><th>Stories</th><th>Start</th><th>Completion</th></tr></thead>
-        <tbody>${part.map((r) => `<tr><td class="no"><i class="pin uc">${r.L}</i></td><td class="nm"><b>${E(r.p.name || '')}</b><span>${E([r.p.address, r.p.submarket].filter(Boolean).join(' · '))}</span></td><td class="lt">${E(r.p.developer || '–')}</td><td class="lt">${E(r.p.style || '–')}</td><td>${n0(r.p.units)}</td><td>${r.p.stories || '–'}</td><td>${my(r.begun)}</td><td><b>${my(r.dl)}</b></td></tr>`).join('')}
-        ${k === parts.length - 1 ? `<tr class="avg"><td></td><td class="nm"><b>Total under construction</b><span>${uc.length} projects</span></td><td></td><td></td><td>${n0(P.ucU)}</td><td></td><td></td><td></td></tr>` : ''}</tbody></table>` : '<p class="none">Nothing under construction in this set’s pipeline area.</p>'}
-        ${foot('Under construction only; proposed projects are listed on the cover figure and not counted as supply. ' + SRC)}</section>`));
+      const pr = R.pipe.pr.slice().sort((a, b) => (a.dl || Infinity) - (b.dl || Infinity));
+      const y0 = today.getFullYear(), halves = [];
+      for (let k = (today.getMonth() < 6 ? 0 : 1); halves.length < 6; k++) { const y = y0 + Math.floor(k / 2), h = k % 2; halves.push({ l: `H${h + 1} ${y}`, a: new Date(y, h ? 6 : 0, 1), b: new Date(h ? y + 1 : y, h ? 0 : 6, 1) }); }
+      const inH = (list, h) => list.reduce((a, x) => a + (x.dl && x.dl >= h.a && x.dl < h.b ? +x.p.units || 0 : 0), 0);
+      const rowsUC = uc.slice(0, 9), rowsPR = pr.slice(0, Math.max(0, 12 - rowsUC.length));
+      pages.push(`<section class="pg">${head('Pipeline', R.pipe.bl || undefined)}
+        ${strip([['Under construction', n0(R.pipe.ucU) + '<small> units</small>', uc.length + ' projects'], ['Planned & proposed', n0(R.pipe.prU) + '<small> units</small>', pr.length + ' projects'],
+          ['Delivering in 12 months', n0(R.pipe.in12) + '<small> units</small>', 'under construction'], ['Share of inventory', R.pipe.base ? ((R.pipe.ucU / R.pipe.base) * 100).toFixed(1) + '%' : '–', R.pipe.base ? 'UC vs ' + n0(R.pipe.base) + ' existing units' : '']])}
+        <div class="two"><div style="flex:2.3">
+        ${rowsUC.length ? `<p class="sec">Under construction</p><table><colgroup><col style="width:7%"><col style="width:37%"><col style="width:28%"><col style="width:10%"><col style="width:9%"><col style="width:9%"></colgroup>
+          <thead><tr><th>Map</th><th class="l">Project</th><th class="l">Developer</th><th>Units</th><th>Start</th><th>Delivery</th></tr></thead>
+          <tbody>${rowsUC.map((x) => `<tr><td><i class="pin uc">${x.L}</i></td><td class="l nm"><b>${E(x.p.name || '')}</b><span>${E([x.p.address, x.p.style].filter(Boolean).join(' · '))}</span></td><td class="l">${E(x.p.developer || x.p.owner || '–')}</td><td>${n0(x.p.units)}</td><td>${my(x.begun)}</td><td class="key">${my(x.dl)}</td></tr>`).join('')}
+          <tr class="tot"><td></td><td class="l">Total under construction</td><td></td><td>${n0(R.pipe.ucU)}</td><td></td><td></td></tr></tbody></table>` : ''}
+        ${rowsPR.length ? `<p class="sec" style="margin-top:14px">Planned &amp; proposed</p><table><colgroup><col style="width:7%"><col style="width:37%"><col style="width:28%"><col style="width:10%"><col style="width:18%"></colgroup>
+          <thead><tr><th></th><th class="l">Project</th><th class="l">Developer</th><th>Units</th><th>Est. delivery</th></tr></thead>
+          <tbody>${rowsPR.map((x) => `<tr><td></td><td class="l nm"><b>${E(x.p.name || '')}</b><span>${E(x.p.address || '')}</span></td><td class="l">${E(x.p.developer || x.p.owner || '–')}</td><td>${n0(x.p.units)}</td><td>${my(x.dl)}</td></tr>`).join('')}
+          <tr class="tot"><td></td><td class="l">Total planned &amp; proposed</td><td></td><td>${n0(R.pipe.prU)}</td><td></td></tr></tbody></table>` : ''}
+        </div><div>
+          <p class="sec">Delivery schedule (units)</p>
+          <table><thead><tr><th class="l">Half</th><th>UC</th><th>Proposed</th><th>Total</th></tr></thead>
+          <tbody>${halves.map((h) => { const a = inH(uc, h), b = inH(pr, h); return `<tr><td class="l">${h.l}</td><td>${a ? n0(a) : '–'}</td><td>${b ? n0(b) : '–'}</td><td class="key">${a + b ? n0(a + b) : '–'}</td></tr>`; }).join('')}
+          <tr class="tot"><td class="l">Total</td><td>${n0(halves.reduce((s, h) => s + inH(uc, h), 0))}</td><td>${n0(halves.reduce((s, h) => s + inH(pr, h), 0))}</td><td>${n0(halves.reduce((s, h) => s + inH(uc, h) + inH(pr, h), 0))}</td></tr></tbody></table>
+        </div></div>
+        ${foot('Source: CoStar, city planning records and Willow Bridge research. Delivery dates are estimates.' + (uc.length > rowsUC.length || pr.length > rowsPR.length ? ' Full list in the Excel workbook.' : ''))}</section>`);
     }
 
-    // ---------- 6. sale comps ----------
-    const inv = R.sales.filter((s) => s.x.comp_type === 'investment').sort((a, b) => String(b.x.sale_date).localeCompare(String(a.x.sale_date)));
+    // ---------- RealPage forecast ----------
+    if (R.rp) {
+      const RP = R.rp, Y = RP.Y, ys = Object.keys(RP.f).map(Number).filter((y) => y >= Y - 10 && y <= Y + 5).sort((a, b) => a - b);
+      const v = (y, k) => (RP.f[y] || {})[k];
+      const hs = ys.filter((y) => y > Y - 10 && y <= Y), nx = ys.filter((y) => y > Y && y <= Y + 3);
+      const avg = (arr, k) => { const a = arr.map((y) => v(y, k)).filter(ok); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
+      const sum = (arr, k) => arr.reduce((s, y) => s + (v(y, k) || 0), 0);
+      // charts: effective rent per SF (line) and supply vs demand (bars)
+      const CW = 430, CH = 150, P = 26;
+      const xs = (i) => P + (i * (CW - P - 8)) / Math.max(1, ys.length - 1);
+      const rv = ys.map((y) => v(y, 'eS') ?? v(y, 'eR')).map((x) => (ok(x) ? +x : null)), rmin = Math.min(...rv.filter(ok)), rmax = Math.max(...rv.filter(ok));
+      const ry = (x) => CH - 18 - ((x - rmin) / ((rmax - rmin) || 1)) * (CH - 36);
+      const splitX = xs(ys.indexOf(Y)) + 4;
+      const line = rv.map((x, i) => (ok(x) ? `${xs(i).toFixed(1)},${ry(x).toFixed(1)}` : null)).filter(Boolean).join(' ');
+      const isPsf = ok(v(Y, 'eS'));
+      const rentSvg = `<svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}"><rect x="${splitX}" y="0" width="${CW - splitX}" height="${CH - 16}" fill="#F3F1FA"/><polyline points="${line}" fill="none" stroke="#432890" stroke-width="2.5"/>
+        ${rv.map((x, i) => (ok(x) && (i === 0 || ys[i] === Y || i === ys.length - 1) ? `<text x="${xs(i)}" y="${ry(x) - 7}" font-size="10" text-anchor="middle" fill="#1D1247" font-weight="700">${isPsf ? psf(x) : usd(x)}</text>` : '')).join('')}
+        ${ys.map((y, i) => (i % 2 === 0 ? `<text x="${xs(i)}" y="${CH - 3}" font-size="9" text-anchor="middle" fill="#4a4560">${String(y).slice(2)}</text>` : '')).join('')}</svg>`;
+      const smax = Math.max(1, ...ys.map((y) => Math.max(v(y, 'sp') || 0, v(y, 'dm') || 0))), smin = Math.min(0, ...ys.map((y) => v(y, 'dm') || 0));
+      const sy = (x) => (CH - 18) - ((x - smin) / (smax - smin)) * (CH - 30), bw = ((CW - P - 8) / ys.length) / 2.6;
+      const sdSvg = `<svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}"><rect x="${splitX}" y="0" width="${CW - splitX}" height="${CH - 16}" fill="#F3F1FA"/><line x1="${P - 6}" x2="${CW}" y1="${sy(0)}" y2="${sy(0)}" stroke="#bdb8cf"/>
+        ${ys.map((y, i) => { const s = v(y, 'sp') || 0, d = v(y, 'dm') || 0; return `<rect x="${xs(i) - bw - 1}" y="${Math.min(sy(s), sy(0))}" width="${bw}" height="${Math.abs(sy(s) - sy(0))}" fill="#C7C9FE"/><rect x="${xs(i) + 1}" y="${Math.min(sy(d), sy(0))}" width="${bw}" height="${Math.abs(sy(d) - sy(0))}" fill="#1D1247"/>`; }).join('')}
+        ${ys.map((y, i) => (i % 2 === 0 ? `<text x="${xs(i)}" y="${CH - 3}" font-size="9" text-anchor="middle" fill="#4a4560">${String(y).slice(2)}</text>` : '')).join('')}</svg>`;
+      const tys = ys.filter((y) => y >= Y - 5);
+      pages.push(`<section class="pg">${head('RealPage forecast', RP.label)}
+        ${strip([['Rent growth', sg(avgGrowth(RP, 1, 3)) + '<small> /yr</small>', `forecast ${Y + 1}–${Y + 3} · 10-yr ${sg(avg(hs, 'yR'))}/yr`], ['Occupancy', pc(v(Y + 3, 'oc')), `in ${Y + 3} · 10-yr avg ${pc(avg(hs, 'oc'))}`],
+          ['Supply', n0(sum(nx, 'sp')) + '<small> units</small>', `delivered ${Y + 1}–${Y + 3}`], ['Demand', n0(sum(nx, 'dm')) + '<small> units</small>', `absorbed ${Y + 1}–${Y + 3} · net ${n0(sum(nx, 'dm') - sum(nx, 'sp'))}`]])}
+        <div class="two"><div class="chart"><h4>Effective rent ${isPsf ? 'per SF' : 'per unit'}</h4>${rentSvg}<div class="lg">Shaded = forecast</div></div>
+          <div class="chart"><h4>Supply vs demand (units)</h4>${sdSvg}<div class="lg"><i style="background:#C7C9FE"></i>Delivered<i style="background:#1D1247"></i>Absorbed · shaded = forecast</div></div></div>
+        <table style="margin-top:14px"><thead><tr><th class="l">Year</th>${tys.map((y) => `<th${y > Y ? ' style="background:#E8E4F7"' : ''}>${y}${y > Y ? ' F' : y === Y ? ' E' : ''}</th>`).join('')}</tr></thead>
+          <tbody>
+            <tr><td class="l key">Occupancy</td>${tys.map((y) => `<td>${pc(v(y, 'oc'))}</td>`).join('')}</tr>
+            <tr><td class="l key">Effective rent ${isPsf ? '/SF' : '/mo'}</td>${tys.map((y) => `<td>${isPsf ? psf(v(y, 'eS')) : usd(v(y, 'eR'))}</td>`).join('')}</tr>
+            <tr><td class="l key">Rent growth</td>${tys.map((y) => `<td>${sg(v(y, 'yR'))}</td>`).join('')}</tr>
+            <tr><td class="l key">Supply</td>${tys.map((y) => `<td>${n0(v(y, 'sp'))}</td>`).join('')}</tr>
+            <tr><td class="l key">Demand</td>${tys.map((y) => `<td>${n0(v(y, 'dm'))}</td>`).join('')}</tr>
+            <tr><td class="l key">Net absorption</td>${tys.map((y) => `<td>${n0((v(y, 'dm') || 0) - (v(y, 'sp') || 0))}</td>`).join('')}</tr>
+          </tbody></table>
+        ${foot('Source: RealPage. E = estimate, F = forecast. No secondary distribution permitted without the express permission of RealPage.')}</section>`);
+    }
+
+    // ---------- sale comps ----------
+    const inv = R.sales.filter((s) => s.x.comp_type !== 'land').sort((a, b) => String(b.x.sale_date).localeCompare(String(a.x.sale_date)));
     const land = R.sales.filter((s) => s.x.comp_type === 'land').sort((a, b) => String(b.x.sale_date).localeCompare(String(a.x.sale_date)));
-    const dist = (s) => (ok(s.d) ? s.d.toFixed(1) + ' mi' : '–');
-    const fromTxt = R.site ? 'from ' + (R.site.name || 'the site') : 'from the center of the set';
-    if (inv.length) {
-      const avgPPU = wavg(inv, (s) => s.ppu, (s) => +s.x.units || 1), caps = inv.map((s) => s.cap).filter(ok);
-      const parts = chunk(inv, 9);
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Sale comps · Investment', cont(k, parts.length))}
-        ${k === 0 ? strip([['Sales', String(inv.length), 'Closed, most recent first'], ['Average price per unit', kUSD(avgPPU), 'Weighted by units'], ['Average cap rate', caps.length ? (caps.reduce((a, b) => a + b, 0) / caps.length).toFixed(2) + '%' : '–', caps.length + ' with a reported cap'], ['Total volume', mUSD(inv.reduce((a, s) => a + (+s.x.sale_price || 0), 0)), '']]) : ''}
-        <table class="t"><colgroup><col style="width:9%"><col style="width:27%"><col style="width:7%"><col style="width:7%"><col style="width:10%"><col style="width:9%"><col style="width:7%"><col style="width:16%"><col style="width:8%"></colgroup>
-        <thead><tr><th class="lt">Sold</th><th class="nm">Property</th><th>Units</th><th>Built</th><th>Price</th><th class="g">$/unit</th><th>Cap</th><th class="lt">Buyer</th><th>Distance</th></tr></thead>
-        <tbody>${part.map((s) => `<tr><td class="lt">${sMon(s.x.sale_date)}</td><td class="nm"><b>${E(s.x.name || s.x.address || '')}</b><span>${E([s.x.address, s.x.submarket || s.x.city].filter(Boolean).join(' · '))}</span></td><td>${n0(s.x.units)}</td><td>${s.x.year_built || '–'}</td><td>${mUSD(+s.x.sale_price)}</td><td class="g"><b>${kUSD(s.ppu)}</b></td><td>${ok(s.cap) ? (+s.cap).toFixed(2) + '%' : '–'}</td><td class="lt sm">${E(s.x.buyer || '–')}</td><td>${dist(s)}</td></tr>`).join('')}</tbody></table>
-        ${foot('Closed sales only. Distance ' + fromTxt + '. Source: CoStar, brokers and Willow Bridge research.')}</section>`));
-    }
-    if (land.length) {
-      const parts = chunk(land, 9);
-      parts.forEach((part, k) => pages.push(`<section class="pg">${head('Sale comps · Land', cont(k, parts.length))}
-        ${k === 0 ? strip([['Sales', String(land.length), 'Closed, most recent first'], ['Average price per unit', kUSD(wavg(land, (s) => s.ppu, (s) => +(s.x.proposed_units || s.x.units) || 1)), 'Per planned unit'], ['Average $/land SF', psf(wavg(land, (s) => +s.x.price_per_land_sf || null, () => 1)), ''], ['Total volume', mUSD(land.reduce((a, s) => a + (+s.x.sale_price || 0), 0)), '']]) : ''}
-        <table class="t"><colgroup><col style="width:9%"><col style="width:27%"><col style="width:7%"><col style="width:8%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:14%"><col style="width:8%"></colgroup>
-        <thead><tr><th class="lt">Sold</th><th class="nm">Site</th><th>Acres</th><th>Units</th><th>Price</th><th class="g">$/unit</th><th>$/land SF</th><th class="lt">Buyer</th><th>Distance</th></tr></thead>
-        <tbody>${part.map((s) => { const un = +(s.x.proposed_units || s.x.units) || null; return `<tr><td class="lt">${sMon(s.x.sale_date)}</td><td class="nm"><b>${E(s.x.name || s.x.address || '')}</b><span>${E([s.x.address, s.x.submarket || s.x.city].filter(Boolean).join(' · '))}</span></td><td>${ok(+s.x.acres) && +s.x.acres ? (+s.x.acres).toFixed(2) : '–'}</td><td>${n0(un)}</td><td>${mUSD(+s.x.sale_price)}</td><td class="g"><b>${kUSD(s.ppu)}</b></td><td>${+s.x.price_per_land_sf ? psf(+s.x.price_per_land_sf) : '–'}</td><td class="lt sm">${E(s.x.buyer || '–')}</td><td>${dist(s)}</td></tr>`; }).join('')}</tbody></table>
-        ${foot('Closed sales only. Units are planned units where known. Distance ' + fromTxt + '. Source: CoStar, brokers and Willow Bridge research.')}</section>`));
+    if (inv.length || land.length) {
+      const invRows = inv.slice(0, land.length ? 9 : 14), landRows = land.slice(0, Math.max(0, 14 - invRows.length - 2));
+      const ppu = wavg(inv, (s) => s.ppu, (s) => +s.x.units || 1), caps = inv.map((s) => s.cap).filter(ok);
+      pages.push(`<section class="pg">${head('Sale comps')}
+        ${strip([['Investment sales', n0(inv.length), mUSD(inv.reduce((a, s) => a + (+s.x.sale_price || 0), 0)) + ' total'], ['Avg price per unit', usd(ppu), 'weighted by units'],
+          ['Avg cap rate', caps.length ? (caps.reduce((a, x) => a + x, 0) / caps.length).toFixed(2) + '%' : '–', caps.length + ' reported'], ['Land sales', n0(land.length), land.length ? usd(wavg(land, (s) => s.ppu, () => 1)) + ' per planned unit' : '']])}
+        ${invRows.length ? `<p class="sec">Investment sales</p><table><colgroup><col style="width:9%"><col style="width:27%"><col style="width:7%"><col style="width:7%"><col style="width:11%"><col style="width:10%"><col style="width:8%"><col style="width:21%"></colgroup>
+          <thead><tr><th>Sold</th><th class="l">Property</th><th>Built</th><th>Units</th><th>Price</th><th>Price /unit</th><th>Cap rate</th><th class="l">Buyer</th></tr></thead>
+          <tbody>${invRows.map((s) => `<tr><td>${sDay(s.x.sale_date)}</td><td class="l nm"><b>${E(s.x.name || s.x.address || '')}</b><span>${E([s.x.address, s.x.city || s.x.submarket].filter(Boolean).join(' · '))}</span></td><td>${s.x.year_built || '–'}</td><td>${n0(s.x.units)}</td>
+            <td>${mUSD(+s.x.sale_price)}</td><td class="key">${usd(s.ppu)}</td><td>${ok(s.cap) ? (+s.cap).toFixed(2) + '%' : '–'}</td><td class="l">${E(s.x.buyer || '–')}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${landRows.length ? `<p class="sec" style="margin-top:14px">Land sales</p><table><colgroup><col style="width:9%"><col style="width:30%"><col style="width:8%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:21%"></colgroup>
+          <thead><tr><th>Sold</th><th class="l">Site</th><th>Acres</th><th>Planned units</th><th>Price</th><th>Price /unit</th><th class="l">Buyer</th></tr></thead>
+          <tbody>${landRows.map((s) => `<tr><td>${sDay(s.x.sale_date)}</td><td class="l nm"><b>${E(s.x.name || s.x.address || '')}</b><span>${E([s.x.address, s.x.city || s.x.submarket].filter(Boolean).join(' · '))}</span></td><td>${ok(s.x.acres) ? (+s.x.acres).toFixed(2) : '–'}</td>
+            <td>${n0(s.x.proposed_units || s.x.units)}</td><td>${mUSD(+s.x.sale_price)}</td><td class="key">${usd(s.ppu)}</td><td class="l">${E(s.x.buyer || '–')}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${foot('Source: CoStar, county records and Willow Bridge research. Closed sales only.' + (inv.length > invRows.length || land.length > landRows.length ? ' Full list in the Excel workbook.' : ''))}</section>`);
     }
 
-    // ---------- print ----------
-    document.getElementById('cs-report') && document.getElementById('cs-report').remove();
-    document.getElementById('cs-report-css') && document.getElementById('cs-report-css').remove();
-    const st = document.createElement('style'); st.id = 'cs-report-css'; st.textContent = phone ? CSS.replace('@page { size: 13.333in 7.5in; margin: 0; }', '') + PHONE_CSS : CSS; document.head.appendChild(st);
-    const el = document.createElement('div'); el.id = 'cs-report'; if (phone) el.className = 'phone'; el.innerHTML = pages.join(''); document.body.appendChild(el);
-    el.style.cssText = 'display:block;position:fixed;left:-20000px;top:0;';
-    // the cover map: a Mapbox static image (prints sharp every time); the free tile map is the fallback
-    const host = document.getElementById('csr-map');
-    let map = null, tiles = null, waitImg = null;
-    const pinsStatic = () => {
-      const o = [];
-      rent.forEach((r) => { if (r.p.lat != null && r.n <= 99) o.push(`pin-m-${r.n}+1d1247(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
-      uc.forEach((r) => { if (r.p.lat != null && /^[A-Z]$/.test(r.L)) o.push(`pin-m-${r.L.toLowerCase()}+d08a12(${(+r.p.lng).toFixed(5)},${(+r.p.lat).toFixed(5)})`); });
-      if (R.site) o.push(`pin-l-star+432890(${(+R.site.lng).toFixed(5)},${(+R.site.lat).toFixed(5)})`);
-      return o;
-    };
+    // ---------- render and download ----------
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const host = document.createElement('div'); host.id = 'csx-pdf'; host.innerHTML = pages.join(''); document.body.appendChild(host);
+    if (window.__csxPreview) { host.style.cssText = 'position:absolute;left:0;top:0;z-index:99999;background:#888;padding:20px'; window.__csxHost = host; return; }   // testing: show the pages instead of downloading
     try {
-      const tok = typeof window.wbMapboxToken === 'function' ? await window.wbMapboxToken() : null;
-      const o = pinsStatic();
-      if (tok && o.length) {
-        const url = `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${encodeURIComponent(o.join(',')).replace(/%2C/g, ',').replace(/%2B/g, '+').replace(/%28/g, '(').replace(/%29/g, ')')}/auto/1100x1000@2x?padding=90,90,120,90&logo=false&access_token=${tok}`;
-        host.innerHTML = `<img class="csr-static" alt="" src="${url}"><span class="csr-attr">© Mapbox © OpenStreetMap</span>`;
-        const img = host.querySelector('img');
-        waitImg = new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); });
+      await Promise.all([...host.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
+      try { await document.fonts.ready; } catch (e) {}
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'in', format: 'letter', compress: true });
+      const secs = [...host.querySelectorAll('.pg')];
+      for (let i = 0; i < secs.length; i++) {
+        const canvas = await window.html2canvas(secs[i], { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, width: 1056, height: 816, windowWidth: 1200 });
+        if (i) pdf.addPage('letter', 'landscape');
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 11, 8.5, undefined, 'FAST');
       }
-    } catch (e) { waitImg = null; }
-    const leafletMap = () => {
-      try {
-        host.innerHTML = '';
-        map = L.map(host, { zoomControl: false, attributionControl: false, fadeAnimation: false, zoomAnimation: false, zoomSnap: 0.25 });
-        tiles = (typeof wbEsriLightGray === 'function' ? wbEsriLightGray() : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}')).addTo(map);   // raster tiles: they print, vector maps don't
-        const pts = [];
-        rent.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin', html: `<span>${r.n}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 500 }).addTo(map); });
-        uc.forEach((r) => { if (r.p.lat == null) return; pts.push([r.p.lat, r.p.lng]); L.marker([r.p.lat, r.p.lng], { icon: L.divIcon({ className: 'csr-pin uc', html: `<span>${r.L}</span>`, iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 400 }).addTo(map); });
-        if (R.site) { pts.push([R.site.lat, R.site.lng]); L.marker([R.site.lat, R.site.lng], { icon: L.divIcon({ className: 'csr-site', html: '<span>★</span>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 }).addTo(map); }
-        map.invalidateSize();
-        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15, animate: false });
-        else if (pts.length) map.setView(pts[0], 14, { animate: false });
-        else map.setView(W.center || [39.74, -104.99], 11, { animate: false });
-      } catch (e) { console.warn('[report] map', e); }
-    };
-    let done = false;
-    const go = () => {
-      if (done) return; done = true;
-      el.style.cssText = '';
-      const cleanup = () => { try { map && map.remove(); } catch (e) {} el.remove(); st.remove(); window.removeEventListener('afterprint', cleanup); };
-      window.addEventListener('afterprint', cleanup);
-      const t = document.title; document.title = 'Willow Bridge - ' + cs.name + ' comp set' + (phone ? ' (phone)' : '');
-      setTimeout(() => { window.print(); document.title = t; }, 250);
-    };
-    if (waitImg && await Promise.race([waitImg, new Promise((r) => setTimeout(() => r(false), 8000))])) { go(); return; }
-    leafletMap();
-    let pending = 0;
-    if (tiles && typeof tiles.eachLayer === 'function') tiles.eachLayer((l) => { pending++; l.once('load', () => { if (--pending <= 0) setTimeout(go, 400); }); });
-    else if (tiles && tiles.once) tiles.once('load', () => setTimeout(go, 400));
-    setTimeout(go, 7000);
+      pdf.save(`${mkt} - ${cs.name.replace(/[^\w .-]+/g, '')} - Comp Set ${today.toISOString().slice(0, 10)}.pdf`);
+      toast('PDF downloaded');
+    } catch (e) { console.error(e); toast('Couldn’t build the PDF: ' + (e.message || e)); }
+    finally { host.remove(); st.remove(); }
   };
 
-  // Phone size (Dec 10): a tall narrow page that reads on a phone without zooming. Same sections, stacked;
-  // tables keep the columns that matter on a tour (rent $/SF first) and run onto the next page when long.
-  const PHONE_CSS = `
-  @page { size: 4.6in 10in; margin: 0; }
-  #cs-report.phone .pg { width:4.6in; height:auto; min-height:10in; padding:0.32in 0.28in 0.3in; overflow:visible; }
-  #cs-report.phone header { flex-direction:column; align-items:flex-start; gap:6px; }
-  #cs-report.phone header h2 { font-size:17pt; }
-  #cs-report.phone header img { display:none; }
-  #cs-report.phone footer { flex-direction:column; gap:4px; font-size:6.5pt; margin-top:0.2in; }
-  #cs-report.phone .strip { display:grid; grid-template-columns:1fr 1fr; gap:0.14in 0.16in; }
-  #cs-report.phone .strip > div { padding:0; border-left:0; border-top:1px solid #e3e1ea; padding-top:6px; }
-  #cs-report.phone .strip .v { font-size:15pt; }
-  #cs-report.phone table.t { table-layout:auto; font-size:8.5pt; }
-  #cs-report.phone table.t col { width:auto !important; }
-  #cs-report.phone table.t td, #cs-report.phone table.t th { padding:5px 4px; }
-  #cs-report.phone table.t td.nm { white-space:normal; }
-  #cs-report.phone table.t tr { break-inside:avoid; page-break-inside:avoid; }
-  #cs-report.phone table.t:not(.mix):not(.tl) thead th:nth-child(n+3):nth-child(-n+5), #cs-report.phone table.t:not(.mix):not(.tl) tbody td:nth-child(n+3):nth-child(-n+5) { display:none; }
-  #cs-report.phone table.t:not(.mix):not(.tl) thead th:nth-child(n+9), #cs-report.phone table.t:not(.mix):not(.tl) tbody td:nth-child(n+9) { display:none; }
-  #cs-report.phone .cover { flex-direction:column; min-height:10in; }
-  #cs-report.phone .cv-l { width:auto; padding:0.4in 0.32in 0.3in; }
-  #cs-report.phone .cover h1 { font-size:24pt; }
-  #cs-report.phone .cks { gap:0.14in 0.2in; }
-  #cs-report.phone .ck .v { font-size:15pt; }
-  #cs-report.phone .cv-r { flex:none; height:4in; }
-  #cs-report.phone .cv-key { left:0.15in; bottom:0.15in; font-size:7pt; gap:8px; }
-  #cs-report.phone table.tl th.tlh, #cs-report.phone table.tl td.tlc { display:none; }
-  `;
-  const CSS = `
-  @page { size: 13.333in 7.5in; margin: 0; }
-  #cs-report { display:none; }
-  @media print {
-    html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
-    body > *:not(#cs-report) { display:none !important; }
-    #cs-report { display:block !important; position:static !important; }
+  // average annual effective rent growth over years Y+a … Y+b of a RealPage blend
+  function avgGrowth(RP, a, b) {
+    const g = []; for (let i = a; i <= b; i++) { const r = RP.f[RP.Y + i]; if (r && ok(r.yR)) g.push(+r.yR); }
+    return g.length ? g.reduce((s, x) => s + x, 0) / g.length : null;
   }
-  #cs-report { font-family: Aptos, 'Aptos Display', Inter, 'Segoe UI', Arial, sans-serif; color:#1D1247; line-height:1.25; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  #cs-report * { box-sizing:border-box; }
-  #cs-report .pg { width:13.333in; height:7.5in; padding:0.5in 0.6in 0.42in; display:flex; flex-direction:column; overflow:hidden; background:#fff; page-break-after:always; break-after:page; position:relative; }
-  #cs-report .pg:last-child { page-break-after:auto; break-after:auto; }
-  #cs-report header { display:flex; justify-content:space-between; align-items:flex-end; padding-bottom:0.12in; border-bottom:1.5px solid #1D1247; margin-bottom:0.22in; flex:none; }
-  #cs-report header .k { margin:0 0 3px; font-size:10pt; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#432890; }
-  #cs-report header .k .ct { margin-left:10px; color:#8a86a0; letter-spacing:.04em; font-weight:500; }
-  #cs-report header h2 { margin:0; font-size:22pt; font-weight:600; letter-spacing:-.01em; }
-  #cs-report header img { height:0.42in; }
-  #cs-report footer { margin-top:auto; padding-top:0.1in; border-top:1px solid #e3e1ea; display:flex; justify-content:space-between; gap:0.4in; font-size:7.5pt; color:#7d7994; flex:none; }
-  #cs-report footer span:first-child { max-width:8in; }
-  #cs-report footer b { color:#1D1247; font-weight:600; }
-  #cs-report .strip { display:flex; gap:0; margin:0 0 0.2in; flex:none; }
-  #cs-report .strip > div { flex:1; padding:0 0.2in; border-left:1px solid #e3e1ea; }
-  #cs-report .strip > div:first-child { padding-left:0; border-left:0; }
-  #cs-report .strip .l { margin:0; font-size:8pt; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#7d7994; }
-  #cs-report .strip .v { margin:3px 0 1px; font-size:19pt; font-weight:600; letter-spacing:-.01em; }
-  #cs-report .strip .v small, #cs-report .ck .v small { font-size:.5em; font-weight:500; color:#5a5672; margin-left:1px; }
-  #cs-report .strip .s { margin:0; font-size:8pt; color:#7d7994; }
-  #cs-report table.t { width:100%; border-collapse:collapse; table-layout:fixed; font-size:9pt; }
-  #cs-report table.t th { font-size:7.5pt; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#7d7994; text-align:right; padding:0 6px 6px; border-bottom:1px solid #1D1247; white-space:nowrap; }
-  #cs-report table.t td { text-align:right; padding:6px 6px; border-bottom:1px solid #eceaf2; vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
-  #cs-report table.t .nm, #cs-report table.t .lt { text-align:left; }
-  #cs-report table.t td.nm b { display:inline; font-weight:600; font-size:9.5pt; }
-  #cs-report table.t td.nm span { display:block; font-size:7.5pt; color:#7d7994; margin-top:1px; overflow:hidden; text-overflow:ellipsis; }
-  #cs-report table.t td.sm { font-size:8pt; }
-  #cs-report table.t .no { text-align:left; padding-left:0; }
-  #cs-report table.t th.g, #cs-report table.t td.g { background:#f6f4fb; }
-  #cs-report table.t tr.avg td { border-top:1.5px solid #1D1247; border-bottom:0; font-weight:600; background:#faf9fd; }
-  #cs-report table.t tr.avg td.g { background:#efecf8; }
-  #cs-report .pin { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:#1D1247; color:#fff; font-style:normal; font-size:7.5pt; font-weight:600; margin-right:6px; vertical-align:middle; }
-  #cs-report .pin.uc { background:#d08a12; border-radius:4px; }
-  #cs-report td.nm .pin { margin-right:8px; }
-  #cs-report .tg { font-style:normal; font-size:7pt; font-weight:600; padding:1px 6px; border-radius:3px; margin-left:6px; vertical-align:1px; }
-  #cs-report .tg.pre { background:#f6efe0; color:#7a5413; }
-  #cs-report .tg.lu { background:#e7f3f1; color:#1f6f63; }
-  #cs-report table.mix td.mx b { display:block; font-size:10pt; }
-  #cs-report table.mix td.mx span { display:block; font-size:7.5pt; color:#7d7994; }
-  #cs-report table.mix th.mx { text-align:right; }
-  #cs-report p.none { color:#7d7994; font-size:10pt; }
-  /* cover */
-  #cs-report .cover { flex-direction:row; padding:0; }
-  #cs-report .cv-l { width:5.1in; flex:none; padding:0.6in 0.5in 0.45in 0.65in; display:flex; flex-direction:column; background:#1D1247; color:#fff; }
-  #cs-report .cv-mark { height:0.5in; align-self:flex-start; filter:brightness(0) invert(1); opacity:.95; }
-  #cs-report .cv-k { margin:0.42in 0 6px; font-size:10pt; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#b9aef0; }
-  #cs-report .cover h1 { margin:0; font-size:34pt; line-height:1.05; font-weight:600; letter-spacing:-.015em; }
-  #cs-report .cv-sub { margin:10px 0 0; font-size:10pt; color:#cfc9ea; }
-  #cs-report .cv-site { margin:10px 0 0; font-size:10pt; color:#fff; } #cs-report .cv-site span { color:#ffd54a; margin-right:6px; }
-  #cs-report .cks { margin-top:0.38in; display:grid; grid-template-columns:1fr 1fr; gap:0.2in 0.3in; }
-  #cs-report .ck { border-top:1px solid rgba(255,255,255,.22); padding-top:8px; }
-  #cs-report .ck .l { margin:0; font-size:7.5pt; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#b9aef0; }
-  #cs-report .ck .v { margin:4px 0 1px; font-size:20pt; font-weight:600; letter-spacing:-.01em; }
-  #cs-report .ck .v small { color:#cfc9ea; }
-  #cs-report .ck .s { margin:0; font-size:8pt; color:#cfc9ea; }
-  #cs-report .cv-foot { margin:auto 0 0; padding-top:0.15in; font-size:8.5pt; color:#cfc9ea; display:flex; justify-content:space-between; border-top:1px solid rgba(255,255,255,.22); }
-  #cs-report .cv-r { flex:1; position:relative; }
-  #cs-report #csr-map { position:absolute; inset:0; background:#eef0f3; overflow:hidden; }
-  #cs-report .csr-static { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  #cs-report .csr-attr { position:absolute; right:8px; bottom:6px; font-size:6.5pt; color:#5a5672; background:rgba(255,255,255,.75); padding:1px 4px; }
-  #cs-report .cv-key { position:absolute; left:0.3in; bottom:0.3in; z-index:500; display:flex; gap:14px; background:#fff; padding:7px 12px; border-radius:6px; box-shadow:0 1px 6px rgba(0,0,0,.18); font-size:8.5pt; color:#1D1247; }
-  #cs-report .cv-key i { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px; font-style:normal; }
-  #cs-report .cv-key i.ex { background:#1D1247; } #cs-report .cv-key i.uc { background:#d08a12; border-radius:3px; }
-  #cs-report .cv-key i.st { background:none; color:#1D1247; width:auto; font-size:10pt; vertical-align:0; }
-  #cs-report .csr-pin span { display:flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:#1D1247; color:#fff; font:600 10px Inter, Arial, sans-serif; box-shadow:0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.3); }
-  #cs-report .csr-pin.uc span { width:20px; height:20px; border-radius:4px; background:#d08a12; }
-  #cs-report .csr-site span { display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:5px; background:#432890; color:#ffd54a; font-size:15px; border:2px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.35); }
-  #cs-report .csr-lab { background:#fff; border:0; box-shadow:0 1px 4px rgba(0,0,0,.25); color:#1D1247; font:600 10px Aptos, Inter, Arial, sans-serif; padding:3px 7px; border-radius:3px; }
-  #cs-report .csr-lab::before { display:none; }
-  /* lease-up timeline */
-  #cs-report table.tl td { padding-top:8px; padding-bottom:8px; }
-  #cs-report th.tlh { position:relative; padding:0 !important; height:22px; }
-  #cs-report .tl-ax { position:absolute; inset:0; }
-  #cs-report .tl-ax span { position:absolute; bottom:6px; transform:translateX(-50%); font-size:7.5pt; color:#7d7994; letter-spacing:0; text-transform:none; }
-  #cs-report .tl-ax span.today { color:#432890; font-weight:700; }
-  #cs-report td.tlc { padding:0 6px !important; }
-  #cs-report .tl-bar { position:relative; height:26px; }
-  #cs-report .tl-bar .tl-today { position:absolute; top:-8px; bottom:-8px; width:0; border-left:1.5px dashed #432890; opacity:.55; }
-  #cs-report .tl-bar .seg { position:absolute; top:8px; height:10px; border-radius:2px; }
-  #cs-report .seg.done, #cs-report .tl-key i.done { background:#1f8a7a; }
-  #cs-report .seg.ahead, #cs-report .tl-key i.ahead { background:repeating-linear-gradient(90deg,#432890 0 6px,#8a79d6 6px 9px); }
-  #cs-report .seg.build, #cs-report .tl-key i.build { background:#ecd9b4; }
-  #cs-report .seg.next, #cs-report .tl-key i.next { background:#d08a12; }
-  #cs-report .tl-bar .end { position:absolute; top:6px; margin-left:6px; font-size:7.5pt; font-weight:600; color:#1D1247; white-space:nowrap; }
-  #cs-report .tl-bar .end.ok { color:#1f6f63; }
-  #cs-report .tl-key { display:flex; gap:18px; margin-top:0.12in; font-size:8pt; color:#5a5672; flex:none; }
-  #cs-report .tl-key i { display:inline-block; width:16px; height:8px; border-radius:2px; margin-right:6px; vertical-align:0; }
-  `;
 })();
