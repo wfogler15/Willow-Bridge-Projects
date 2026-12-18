@@ -117,7 +117,7 @@
     const today = new Date(); today.setHours(12, 0, 0, 0);
     const subs = [...new Set(R._rent.map((r) => r.p.submarket).filter(Boolean))];
     const subText = subs.length ? subs.join(', ') : (R.pipe.bl || '');
-    const mapP = window.wbCsMapImage(R);
+    const mapP = window.__csxNoMap ? Promise.resolve(null) : window.wbCsMapImage(R);
     const wb = new ExcelJS.Workbook(); wb.creator = 'Willow Bridge Property Company'; wb.created = new Date(); wb.calcProperties.fullCalcOnLoad = true;
     const T = (what) => `${mkt} - ${cs.name} - ${what}`;
 

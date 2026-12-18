@@ -51,9 +51,9 @@
   #csx-pdf .strip .s{font-size:10.5px;color:#4a4560;margin:2px 0 0}
   #csx-pdf .sec{background:#432890;color:#fff;font-size:12px;font-weight:700;padding:6px 10px;letter-spacing:.02em;margin:0}
   #csx-pdf table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
-  #csx-pdf th{background:#C7C9FE;color:#1D1247;font-weight:700;font-size:10.5px;padding:7px 6px;text-align:center;border-bottom:2px solid #1D1247;line-height:1.2}
+  #csx-pdf th{text-transform:none;letter-spacing:0;white-space:normal;background:#C7C9FE;color:#1D1247;font-weight:700;font-size:10.5px;padding:7px 6px;text-align:center;border-bottom:2px solid #1D1247;line-height:1.2}
   #csx-pdf th.l,#csx-pdf td.l{text-align:left}
-  #csx-pdf td{padding:6px 6px;text-align:center;border-bottom:1px solid #e4e1ee;color:#1D1247;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #csx-pdf td{text-transform:none;letter-spacing:0;padding:6px 6px;text-align:center;border-bottom:1px solid #e4e1ee;color:#1D1247;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #csx-pdf td.nm b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis}
   #csx-pdf td.nm span{display:block;font-size:10px;color:#5b5670;overflow:hidden;text-overflow:ellipsis}
   #csx-pdf td.key{font-weight:700}
@@ -132,7 +132,7 @@
 
     // ---------- rent comps ----------
     if (rent.length) {
-      const PER = 13, parts = chunk(rent, PER);
+      const parts = rent.length <= 10 ? [rent] : [rent.slice(0, 10)].concat(chunk(rent.slice(10), 13));
       const totRow = (label, rows) => `<tr class="tot"><td></td><td class="l">${label}</td><td></td><td>${n0(rows.reduce((a, r) => a + (+r.p.units || 0), 0))}</td>
         <td>${n0(wavg(rows, (r) => r.p.yearBuilt, (r) => r.p.units))}</td><td></td><td>${n0(wavg(rows, (r) => r.p.avgUnitSF, (r) => r.p.units))}</td><td>${ok(wavg(rows, (r) => r.occ, (r) => r.p.units)) ? wavg(rows, (r) => r.occ, (r) => r.p.units).toFixed(1) + '%' : '–'}</td>
         <td class="key">${psf(wavg(rows, (r) => r.p.avgAskingSF, (r) => (r.p.units || 0) * (r.p.avgUnitSF || 0)))}</td><td>${usd(wavg(rows, (r) => r.p.avgAskingUnit, (r) => r.p.units))}</td>
@@ -157,7 +157,7 @@
       const ownTo95 = (x) => (x.l.done ? 'Stabilized' : x.l.stab ? my(x.l.stab) : '–');
       const atPace = (x) => (x.l.done ? 'Stabilized' : x.atV ? my(x.atV) : '–');
       const absAvg = wavg(cur, (x) => x.l.v, (x) => x.p.units);
-      const fut = O.fut.slice().sort((a, b) => (a.start || 0) - (b.start || 0));
+      const fut = O.fut.slice().sort((a, b) => (a.dv || Infinity) - (b.dv || Infinity));
       pages.push(`<section class="pg">${head('Lease-up outlook')}
         ${strip([['Leasing now', n0(cur.length) + '<small> properties</small>', n0(O.uNow) + ' units'], ['Avg absorption', ok(absAvg) ? absAvg.toFixed(1) + '<small> /mo</small>' : '–', 'per property, since leasing began'],
           ['Assumed pace', n0(V) + '<small> /mo</small>', 'for projects still to deliver'], ['Delivering next', n0(fut.length) + '<small> projects</small>', n0(O.uNext) + ' units under construction']])}
@@ -181,10 +181,10 @@
       const inH = (list, h) => list.reduce((a, x) => a + (x.dl && x.dl >= h.a && x.dl < h.b ? +x.p.units || 0 : 0), 0);
       const rowsUC = uc.slice(0, 9), rowsPR = pr.slice(0, Math.max(0, 12 - rowsUC.length));
       pages.push(`<section class="pg">${head('Pipeline', R.pipe.bl || undefined)}
-        ${strip([['Under construction', n0(R.pipe.ucU) + '<small> units</small>', uc.length + ' projects'], ['Planned & proposed', n0(R.pipe.prU) + '<small> units</small>', pr.length + ' projects'],
+        ${strip([['Under construction', n0(R.pipe.ucU) + '<small> units</small>', uc.length + (uc.length === 1 ? ' project' : ' projects')], ['Planned & proposed', n0(R.pipe.prU) + '<small> units</small>', pr.length + (pr.length === 1 ? ' project' : ' projects')],
           ['Delivering in 12 months', n0(R.pipe.in12) + '<small> units</small>', 'under construction'], ['Share of inventory', R.pipe.base ? ((R.pipe.ucU / R.pipe.base) * 100).toFixed(1) + '%' : '–', R.pipe.base ? 'UC vs ' + n0(R.pipe.base) + ' existing units' : '']])}
         <div class="two"><div style="flex:2.3">
-        ${rowsUC.length ? `<p class="sec">Under construction</p><table><colgroup><col style="width:7%"><col style="width:37%"><col style="width:28%"><col style="width:10%"><col style="width:9%"><col style="width:9%"></colgroup>
+        ${rowsUC.length ? `<p class="sec">Under construction</p><table><colgroup><col style="width:7%"><col style="width:33%"><col style="width:25%"><col style="width:9%"><col style="width:13%"><col style="width:13%"></colgroup>
           <thead><tr><th>Map</th><th class="l">Project</th><th class="l">Developer</th><th>Units</th><th>Start</th><th>Delivery</th></tr></thead>
           <tbody>${rowsUC.map((x) => `<tr><td><i class="pin uc">${x.L}</i></td><td class="l nm"><b>${E(x.p.name || '')}</b><span>${E([x.p.address, x.p.style].filter(Boolean).join(' · '))}</span></td><td class="l">${E(x.p.developer || x.p.owner || '–')}</td><td>${n0(x.p.units)}</td><td>${my(x.begun)}</td><td class="key">${my(x.dl)}</td></tr>`).join('')}
           <tr class="tot"><td></td><td class="l">Total under construction</td><td></td><td>${n0(R.pipe.ucU)}</td><td></td><td></td></tr></tbody></table>` : ''}
@@ -211,13 +211,13 @@
       // charts: effective rent per SF (line) and supply vs demand (bars)
       const CW = 430, CH = 150, P = 26;
       const xs = (i) => P + (i * (CW - P - 8)) / Math.max(1, ys.length - 1);
-      const rv = ys.map((y) => v(y, 'eS') ?? v(y, 'eR')).map((x) => (ok(x) ? +x : null)), rmin = Math.min(...rv.filter(ok)), rmax = Math.max(...rv.filter(ok));
+      const isPsf = ys.every((y) => ok(v(y, 'eS'))), rk = isPsf ? 'eS' : 'eR';
+      const rv = ys.map((y) => v(y, rk)).map((x) => (ok(x) ? +x : null)), rmin = Math.min(...rv.filter(ok)), rmax = Math.max(...rv.filter(ok));
       const ry = (x) => CH - 18 - ((x - rmin) / ((rmax - rmin) || 1)) * (CH - 36);
       const splitX = xs(ys.indexOf(Y)) + 4;
       const line = rv.map((x, i) => (ok(x) ? `${xs(i).toFixed(1)},${ry(x).toFixed(1)}` : null)).filter(Boolean).join(' ');
-      const isPsf = ok(v(Y, 'eS'));
       const rentSvg = `<svg width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}"><rect x="${splitX}" y="0" width="${CW - splitX}" height="${CH - 16}" fill="#F3F1FA"/><polyline points="${line}" fill="none" stroke="#432890" stroke-width="2.5"/>
-        ${rv.map((x, i) => (ok(x) && (i === 0 || ys[i] === Y || i === ys.length - 1) ? `<text x="${xs(i)}" y="${ry(x) - 7}" font-size="10" text-anchor="middle" fill="#1D1247" font-weight="700">${isPsf ? psf(x) : usd(x)}</text>` : '')).join('')}
+        ${rv.map((x, i) => (ok(x) && (i === 0 || ys[i] === Y || i === ys.length - 1) ? `<text x="${xs(i)}" y="${ry(x) - 7}" font-size="10" text-anchor="${i === ys.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'}" fill="#1D1247" font-weight="700">${isPsf ? psf(x) : usd(x)}</text>` : '')).join('')}
         ${ys.map((y, i) => (i % 2 === 0 ? `<text x="${xs(i)}" y="${CH - 3}" font-size="9" text-anchor="middle" fill="#4a4560">${String(y).slice(2)}</text>` : '')).join('')}</svg>`;
       const smax = Math.max(1, ...ys.map((y) => Math.max(v(y, 'sp') || 0, v(y, 'dm') || 0))), smin = Math.min(0, ...ys.map((y) => v(y, 'dm') || 0));
       const sy = (x) => (CH - 18) - ((x - smin) / (smax - smin)) * (CH - 30), bw = ((CW - P - 8) / ys.length) / 2.6;
@@ -230,7 +230,7 @@
           ['Supply', n0(sum(nx, 'sp')) + '<small> units</small>', `delivered ${Y + 1}–${Y + 3}`], ['Demand', n0(sum(nx, 'dm')) + '<small> units</small>', `absorbed ${Y + 1}–${Y + 3} · net ${n0(sum(nx, 'dm') - sum(nx, 'sp'))}`]])}
         <div class="two"><div class="chart"><h4>Effective rent ${isPsf ? 'per SF' : 'per unit'}</h4>${rentSvg}<div class="lg">Shaded = forecast</div></div>
           <div class="chart"><h4>Supply vs demand (units)</h4>${sdSvg}<div class="lg"><i style="background:#C7C9FE"></i>Delivered<i style="background:#1D1247"></i>Absorbed · shaded = forecast</div></div></div>
-        <table style="margin-top:14px"><thead><tr><th class="l">Year</th>${tys.map((y) => `<th${y > Y ? ' style="background:#E8E4F7"' : ''}>${y}${y > Y ? ' F' : y === Y ? ' E' : ''}</th>`).join('')}</tr></thead>
+        <table style="margin-top:14px"><colgroup><col style="width:15%"></colgroup><thead><tr><th class="l">Year</th>${tys.map((y) => `<th${y > Y ? ' style="background:#E8E4F7"' : ''}>${y}${y > Y ? ' F' : y === Y ? ' E' : ''}</th>`).join('')}</tr></thead>
           <tbody>
             <tr><td class="l key">Occupancy</td>${tys.map((y) => `<td>${pc(v(y, 'oc'))}</td>`).join('')}</tr>
             <tr><td class="l key">Effective rent ${isPsf ? '/SF' : '/mo'}</td>${tys.map((y) => `<td>${isPsf ? psf(v(y, 'eS')) : usd(v(y, 'eR'))}</td>`).join('')}</tr>
