@@ -127,7 +127,7 @@
         <p class="cv-f">Willow Bridge Property Company<br>${E(todayS)}</p>
       </div>
       <div class="cv-r">${mapImg ? `<img class="map" src="${mapImg}" alt="">` : '<div class="nomap">Map unavailable</div>'}
-        <div class="cv-key"><span><i style="background:#1D1247"></i>Rent comp (#)</span>${uc.length ? '<span><i style="background:#D08A12"></i>Under construction (letter)</span>' : ''}${R.site ? '<span><i style="background:#432890"></i>Site</span>' : ''}</div>
+        <div class="cv-key"><span><i style="background:#432890"></i>Rent comp (#)</span>${uc.length ? '<span><i style="background:#D08A12"></i>Under construction (letter)</span>' : ''}${R.site ? '<span><i style="background:#e0245e"></i>Site</span>' : ''}</div>
       </div></section>`);
 
     // ---------- rent comps ----------
