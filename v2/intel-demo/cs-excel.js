@@ -42,10 +42,12 @@
     } catch (e) { console.warn('[cs map]', e); return null; }
   };
 
-  // shared numbering so the map, the workbook and the PDF agree: comps 1…n by asking rent per SF, pipeline A…Z by delivery
+  // shared numbering so the map, the workbook and the PDF agree: comps 1…n by status then year built, pipeline A…Z by delivery
   window.wbCsNumber = function (R) {
     if (R._rent) return R;
-    R._rent = R.ex.slice().sort((a, b) => (b.p.avgAskingSF || 0) - (a.p.avgAskingSF || 0));
+    // status (pre-leasing, lease-up, stabilized), then newest first
+    const rank = (r) => (r.pre ? 0 : r.lease ? 1 : 2);
+    R._rent = R.ex.slice().sort((a, b) => rank(a) - rank(b) || (b.p.yearBuilt || 0) - (a.p.yearBuilt || 0) || (b.p.avgAskingSF || 0) - (a.p.avgAskingSF || 0));
     R._rent.forEach((r, i) => { r.n = i + 1; r.stat = r.pre ? 'Pre-Leasing' : r.lease ? 'Lease-Up' : 'Stabilized'; });
     R._uc = R.pipe.uc.slice().sort((a, b) => (a.dl || Infinity) - (b.dl || Infinity));
     R._uc.forEach((r, i) => { r.L = letter(i); });
@@ -104,7 +106,6 @@
   }
   function input(ws, ref, v, fmt) {
     const c = ws.getCell(ref); c.value = v; if (fmt) c.numFmt = fmt; c.font = font({ bold: true, color: BLUE }); c.alignment = { horizontal: 'left' };
-    c.fill = fill('FFFFF7D6'); c.border = { top: { style: 'thin', color: { argb: LINE } }, bottom: { style: 'thin', color: { argb: LINE } }, left: { style: 'thin', color: { argb: LINE } }, right: { style: 'thin', color: { argb: LINE } } };
     return c;
   }
 
