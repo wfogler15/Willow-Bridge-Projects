@@ -135,6 +135,19 @@
     let r = title(rc, T('Rent Comps'), [['Submarket', subText], ['Date', today, F.day]]);
     bar(rc, r, 'Competitive Set', RC.length); r++;
     head(rc, r, RC); r++;
+    // subject site row: what we're underwriting and the rents we propose (blue = type over it); kept out of the comp averages
+    {
+      const ours = ((R.ums && R.ums.ours) || []).filter((o) => o.u > 0);
+      const uT = ours.reduce((t, o) => t + o.u, 0);
+      const sfA = uT ? Math.round(ours.reduce((t, o) => t + (o.sf || 0) * o.u, 0) / uT) : null;
+      const rA = uT && ours.every((o) => ok(o.r)) ? Math.round(ours.reduce((t, o) => t + o.r * o.u, 0) / uT) : null;
+      const nm = (R.site && R.site.name) || (R.ums && R.ums.name && R.ums.name !== 'Subject' ? R.ums.name : '') || 'Subject Site';
+      row(rc, r, RC, ['S', nm, (R.site && R.site.address) || null, R.pipe.bl || null, uT || null, null, 'Proposed', null, null, sfA, null,
+        { f: `IFERROR(N${r}/K${r},"")` }, rA, { f: `IFERROR(P${r}/K${r},"")` }, rA, { f: `IFERROR((N${r}-P${r})/N${r}*52,"")` }], { input: true, bold: true });
+      ['C', 'D', 'E', 'F', 'G', 'I', 'J', 'K', 'N', 'P'].forEach((c) => { rc.getCell(`${c}${r}`).font = font({ bold: true, color: BLUE }); });
+      for (let k = 0; k < RC.length; k++) { const c = rc.getCell(r, k + 2); c.fill = fill(SOFT); c.border = { bottom: { style: 'medium', color: { argb: MID } } }; }
+      r++;
+    }
     const r0 = r;
     // columns: B # · C name · D addr · E sub · F units · G yr · H status · I style · J stories · K SF · L occ · M ask/SF · N ask/mo · O eff/SF · P eff/mo · Q wks
     R._rent.forEach((x) => {
