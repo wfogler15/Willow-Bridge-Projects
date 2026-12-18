@@ -13,7 +13,7 @@
   const MID = 'FF1D1247', PUR = 'FF432890', LAV = 'FFC7C9FE', LINE = 'FFD9D7E3', SOFT = 'FFF3F1FA', BLUE = 'FF0000FF', WHITE = 'FFFFFFFF', GOLD = 'FFD08A12';
   const FONT = 'Aptos Narrow';
   const F = {
-    usd0: '_($* #,##0_);_($* (#,##0);_($* "-"??_);_(@_)', usd2: '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)',
+    usd0: '$#,##0;($#,##0);"-"', usd2: '$#,##0.00;($#,##0.00);"-"',
     int: '#,##0;(#,##0);"-"', pct0: '0%', pct1: '0.0%', pct2: '0.00%', dec1: '0.0', mon: 'mmm yyyy', day: 'm/d/yyyy', mi: '0.0 "mi"',
   };
   const ok = (v) => v != null && v !== '' && !isNaN(v);
@@ -65,9 +65,12 @@
     const c = ws.getCell('B1'); c.value = text; c.font = font({ size: 14, bold: true, color: MID });
     ws.getRow(1).height = 22;
     let r = 3;
-    meta.forEach(([k, v, fmt]) => {
+    const narrow = (ws.getColumn(2).width || 10) < 14, vc = narrow ? 'D' : 'C';
+    meta.forEach(([k, v, fmt, inp]) => {
+      if (narrow) ws.mergeCells(`B${r}:C${r}`);
       const a = ws.getCell(`B${r}`); a.value = k; a.font = font({ bold: true, color: PUR });
-      const b = ws.getCell(`C${r}`); b.value = v; b.font = font(); if (fmt) b.numFmt = fmt; b.alignment = { horizontal: 'left' };
+      if (inp) input(ws, `${vc}${r}`, v, fmt);
+      else { const b = ws.getCell(`${vc}${r}`); b.value = v; b.font = font(); if (fmt) b.numFmt = fmt; b.alignment = { horizontal: 'left' }; }
       r++;
     });
     return r + 1;   // first free row after a blank
@@ -169,11 +172,8 @@
       { h: 'Months Leasing', w: 10, fmt: F.int }, { h: 'Avg Monthly Absorption', w: 12, fmt: F.dec1 }, { h: 'Units to 95%', w: 10, fmt: F.int },
       { h: 'Est. 95% (Own Pace)', w: 12, fmt: F.mon }, { h: 'Est. 95% (Assumed Pace)', w: 13, fmt: F.mon }];
     const lu = newSheet(wb, 'Lease-Up', LU.map((c) => c.w));
-    r = title(lu, T('Lease-Up Analysis'), [['Submarket', subText], ['Date', today, F.day]]);
-    // inputs to the right of the meta block
-    lu.getCell('E3').value = 'As of'; lu.getCell('E3').font = font({ bold: true, color: PUR }); input(lu, 'F3', today, F.day);
-    lu.getCell('E4').value = 'Assumed pace (units/mo)'; lu.getCell('E4').font = font({ bold: true, color: PUR }); input(lu, 'F4', R.V || 25, '0');
-    const AS = '$F$3', PACE = '$F$4';
+    r = title(lu, T('Lease-Up Analysis'), [['Submarket', subText], ['Date', today, F.day, true], ['Assumed Pace (Units/Mo)', R.V || 25, '0', true]]);
+    const AS = '$C$4', PACE = '$C$5';
     bar(lu, r, 'Lease-Up Deals', LU.length); r++;
     head(lu, r, LU); r++;
     const l0 = r;
@@ -197,7 +197,7 @@
     const LP = [{ h: 'Property Name', w: 30, left: true }, { h: 'Developer', w: 24, left: true }, { h: 'Style', w: 11 }, { h: 'Units', w: 8, fmt: F.int },
       { h: 'Est. Delivery', w: 11, fmt: F.mon }, { h: 'Leasing Starts', w: 10, fmt: F.mon }, { h: 'Assumed Pace', w: 10, fmt: F.int }, { h: 'Months to 95%', w: 10, fmt: F.int },
       { h: 'Est. 95%', w: 11, fmt: F.mon }];
-    bar(lu, r, 'Pipeline Deals (Under Construction)', LU.length); r++;
+    bar(lu, r, 'Pipeline Deals (Under Construction)', LP.length); r++;
     head(lu, r, LP); r++;
     const q0 = r;
     O.fut.forEach((x) => {
@@ -214,6 +214,7 @@
       { h: 'Units', w: 8, fmt: F.int }, { h: 'Stories', w: 8 }, { h: 'Style', w: 11 }, { h: 'Construction Start', w: 12, fmt: F.mon }, { h: 'Est. Completion', w: 12, fmt: F.mon }, { h: 'Map', w: 6 }];
     const pi = newSheet(wb, 'Pipeline', PC.map((c) => c.w));
     r = title(pi, T('Pipeline'), [['Submarket', R.pipe.bl || subText], ['Date', today, F.day]]);
+    const ucBar = r;
     bar(pi, r, 'Under Construction Pipeline', PC.length); r++;
     head(pi, r, PC); r++;
     const u0 = r;
@@ -228,17 +229,22 @@
     const v1 = Math.max(v0, r - 1), prT = r;
     row(pi, r, PC, [pr.length ? { f: `COUNT(B${v0}:B${v1})` } : 0, 'Total Planned & Proposed', '', '', pr.length ? { f: `SUM(F${v0}:F${v1})` } : 0, '', '', '', '', ''], { total: true, bold: true }); r += 2;
     row(pi, r, PC, ['', 'Combined Total (Under Construction & Proposed)', '', '', { f: `F${ucT}+F${prT}` }, '', '', '', '', ''], { total: true, bold: true }); r += 2;
-    // delivery schedule by half-year (SUMIFS on the completion dates above)
+    // delivery schedule by half-year (SUMIFS on the completion dates), to the right of the tables in its own columns
     const y0 = today.getFullYear(), halves = [];
     for (let k = (today.getMonth() < 6 ? 0 : 1); halves.length < 6; k++) { const y = y0 + Math.floor(k / 2), h = k % 2; halves.push({ label: `H${h + 1} ${y}`, a: [y, h ? 7 : 1, 1], b: h ? [y + 1, 1, 1] : [y, 7, 1] }); }
-    bar(pi, r, 'Delivery Schedule (Units)', 2 + halves.length); r++;
-    const DS = [{ h: 'Status', w: 26, left: true }, { h: 'Units', w: 26, fmt: F.int }].concat(halves.map((x) => ({ h: x.label, fmt: F.int })));
-    head(pi, r, DS); r++;
+    const dsTop = r; r = ucBar;
+    const off = 11;   // column L
+    pi.getColumn(off + 1).width = 2; pi.getColumn(off + 2).width = 22; for (let k = 0; k < 7; k++) pi.getColumn(off + 3 + k).width = 10;
+    const DS = [{ h: 'Status', left: true }, { h: 'Units', fmt: F.int }].concat(halves.map((x) => ({ h: x.label, fmt: F.int })));
+    const at = (fn) => (...args) => { const ws2 = { getCell: (rr, cc) => pi.getCell(rr, cc + off), getRow: (rr) => pi.getRow(rr) }; return fn(ws2, ...args); };
+    at(bar)(r, 'Delivery Schedule (Units)', DS.length); r++;
+    at(head)(r, DS); r++;
     const sumifs = (a, b, h) => `SUMIFS($F$${a}:$F$${b},$J$${a}:$J$${b},">="&DATE(${h.a.join(',')}),$J$${a}:$J$${b},"<"&DATE(${h.b.join(',')}))`;
-    const ds0 = r;
-    row(pi, r, DS, ['Under Construction', { f: `F${ucT}` }].concat(halves.map((h) => (R._uc.length ? { f: sumifs(u0, u1, h) } : 0)))); r++;
-    row(pi, r, DS, ['Planned & Proposed', { f: `F${prT}` }].concat(halves.map((h) => (pr.length ? { f: sumifs(v0, v1, h) } : 0)))); r++;
-    row(pi, r, DS, ['Total', { f: `SUM(C${ds0}:C${r - 1})` }].concat(halves.map((h, i) => ({ f: `SUM(${col(i + 3)}${ds0}:${col(i + 3)}${r - 1})` }))), { total: true, bold: true }); r += 2;
+    const ds0 = r, drow = at(row);
+    drow(r, DS, ['Under Construction', { f: `F${ucT}` }].concat(halves.map((h) => (R._uc.length ? { f: sumifs(u0, u1, h) } : 0)))); r++;
+    drow(r, DS, ['Planned & Proposed', { f: `F${prT}` }].concat(halves.map((h) => (pr.length ? { f: sumifs(v0, v1, h) } : 0)))); r++;
+    drow(r, DS, ['Total', { f: `SUM(${col(off + 2)}${ds0}:${col(off + 2)}${r - 1})` }].concat(halves.map((h, i) => ({ f: `SUM(${col(i + off + 3)}${ds0}:${col(i + off + 3)}${r - 1})` }))), { total: true, bold: true });
+    r = dsTop;
     if (R.pipe.base) {
       pi.getCell(`B${r}`).value = `Existing inventory (${R.pipe.bl})`; pi.getCell(`B${r}`).font = font({ bold: true, color: PUR }); input(pi, `F${r}`, R.pipe.base, F.int); r++;
       pi.getCell(`B${r}`).value = 'Under construction as % of inventory'; pi.getCell(`B${r}`).font = font({ bold: true, color: PUR });
